@@ -2918,46 +2918,46 @@ ${lines}`;
           return "Error: featureId is required. Every task must belong to a feature (misc work → 'Utility & Platform Misc' feature).";
         }
         const normType = t => { const ty = String(t||"").toLowerCase(); if (ty==="test"||ty==="testing") return "test"; if (ty==="docs"||ty==="doc"||ty==="documentation") return "docs"; return "dev"; };
-        const tasksFile = join(cwd, ".paaw", "tasks", "TASKS.json");
-        const tasksDir = join(cwd, ".paaw", "tasks");
-        if (!existsSync(tasksDir)) await mkdir(tasksDir, { recursive: true });
-        let data = { tasks: [], updatedAt: new Date().toISOString() };
-        if (existsSync(tasksFile)) {
-          try { data = JSON.parse(readSync(tasksFile, "utf-8")); } catch {}
+        // 2026-11-29 覆寫事故後改走 task-store（鎖 + 備份 + parse 失敗不覆寫）
+        const { mutateTasks, nextTaskId } = await import("../lib/task-store.mjs");
+        let createdId;
+        try {
+          await mutateTasks(cwd, (tasks) => {
+            const now = new Date().toISOString();
+            const id = nextTaskId(tasks);
+            createdId = id;
+            const task = {
+              id,
+              featureId: args.featureId,
+              title: args.title || "(untitled)",
+              type: normType(args.type),
+              status: "open",
+              priority: args.priority || "medium",
+              parentId: args.parentId || null,
+              description: args.description || "",
+              labels: args.labels || [],
+              assignee: null,
+              createdAt: now,
+              updatedAt: now,
+              createdBy: "agent",
+              source: { type: args.source || "manual" },
+              notes: [],
+              result: null,
+              git: null,
+              timeoutSeconds: 0,
+              resolvedAt: null,
+            };
+            tasks.push(task);
+            return tasks;
+          });
+        } catch (e) {
+          return `Error creating task: ${e.message}`;
         }
-        const now = new Date().toISOString();
-        const nums = data.tasks.map(t => parseInt((t.id || "").replace(/^TASK-/, "")) || 0);
-        const nextNum = (nums.length > 0 ? Math.max(...nums) : 0) + 1;
-        const id = `TASK-${String(nextNum).padStart(3, "0")}`;
-        const task = {
-          id,
-          featureId: args.featureId,
-          title: args.title || "(untitled)",
-          type: normType(args.type),
-          status: "open",
-          priority: args.priority || "medium",
-          parentId: args.parentId || null,
-          description: args.description || "",
-          labels: args.labels || [],
-          assignee: null,
-          createdAt: now,
-          updatedAt: now,
-          createdBy: "agent",
-          source: { type: args.source || "manual" },
-          notes: [],
-          result: null,
-          git: null,
-          timeoutSeconds: 0,
-          resolvedAt: null,
-        };
-        data.tasks.push(task);
-        data.updatedAt = now;
-        await writeFile(tasksFile, JSON.stringify(data, null, 2), "utf-8");
         // touch feature updatedAt
-        try { const { touchFeature } = await import("./feature-registry.mjs"); touchFeature(cwd, args.featureId, now); } catch {}
-        if (onEvent) onEvent({ type: "tool_end", name, result: id });
-        return `✅ Task created: ${id} "${task.title}"
-Feature: ${task.featureId} | Type: ${task.type} | Priority: ${task.priority} | Status: open`;
+        try { const { touchFeature } = await import("./feature-registry.mjs"); touchFeature(cwd, args.featureId, new Date().toISOString()); } catch {}
+        if (onEvent) onEvent({ type: "tool_end", name, result: createdId });
+        return `✅ Task created: ${createdId} "${args.title || "(untitled)"}"
+Feature: ${args.featureId} | Type: ${normType(args.type)} | Priority: ${args.priority || "medium"} | Status: open`;
       }
 
       case "task_update": {
@@ -2967,46 +2967,57 @@ Feature: ${task.featureId} | Type: ${task.type} | Priority: ${task.priority} | S
         const normType = t => { const ty = String(t||"").toLowerCase(); if (ty==="test"||ty==="testing") return "test"; if (ty==="docs"||ty==="doc"||ty==="documentation") return "docs"; return "dev"; };
         const tasksFile = join(cwd, ".paaw", "tasks", "TASKS.json");
         if (!existsSync(tasksFile)) return "Error: No tasks file. Create tasks first.";
-        const data = JSON.parse(readSync(tasksFile, "utf-8"));
-        const task = data.tasks.find(t => t.id === args.id);
-        if (!task) return `Error: Task ${args.id} not found.`;
-        const now = new Date().toISOString();
-        const action = args.action;
+        // 2026-11-29 覆寫事故後改走 task-store（鎖 + 備份 + 原子寫；找不到 task 不覆寫）
+        const { mutateTasks } = await import("../lib/task-store.mjs");
+        let outcome = null;
+        let finalStatus = null;
+        let finalFeature = null;
+        try {
+          await mutateTasks(cwd, async (tasks) => {
+            const task = tasks.find(t => t.id === args.id);
+            if (!task) { outcome = `Error: Task ${args.id} not found.`; return; }
+            const now = new Date().toISOString();
+            const action = args.action;
 
-        if (action === "update") {
-          if (args.title) task.title = args.title;
-          if (args.status) {
-            if (!TASK_STATUSES.includes(args.status)) return `Error: Invalid status '${args.status}'. Must be one of: ${TASK_STATUSES.join(", ")}`;
-            task.status = args.status;
-            if (args.status === "close" && !task.resolvedAt) task.resolvedAt = now;
-            if (args.status === "open" || args.status === "pending") task.resolvedAt = null;
-          }
-          if (args.type) task.type = normType(args.type);
-          if (args.featureId) task.featureId = args.featureId;
-          if (args.priority) task.priority = args.priority;
-          if (args.result) task.result = args.result;
-          task.updatedAt = now;
-          // touch feature on close
-          if (task.status === "close" && task.featureId) {
-            try { const { touchFeature } = await import("./feature-registry.mjs"); touchFeature(cwd, task.featureId, now); } catch {}
-          }
-        } else if (action === "note") {
-          if (!task.notes) task.notes = [];
-          task.notes.push({ by: "agent", at: now, content: args.note || "" });
-          task.updatedAt = now;
-        } else if (action === "assign") {
-          task.assignee = args.assignTo;
-          task.status = "pending"; // 派工 = pending(等人/agent處理)
-          if (!task.notes) task.notes = [];
-          task.notes.push({ by: "agent", at: now, content: `Assigned to ${args.assignTo}` });
-          task.updatedAt = now;
-        } else {
-          return `Error: Unknown action '${action}'. Valid: update, note, assign.`;
+            if (action === "update") {
+              if (args.title) task.title = args.title;
+              if (args.status) {
+                if (!TASK_STATUSES.includes(args.status)) { outcome = `Error: Invalid status '${args.status}'. Must be one of: ${TASK_STATUSES.join(", ")}`; return; }
+                task.status = args.status;
+                if (args.status === "close" && !task.resolvedAt) task.resolvedAt = now;
+                if (args.status === "open" || args.status === "pending") task.resolvedAt = null;
+              }
+              if (args.type) task.type = normType(args.type);
+              if (args.featureId) task.featureId = args.featureId;
+              if (args.priority) task.priority = args.priority;
+              if (args.result) task.result = args.result;
+              task.updatedAt = now;
+              // touch feature on close
+              if (task.status === "close" && task.featureId) {
+                try { const { touchFeature } = await import("./feature-registry.mjs"); touchFeature(cwd, task.featureId, now); } catch {}
+              }
+            } else if (action === "note") {
+              if (!task.notes) task.notes = [];
+              task.notes.push({ by: "agent", at: now, content: args.note || "" });
+              task.updatedAt = now;
+            } else if (action === "assign") {
+              task.assignee = args.assignTo;
+              task.status = "pending"; // 派工 = pending(等人/agent處理)
+              if (!task.notes) task.notes = [];
+              task.notes.push({ by: "agent", at: now, content: `Assigned to ${args.assignTo}` });
+              task.updatedAt = now;
+            } else {
+              outcome = `Error: Unknown action '${action}'. Valid: update, note, assign.`;
+            }
+            finalStatus = task.status;
+            finalFeature = task.featureId;
+          });
+        } catch (e) {
+          return `Error updating task: ${e.message}`;
         }
-
-        await writeFile(tasksFile, JSON.stringify(data, null, 2), "utf-8");
-        if (onEvent) onEvent({ type: "tool_end", name, result: `${args.id} ${action}` });
-        return `✅ Task ${args.id} updated (${action}). Status: ${task.status}${task.featureId ? ` | Feature: ${task.featureId}` : ""}`;
+        if (outcome) return outcome;
+        if (onEvent) onEvent({ type: "tool_end", name, result: `${args.id} ${args.action}` });
+        return `✅ Task ${args.id} updated (${args.action}). Status: ${finalStatus}${finalFeature ? ` | Feature: ${finalFeature}` : ""}`;
       }
 
       case "task_decompose": {

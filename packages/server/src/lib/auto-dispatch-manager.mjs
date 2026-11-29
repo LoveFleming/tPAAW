@@ -127,29 +127,24 @@ function _extractTaskRef(text) {
 async function _syncTaskAfterDispatch(rootDir, taskRef, ok, detail) {
   if (!taskRef) return;
   try {
-    const { readFileSync: _rd, writeFileSync: _wr, existsSync: _ex } = await import("fs");
-    const { join: _join } = await import("path");
-    const tasksFile = _join(rootDir, ".paaw", "tasks", "TASKS.json");
-    if (!_ex(tasksFile)) return;
-    const data = JSON.parse(_rd(tasksFile, "utf-8"));
-    const tasks = Array.isArray(data) ? data : (data.tasks || []);
-    const task = tasks.find(t => String(t.id).toLowerCase() === taskRef.toLowerCase());
-    if (!task) return;
-    const now = new Date().toISOString();
-    if (!task.notes) task.notes = [];
-    if (ok) {
-      task.status = "close";
-      if (!task.resolvedAt) task.resolvedAt = now;
-      task.notes.push({ by: "em", at: now, content: `✅ EM dispatch 完成${detail ? `：${detail}` : ""}` });
-      // touch feature updatedAt
-      try { const { touchFeature } = await import("./feature-registry.mjs"); touchFeature(rootDir, task.featureId, now); } catch {}
-    } else {
-      task.status = "pending"; // 失敗 → pending，寫明原因，等人處理（不自動重試）
-      task.notes.push({ by: "em", at: now, content: `⚠️ EM dispatch 失敗：${detail || "unknown error"}。Task 已標 pending，等人處理。` });
-    }
-    task.updatedAt = now;
-    const payload = Array.isArray(data) ? tasks : { ...data, tasks, updatedAt: now };
-    _wr(tasksFile, JSON.stringify(payload, null, 2), "utf-8");
+    // 2026-11-29 覆寫事故後改走 task-store（鎖 + 備份 + 原子寫；原本 sync 讀寫無鎖易吞單）
+    const { mutateTasks } = await import("./task-store.mjs");
+    await mutateTasks(rootDir, async (tasks) => {
+      const task = tasks.find(t => String(t.id).toLowerCase() === taskRef.toLowerCase());
+      if (!task) return;
+      const now = new Date().toISOString();
+      if (!task.notes) task.notes = [];
+      if (ok) {
+        task.status = "close";
+        if (!task.resolvedAt) task.resolvedAt = now;
+        task.notes.push({ by: "em", at: now, content: `✅ EM dispatch 完成${detail ? `：${detail}` : ""}` });
+        try { const { touchFeature } = await import("./feature-registry.mjs"); touchFeature(rootDir, task.featureId, now); } catch {}
+      } else {
+        task.status = "pending"; // 失敗 → pending，寫明原因，等人處理（不自動重試）
+        task.notes.push({ by: "em", at: now, content: `⚠️ EM dispatch 失敗：${detail || "unknown error"}。Task 已標 pending，等人處理。` });
+      }
+      task.updatedAt = now;
+    });
   } catch (err) {
     console.log(`[EM] _syncTaskAfterDispatch(${taskRef}) failed (non-fatal): ${err.message}`);
   }

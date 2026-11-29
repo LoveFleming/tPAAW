@@ -58,9 +58,18 @@ async function readTasksFile(projectPath) {
 }
 
 async function writeTasksFile(projectPath, data) {
+  // 2026-11-29 覆寫事故後改走 task-store（鎖 + 備份 + 原子寫）；data 形狀保留原樣（可能是陣列或物件）
+  const { withTaskFileLock, tasksFilePath } = await import("../lib/task-store.mjs");
+  const { copyFile, mkdir, writeFile, rename } = await import("fs/promises");
+  const tasksFile = tasksFilePath(projectPath);
   const tasksDir = join(projectPath, ".paaw", "tasks");
-  if (!existsSync(tasksDir)) await mkdir(tasksDir, { recursive: true });
-  await writeFile(join(tasksDir, "TASKS.json"), JSON.stringify(data, null, 2), "utf-8");
+  await withTaskFileLock(projectPath, async () => {
+    if (existsSync(tasksFile)) await copyFile(tasksFile, join(tasksDir, "TASKS.json.bak")).catch(() => {});
+    if (!existsSync(tasksDir)) await mkdir(tasksDir, { recursive: true });
+    const tmp = tasksFile + ".tmp-" + process.pid;
+    await writeFile(tmp, JSON.stringify(data, null, 2), "utf-8");
+    await rename(tmp, tasksFile);
+  });
 }
 
 function isPendingRelease(task) {

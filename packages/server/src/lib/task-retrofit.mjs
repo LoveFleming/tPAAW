@@ -174,8 +174,9 @@ ${(feat.codeFiles || []).map(cf => "- " + cf).join("\n") || "(從 FEATURES.json 
 
   if (created.length > 0) {
     data.updatedAt = now;
-    const tasksFile = join(cwd, ".paaw", "tasks", "TASKS.json");
-    await writeFile(tasksFile, JSON.stringify(data, null, 2), "utf-8");
+    // 2026-11-29 覆寫事故後改走 task-store（鎖 + 備份 + 原子寫）
+    const { writeTasksSafe } = await import("./task-store.mjs");
+    await writeTasksSafe(cwd, data.tasks, { loopMode: data.loopMode });
   }
 
   const lines = [`✅ Release retrofit（feature map 版）：掃到 ${features.length} 個 active feature，新建 ${created.length} 個品質補強 task`];

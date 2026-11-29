@@ -135,12 +135,9 @@ async function loadTasks(projectPath) {
 }
 
 async function saveTasks(projectPath, tasks, config) {
-  const tasksDir = join(projectPath, ".paaw", "tasks");
-  if (!existsSync(tasksDir)) await mkdir(tasksDir, { recursive: true });
-  const tasksFile = join(tasksDir, "TASKS.json");
-  const output = { tasks, updatedAt: now() };
-  if (config?.loopMode) output.loopMode = config.loopMode;
-  await writeFile(tasksFile, JSON.stringify(output, null, 2), "utf-8");
+  // 2026-11-29 覆寫事故後改走 task-store（鎖 + 備份 + 原子寫）
+  const { writeTasksSafe } = await import("../lib/task-store.mjs");
+  await writeTasksSafe(projectPath, tasks, config);
   // 2026-11-01 API-first：touchFeature 機制隨 feature map 退役移除（task 結案不再 touch feature updatedAt）
   // R4: task 變動 → debounced handover state 刷新
   import("../lib/release-unit/handover-state.mjs").then(m => m.scheduleHandoverRefresh(projectPath)).catch(() => {});
@@ -641,8 +638,18 @@ export default async function codingTasksRoute(req, res) {
       createdBy: body.createdBy || "user",
       source: body.source || null,
     };
-    tasks.push(newTask);
-    await saveTasks(projRoot, tasks, config);
+    // 2026-11-29 覆寫事故後改走 task-store（鎖 + 備份 + 原子寫）— genId 結果僅供回應顯示，落盤前在鎖內重算
+    const { mutateTasks, nextTaskId } = await import("../lib/task-store.mjs");
+    try {
+      await mutateTasks(projRoot, (lockedTasks) => {
+        newTask.id = nextTaskId(lockedTasks);
+        lockedTasks.push(newTask);
+      });
+    } catch (err) {
+      res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err.message }));
+      return true;
+    }
     res.writeHead(201, { "Content-Type": "application/json" });
     res.end(JSON.stringify(newTask));
     return true;

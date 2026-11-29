@@ -334,20 +334,19 @@ export async function openEvidenceGapTask(projectPath, { snapshotId, featureId }
   if (!missing.length) { const e = new Error(`${featureId} 沒有缺口（全綠格不開單）`); e.status = 400; throw e; }
 
   const tasksFile = join(projectPath, ".paaw", "tasks", "TASKS.json");
-  let data = { tasks: [] };
-  try { data = JSON.parse(await readFile(tasksFile, "utf-8")); } catch { /* 首張單 */ }
-  if (!Array.isArray(data.tasks)) data.tasks = [];
-  if (gapTaskOpen(data.tasks, snapshotId, featureId)) {
-    return { ok: true, skipped: true, reason: "此 feature 已有未結案的證據補強單" };
-  }
-
   const now = new Date().toISOString();
-  const nextNum = Math.max(0, ...data.tasks.map((x) => parseInt((x.id || "").replace(/^TASK-/, ""), 10) || 0)) + 1;
-  const id = `TASK-${String(nextNum).padStart(3, "0")}`;
   const guidance = missing.map((m) => `- ${GAP_GUIDANCE[m]?.label || m}：${GAP_GUIDANCE[m]?.action || "補齊該證據欄"}`);
-  data.tasks.push({
-    id,
-    title: `【證據補強】${feature.id} ${feature.name} — 缺 ${missing.join("/")}`,
+  // 2026-11-29 覆寫事故後改走 task-store（鎖 + 備份 + 原子寫，parse 失敗不覆寫）
+  const { mutateTasks } = await import("./task-store.mjs");
+  let created = null;
+  await mutateTasks(projectPath, (tasks) => {
+    if (!Array.isArray(tasks)) return;
+    if (gapTaskOpen(tasks, snapshotId, featureId)) return; // 已有未結案補強單 → 跳過（mutate 後整檔重寫但内容不變，安全）
+    const nextNum = Math.max(0, ...tasks.map((x) => parseInt((x.id || "").replace(/^TASK-/, ""), 10) || 0)) + 1;
+    const id = `TASK-${String(nextNum).padStart(3, "0")}`;
+    const task = {
+      id,
+      title: `【證據補強】${feature.id} ${feature.name} — 缺 ${missing.join("/")}`,
     type: "test",
     status: "open",
     priority: feature.severity === "S2" ? "critical" : "high",
@@ -375,8 +374,12 @@ ${guidance.join("\n")}`,
     git: { baseCommit: snapshot.baseline?.sha || null, branch: null, staged: false, committedSha: null },
     notes: [{ text: `由 Release Evidence 快照 ${snapshot.id} 紅格開單（缺 ${missing.join("/")}）`, at: now, by: "agent" }],
     discussion: [],
+    };
+    tasks.push(task);
+    created = task;
   });
-  await mkdir(join(projectPath, ".paaw", "tasks"), { recursive: true });
-  await writeFile(tasksFile, JSON.stringify(data, null, 2), "utf-8");
-  return { ok: true, skipped: false, taskId: id, featureId, missing };
+  if (!created) {
+    return { ok: true, skipped: true, reason: "此 feature 已有未結案的證據補強單" };
+  }
+  return { ok: true, skipped: false, taskId: created.id, featureId, missing };
 }
