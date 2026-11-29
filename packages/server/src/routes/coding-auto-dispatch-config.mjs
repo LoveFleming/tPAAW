@@ -112,17 +112,13 @@ export default async function autoDispatchConfigRoutes(req, res) {
       const PHASE_TO_LOOP_MODE = { bootstrap: "mini", mvp: "mini", growth: "mini", stable: "full", refactor: "full" };
       const newLoopMode = PHASE_TO_LOOP_MODE[merged.projectPhase] || "mini";
       try {
-        const tasksFile = join(rootDir, ".paaw", "tasks", "TASKS.json");
-        const { existsSync, readFileSync, writeFileSync, mkdirSync } = await import('node:fs');
-        const { dirname } = await import('node:path');
-        let tasksData = { tasks: [], updatedAt: new Date().toISOString() };
-        if (existsSync(tasksFile)) tasksData = JSON.parse(readFileSync(tasksFile, "utf-8"));
-        const oldLoopMode = tasksData.loopMode || "mini";
-        if (oldLoopMode !== newLoopMode) {
-          tasksData.loopMode = newLoopMode;
-          if (!existsSync(dirname(tasksFile))) mkdirSync(dirname(tasksFile), { recursive: true });
-          writeFileSync(tasksFile, JSON.stringify(tasksData, null, 2), "utf-8");
-        }
+        // 2026-11-29 Phase B：loopMode 寫入改走 task-store（db-first）
+        const { mutateTasks } = await import('../lib/task-store.mjs');
+        await mutateTasks(rootDir, (tasks, raw) => {
+          const oldLoopMode = raw?.loopMode || "mini";
+          if (oldLoopMode !== newLoopMode) raw.loopMode = newLoopMode; // 保持原值時不覆寫（undefined 不回寫）
+          return tasks;
+        });
       } catch (e) { console.error("sync loopMode error:", e.message); }
 
       // If schedule enabled, register/update PAAW cron job

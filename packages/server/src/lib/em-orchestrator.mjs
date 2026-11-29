@@ -56,21 +56,22 @@ export function readTask(rootDir, taskId) {
   return tasks.find(t => String(t.id).toLowerCase() === String(taskId).toLowerCase()) || null;
 }
 
-// 寫回 task 狀態（orchestration + notes 一筆）
-export function updateTaskOrchestration(rootDir, taskId, patch, note) {
-  const tasksFile = join(rootDir, ".paaw", "tasks", "TASKS.json");
-  if (!existsSync(tasksFile)) return false;
-  const data = JSON.parse(readFileSync(tasksFile, "utf-8"));
-  const isArray = Array.isArray(data);
-  const tasks = isArray ? data : (data.tasks || []);
-  const idx = tasks.findIndex(t => String(t.id).toLowerCase() === String(taskId).toLowerCase());
-  if (idx < 0) return false;
-  const now = new Date().toISOString();
-  const cur = tasks[idx].orchestration || {};
-  tasks[idx].orchestration = { ...cur, ...patch, updatedAt: now };
-  (tasks[idx].notes ||= []).push({ at: now, agent: "em", note: note || "" });
-  writeFileSync(tasksFile, JSON.stringify(isArray ? tasks : { ...data, tasks }, null, 2));
-  return true;
+// 寫回 task 狀態（orchestration + notes 一筆）— 2026-11-29 Phase B 改走 task-store（db-first）
+export async function updateTaskOrchestration(rootDir, taskId, patch, note) {
+  try {
+    const { mutateTasks } = await import("./task-store.mjs");
+    let found = false;
+    await mutateTasks(rootDir, (tasks) => {
+      const idx = tasks.findIndex(t => String(t.id).toLowerCase() === String(taskId).toLowerCase());
+      if (idx < 0) return;
+      found = true;
+      const now = new Date().toISOString();
+      const cur = tasks[idx].orchestration || {};
+      tasks[idx].orchestration = { ...cur, ...patch, updatedAt: now };
+      (tasks[idx].notes ||= []).push({ at: now, agent: "em", note: note || "" });
+    });
+    return found;
+  } catch { return false; }
 }
 
 function _stopRequested(rootDir) {
@@ -297,12 +298,12 @@ export async function orchestrateTask({ rootDir, task, baseUrl, modelOverride, f
     tokenUsage.total += u.total_tokens || u.total || 0;
   };
 
-  updateTaskOrchestration(rootDir, taskId, { decidedBy: "em", agents, runs, loopCount, status: "running", startedAt: new Date().toISOString() }, `🎖️ EM 開始自決編制協調（roster: ${roster.map(r => r.id).join(", ")}）${resumed ? `— 🔁 從 progress log 恢復（已有 ${hydrated.history.length} 輪紀錄）` : ""}`);
+  await updateTaskOrchestration(rootDir, taskId, { decidedBy: "em", agents, runs, loopCount, status: "running", startedAt: new Date().toISOString() }, `🎖️ EM 開始自決編制協調（roster: ${roster.map(r => r.id).join(", ")}）${resumed ? `— 🔁 從 progress log 恢復（已有 ${hydrated.history.length} 輪紀錄）` : ""}`);
   _log(`🎖️ EM 自決編制開始：「${task.title || taskId}」（roster ${roster.length} agents，max ${maxLoops} 輪）${resumed ? `🔁 resume（${hydrated.history.length} 輪）` : ""}`);
 
   while (loopCount < maxLoops) {
     if (loopCount > 0 && _stopRequested(rootDir)) {
-      updateTaskOrchestration(rootDir, taskId, { status: "stopped", loopCount }, "⏹️ 使用者中斷 — EM 協調停止");
+      await updateTaskOrchestration(rootDir, taskId, { status: "stopped", loopCount }, "⏹️ 使用者中斷 — EM 協調停止");
       return { ok: false, status: "stopped", chain, loopCount, results, decidedBy: "em", tokenUsage, openedTickets };
     }
     loopCount++;
@@ -350,7 +351,7 @@ export async function orchestrateTask({ rootDir, task, baseUrl, modelOverride, f
         const evidence = digest.progress.slice(-8).join("\n");
         const reason = `${fuse.reason}\n\n證據鏈（最後 8 輪）：\n${evidence}`;
         appendProgress(rootDir, taskId, { round: loopCount, agent: "em", action: "bug_fuse", outcome: `🧯 保險絲燒斷：第 ${state.bugCount + 1} 次打回達上限 — 升級人類` });
-        updateTaskOrchestration(rootDir, taskId, { agents, runs, status: "blocked", loopCount, escalateReason: reason }, `🧯 Bug 保險絲：第 ${state.bugCount + 1} 次打回 — 停手升級人類`);
+        await updateTaskOrchestration(rootDir, taskId, { agents, runs, status: "blocked", loopCount, escalateReason: reason }, `🧯 Bug 保險絲：第 ${state.bugCount + 1} 次打回 — 停手升級人類`);
         _log(`🧯 Bug 保險絲燒斷（第 ${state.bugCount + 1} 次打回）— 升級人類`);
         _act({ agent: "em", action: "escalate", summary: `[${taskId}] bug 保險絲燒斷（第 ${state.bugCount + 1} 次打回）`, details: reason, affectedFiles: [], result: "blocked", priority: "high" });
         sendSSE("task_error", { index: 0, agent: "em", subtaskId: taskId, error: `bug-fuse: ${reason.slice(0, 200)}` });
@@ -384,7 +385,7 @@ export async function orchestrateTask({ rootDir, task, baseUrl, modelOverride, f
       // 程式結案：本次 orchestration 開的 bug 單（有 ORCH_LABEL 標籤且仍 open）→ close
       const closedBugs = _closeOrchestratedBugTickets(rootDir, taskId, ORCH_LABEL, summary);
       appendProgress(rootDir, taskId, { round: loopCount, agent: "em", action: "complete", outcome: `🏁 完成：${summary.slice(0, 200)}${closedBugs ? `（結案 ${closedBugs} 張 bug 單）` : ""}` });
-      updateTaskOrchestration(rootDir, taskId, { agents, runs, status: "done", loopCount }, `🏁 Task 完成（${loopCount - 1} 次派工）：${summary}`);
+      await updateTaskOrchestration(rootDir, taskId, { agents, runs, status: "done", loopCount }, `🏁 Task 完成（${loopCount - 1} 次派工）：${summary}`);
       _log(`🏁 驗收完成（${chain.length} 次派工：${chain.join("→")}，${((Date.now() - _t0) / 1000).toFixed(0)}s）：${summary.slice(0, 200)}${closedBugs ? `；結案 ${closedBugs} 張 bug 單` : ""}`);
       _act({ agent: "em", action: "decide", summary: `[${taskId}] 驗收完成（${chain.join("→")}）`, details: summary, affectedFiles: [], result: "ok", priority: "high" });
       sendSSE("task_done", { index: 0, agent: "em", subtaskId: taskId, preview: `🏁 ${taskId} 完成（${chain.length} 派工）：${summary.slice(0, 180)}` });
@@ -393,7 +394,7 @@ export async function orchestrateTask({ rootDir, task, baseUrl, modelOverride, f
     if (decision.action === "escalate") {
       const reason = String(decision.reason || "需要人類介入").slice(0, 400);
       appendProgress(rootDir, taskId, { round: loopCount, agent: "em", action: "escalate", outcome: `🚨 升級給人：${reason.slice(0, 200)}` });
-      updateTaskOrchestration(rootDir, taskId, { agents, runs, status: "blocked", loopCount, escalateReason: reason }, `🚨 升級給人：${reason}`);
+      await updateTaskOrchestration(rootDir, taskId, { agents, runs, status: "blocked", loopCount, escalateReason: reason }, `🚨 升級給人：${reason}`);
       _log(`🚨 升級給人：${reason}`);
       _act({ agent: "em", action: "escalate", summary: `[${taskId}] 升級給人（${chain.length} 次派工後）`, details: reason, affectedFiles: [], result: "blocked", priority: "high" });
       sendSSE("task_error", { index: 0, agent: "em", subtaskId: taskId, error: `escalate: ${reason}` });
@@ -456,7 +457,7 @@ export async function orchestrateTask({ rootDir, task, baseUrl, modelOverride, f
       }
       appendProgress(rootDir, taskId, { round: loopCount, agent: "em", action: "open_ticket", ticketId: t.id, ticketType: isBug ? "bug" : type, patternTag: isBug ? String(decision.patternTag || "general").slice(0, 40) : undefined, outcome: `🎫 開單 ${t.id}${isBug ? "（bug）" : ""}：${title.slice(0, 120)}${isBug ? ` — 保險絲 ${state.bugCount}/2` : ""}` });
       history.push({ round: loopCount, agent: "em", outcome: `🎫 開單 ${t.id}${isBug ? "（bug）" : ""}：${title.slice(0, 120)}` });
-      updateTaskOrchestration(rootDir, taskId, { agents, runs, loopCount, openedTickets: openedTickets.length }, `🎫 R${loopCount} 開單 ${t.id}${isBug ? "（bug 單）" : ""}：${title.slice(0, 140)}`);
+      await updateTaskOrchestration(rootDir, taskId, { agents, runs, loopCount, openedTickets: openedTickets.length }, `🎫 R${loopCount} 開單 ${t.id}${isBug ? "（bug 單）" : ""}：${title.slice(0, 140)}`);
       _act({ agent: "em", action: "open_ticket", summary: `[${taskId}] R${loopCount} 開單 ${t.id}${isBug ? "（bug）" : ""}`, details: `${title}\n${desc.slice(0, 400)}`, affectedFiles: decision.affectedFiles || [], result: "ok", priority: isBug ? "high" : "medium" });
       sendSSE("info", { message: `🎫 [${taskId}] EM 開單 ${t.id}${isBug ? `（bug，第 ${state.bugCount} 次打回，上限 2）` : ""}：${title.slice(0, 100)}` });
       continue;
@@ -482,7 +483,7 @@ export async function orchestrateTask({ rootDir, task, baseUrl, modelOverride, f
       chain.push(agent);
       runs[agent] = (runs[agent] || 0) + 1;
       agents[agent] = "running";
-      updateTaskOrchestration(rootDir, taskId, { agents: { ...agents }, runs: { ...runs }, currentStep: agent, loopCount }, `▶️ R${loopCount} 派工 ${agent}#${runs[agent]}：${String(decision.reason || instruction).slice(0, 160)}`);
+      await updateTaskOrchestration(rootDir, taskId, { agents: { ...agents }, runs: { ...runs }, currentStep: agent, loopCount }, `▶️ R${loopCount} 派工 ${agent}#${runs[agent]}：${String(decision.reason || instruction).slice(0, 160)}`);
       sendSSE("task_start", { index: chain.length, total: chain.length, agent, subtaskId: taskId, task: `${taskId} (R${loopCount} ${agent}#${runs[agent]})` });
 
       const prompt = `${instruction}${evidence}\n\n（Task ${taskId}：${task0.title || ""}。完整描述：${(task0.description || "").slice(0, 2000)}。可先讀 .paaw/tasks/TASKS.json 中 ${taskId} 的 notes/progressLog 看前人執行紀錄。）`;
@@ -521,14 +522,14 @@ export async function orchestrateTask({ rootDir, task, baseUrl, modelOverride, f
           appendProgress(rootDir, taskId, { round: loopCount, agent, action: "dispatch", outcome: `✅ ${brief || "(空回報)"}`, durationMs: _loopDur, tokens: _loopTokens });
         }
         history.push({ round: loopCount, agent, outcome: `✅ ${brief || "(空回報)"}` });
-        updateTaskOrchestration(rootDir, taskId, { agents: { ...agents } }, `✅ R${loopCount} ${agent} 完成${isDev ? "（待 QA 回歸）" : ""}：${brief.slice(0, 160)}`);
+        await updateTaskOrchestration(rootDir, taskId, { agents: { ...agents } }, `✅ R${loopCount} ${agent} 完成${isDev ? "（待 QA 回歸）" : ""}：${brief.slice(0, 160)}`);
         sendSSE("task_done", { index: chain.length, agent, subtaskId: taskId, preview: brief.slice(0, 200), durationMs: result.durationMs || 0 });
       } else {
         const failCount = runs[agent];
         agents[agent] = failCount >= 2 ? "blocked" : "failed";
         appendProgress(rootDir, taskId, { round: loopCount, agent, action: "dispatch", outcome: `❌ 失敗（第 ${failCount} 次）：${String(result.error || "unknown").slice(0, 200)}`, durationMs: _loopDur, tokens: _loopTokens });
         history.push({ round: loopCount, agent, outcome: `❌ 失敗（第 ${failCount} 次）：${String(result.error || "unknown").slice(0, 200)}` });
-        updateTaskOrchestration(rootDir, taskId, { agents: { ...agents } }, `❌ R${loopCount} ${agent} 失敗（第 ${failCount} 次）：${String(result.error || "unknown").slice(0, 160)}`);
+        await updateTaskOrchestration(rootDir, taskId, { agents: { ...agents } }, `❌ R${loopCount} ${agent} 失敗（第 ${failCount} 次）：${String(result.error || "unknown").slice(0, 160)}`);
         sendSSE("task_error", { index: chain.length, agent, subtaskId: taskId, error: result.error || "unknown" });
       }
       continue;
@@ -539,7 +540,7 @@ export async function orchestrateTask({ rootDir, task, baseUrl, modelOverride, f
   }
 
   appendProgress(rootDir, taskId, { round: loopCount, agent: "em", action: "max_loops", outcome: `⚠️ 超過 ${maxLoops} 輪上限` });
-  updateTaskOrchestration(rootDir, taskId, { agents, runs, status: "max_loops", loopCount }, `⚠️ 超過 ${maxLoops} 輪上限，需人工介入。`);
+  await updateTaskOrchestration(rootDir, taskId, { agents, runs, status: "max_loops", loopCount }, `⚠️ 超過 ${maxLoops} 輪上限，需人工介入。`);
   sendSSE("warning", { message: `⚠️ [${taskId}] 超過 ${maxLoops} 輪上限，需人工介入。` });
   return { ok: false, status: "max_loops", chain, loopCount, results, decidedBy: "em", tokenUsage, openedTickets };
 }
@@ -578,7 +579,7 @@ async function _fallbackChain({ rootDir, task, baseUrl, modelOverride, fallbackM
     const crewId = `coding.${agent}`;
     const agentModel = resolveAgentModel(rootDir, crewId, "em", modelOverride || "");
     const agentFallbacks = resolveAgentFallbacks(rootDir, crewId, fallbackModels);
-    updateTaskOrchestration(rootDir, taskId, { currentStep: agent, agents: { ...agents, [agent]: "running" }, runs: { ...runs }, decidedBy: "fallback-chain" }, `▶️（保底鏈）派工 ${agent}`);
+    await updateTaskOrchestration(rootDir, taskId, { currentStep: agent, agents: { ...agents, [agent]: "running" }, runs: { ...runs }, decidedBy: "fallback-chain" }, `▶️（保底鏈）派工 ${agent}`);
     sendSSE("task_start", { index: chain.length, total: chain.length, agent, subtaskId: taskId, task: `${taskId} (fallback ${agent})` });
     const roleHint = {
       developer: "你是 developer：實作這個 task。",
@@ -599,12 +600,12 @@ async function _fallbackChain({ rootDir, task, baseUrl, modelOverride, fallbackM
     results[agent] = { success: !!result.success, content: String(result.content || "").slice(0, 4000), error: result.error || null, round: chain.length };
     agents[agent] = result.success ? "done" : "blocked";
     appendProgress(rootDir, taskId, { round: chain.length, agent, action: "dispatch", outcome: `${result.success ? "✅（保底鏈）" : "❌（保底鏈）"} ${String(result.content || result.error || "").slice(0, 200)}` });
-    updateTaskOrchestration(rootDir, taskId, { agents: { ...agents } }, result.success ? `✅（保底鏈）${agent} 完成` : `❌（保底鏈）${agent} 失敗：${result.error || "?"}`);
+    await updateTaskOrchestration(rootDir, taskId, { agents: { ...agents } }, result.success ? `✅（保底鏈）${agent} 完成` : `❌（保底鏈）${agent} 失敗：${result.error || "?"}`);
     if (result.success) sendSSE("task_done", { index: chain.length, agent, subtaskId: taskId, preview: String(result.content || "").slice(0, 200) });
     else sendSSE("task_error", { index: chain.length, agent, subtaskId: taskId, error: result.error || "unknown" });
     if (!result.success) return { ok: false, status: "blocked", chain, loopCount, results, decidedBy: "fallback-chain", tokenUsage, openedTickets: [] };
   }
   appendProgress(rootDir, taskId, { round: chain.length, agent: "em", action: "complete", outcome: `🏁（保底鏈）Task 完成：${seq.join(" → ")}` });
-  updateTaskOrchestration(rootDir, taskId, { status: "done" }, `🏁（保底鏈）Task 完成：${seq.join(" → ")}`);
+  await updateTaskOrchestration(rootDir, taskId, { status: "done" }, `🏁（保底鏈）Task 完成：${seq.join(" → ")}`);
   return { ok: true, status: "done", chain, loopCount, results, decidedBy: "fallback-chain", tokenUsage, openedTickets: [] };
 }

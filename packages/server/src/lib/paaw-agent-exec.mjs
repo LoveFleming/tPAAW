@@ -435,6 +435,31 @@ async function executeTool(call, cwd, rootDir, onEvent, agentId, featureBoundary
     return resolve(cwd, p);
   };
 
+  // ── 2026-11-29 Fleming：agent 在 .paaw 根目錄生雜項檔 → 一律導去 .paaw/misc/ ──
+  // 規則：解析後路徑是 <cwd>/.paaw/<name>（直接子檔，非子目錄）且為新檔 → 改寫到 .paaw/misc/<name>
+  // 既有受管狀態檔（ui-map.json 等）原地照舊；TASKS.json 不導（task-store 管轄）。
+  const _paawRoot = join(cwd, ".paaw");
+  const _norm = (p) => String(p).replace(/\\/g, "/");
+  const miscRedirect = (filePath) => {
+    const norm = _norm(filePath);
+    const paawRoot = _norm(_paawRoot);
+    if (!norm.startsWith(paawRoot + "/")) return null;
+    const rel = norm.slice(paawRoot.length + 1);
+    if (!rel || rel.includes("/") || rel.startsWith("TASKS.json")) return null;
+    if (existsSync(filePath)) return null; // 既有檔照舊
+    return join(_paawRoot, "misc", rel);
+  };
+  // 讀取側 fallback：.paaw/<name> 不存在但 .paaw/misc/<name> 存在 → 用 misc 版
+  const miscFallback = (filePath) => {
+    const norm = _norm(filePath);
+    const paawRoot = _norm(_paawRoot);
+    if (!norm.startsWith(paawRoot + "/")) return null;
+    const rel = norm.slice(paawRoot.length + 1);
+    if (!rel || rel.includes("/")) return null;
+    const miscPath = join(_paawRoot, "misc", rel);
+    return (!existsSync(filePath) && existsSync(miscPath)) ? miscPath : null;
+  };
+
   // Load workspace directories (read + write allowed)
   const workspaceDirs = [];
   try {
@@ -712,7 +737,10 @@ async function executeTool(call, cwd, rootDir, onEvent, agentId, featureBoundary
       }
 
       case "read_file": {
-        const filePath = resolvePath(args.path);
+        let filePath = resolvePath(args.path);
+        // 2026-11-29：.paaw 根目錄雜項檔讀取 fallback（write 側已導去 .paaw/misc/）
+        const _miscRead = miscFallback(filePath);
+        if (_miscRead) filePath = _miscRead;
         if (!isPathAllowed(args.path)) {
           logAuditEvent({ kind: "path_violation", severity: "warn", tool: "read_file", command: args.path, reason: `讀取路徑不在允許範圍：${filePath}`, agentId, cwd });
           return `Error: path '${args.path}' resolves to '${filePath}' which is outside all allowed roots. cwd='${cwd}'. Allowed roots: project dir (cwd), PAAW root${workspaceDirs.length ? ", workspaces: " + workspaceDirs.join(", ") : " (no extra workspaces mounted)"}, knowledge. Note: relative vs absolute doesn't matter - the resolved path must be INSIDE an allowed root. If you need a sibling directory, ask the user to add it to data/workspaces.json.`;
@@ -741,9 +769,12 @@ async function executeTool(call, cwd, rootDir, onEvent, agentId, featureBoundary
       }
 
       case "write_file": {
-        const filePath = resolvePath(args.path);
+        let filePath = resolvePath(args.path);
         if (!args.path) return `Error: write_file requires 'path' argument`;
         if (args.content === undefined || args.content === null) return `Error: write_file requires 'content' argument. You must provide the file content as a string.`;
+        // 2026-11-29：.paaw 根目錄新雜項檔 → 導去 .paaw/misc/
+        const _misc = miscRedirect(filePath);
+        if (_misc) filePath = _misc;
         // ── script-guard A（2026-10-09）：執行入口檔案（git hooks/launchd/shell rc/ssh）AI 不可寫 ──
         const { persistentEntryBlock } = await import("./script-guard.mjs");
         const persistBlock = persistentEntryBlock(filePath);
@@ -776,7 +807,7 @@ async function executeTool(call, cwd, rootDir, onEvent, agentId, featureBoundary
           // Track modified files for post-edit test verification
           const relPath = filePath.replace(cwd + "/", "").replace(cwd + "\\", "");
           if (onEvent) onEvent({ type: "tool_end", name, result: `Wrote ${filePath} (${args.content.length} bytes)${wasNew ? " [NEW]" : ""}` });
-          const baseResult = `Successfully wrote ${args.content.length} bytes to ${args.path}${wasNew ? " [NEW FILE]" : ""}${boundaryViolation ? `\n\n⚠️ **Feature Boundary**: \`${boundaryViolation}\` is outside your assigned feature scope (features: ${featureBoundary.featureIds?.join(", ") || "unknown"}). This change is recorded for human review.` : ""}`;
+          const baseResult = `Successfully wrote ${args.content.length} bytes to ${_misc ? filePath : args.path}${wasNew ? " [NEW FILE]" : ""}${_misc ? ` — 已自動改存 .paaw/misc/（雜項檔統一放這裡，之後請直接用此路徑）` : ""}${boundaryViolation ? `\n\n⚠️ **Feature Boundary**: \`${boundaryViolation}\` is outside your assigned feature scope (features: ${featureBoundary.featureIds?.join(", ") || "unknown"}). This change is recorded for human review.` : ""}`;
           return depCtx ? `${baseResult}\n\n${depCtx}` : baseResult;
         } catch (writeErr) {
           const errMsg = `write_file error: ${writeErr.message}. path='${args.path}', resolved='${filePath}', cwd='${cwd}'`;
@@ -786,10 +817,15 @@ async function executeTool(call, cwd, rootDir, onEvent, agentId, featureBoundary
       }
 
       case "edit_file": {
-        const filePath = resolvePath(args.path);
+        let filePath = resolvePath(args.path);
         if (!args.path) return `Error: edit_file requires 'path' argument`;
         if (!args.old_text) return `Error: edit_file requires 'old_text' argument`;
         if (args.new_text === undefined || args.new_text === null) return `Error: edit_file requires 'new_text' argument`;
+        // 2026-11-29：.paaw 雜項檔 — 讀取 fallback → misc；新檔 → 導去 misc
+        const _miscRead2 = miscFallback(filePath);
+        if (_miscRead2) filePath = _miscRead2;
+        const _misc2 = miscRedirect(filePath);
+        if (_misc2) filePath = _misc2;
         // ── script-guard A：執行入口檔案攔截（同 write_file）──
         {
           const { persistentEntryBlock } = await import("./script-guard.mjs");

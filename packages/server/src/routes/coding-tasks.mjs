@@ -101,6 +101,7 @@ async function loadTasksAndConfig(projectPath) {
         tasks = data.tasks.map(t => ({
           id: t.id || "",
           apiId: t.apiId || null,
+          featureId: t.featureId ?? null, // 2026-11-29：保留 agent 開單的 featureId（先前會被剥掉）
           type: normalizeType(t.type),
           title: t.title || "",
           parentId: t.parentId || null,
