@@ -244,7 +244,7 @@ export default function EMDashboard({ rootPath, theme: tk, onStartCodeUnderstand
         const head = m.interrupted ? t("emDash.dispatchSummaryInterrupted") : t("emDash.dispatchSummaryDone");
         pending.push({ ts: e.ts, content: `${m.interrupted ? "⏹️" : "🏁"} ${head} — 成功 **${m.succeeded ?? 0}** / 失敗 **${m.failed ?? 0}** / 共 ${m.totalTasks ?? 0} 項，統整報告見「自動派工」分頁` });
       } else if (e.type === "info" && e.message) {
-        pending.push({ ts: e.ts, content: `ℹ️ ${String(e.message).slice(0, 120)}` });
+        pending.push({ ts: e.ts, content: String(e.message).slice(0, 120) });
       }
     }
     if (pending.length) {
