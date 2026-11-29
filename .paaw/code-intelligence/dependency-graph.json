@@ -16203,6 +16203,7 @@
         "SPEC_SECTIONS",
         "SPEC_SECTION_TITLES",
         "SPEC_SECTION_SCHEMAS",
+        "fenceBareMermaid",
         "splitSpecSections",
         "joinSpecSections",
         "specVersionsDir",

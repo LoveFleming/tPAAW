@@ -3,28 +3,28 @@
     "id": "U20261128-001",
     "category": "對話",
     "route": "packages/ui/src/pages/ChatView.tsx",
-    "name": "聊天主畫面",
-    "description": "與 AI 助理多輪對話的核心頁面，含 Markdown/Mermaid 渲染、貼圖上傳、模型切換與對話管理",
+    "name": "AI 對話主畫面",
+    "description": "與 AI 助理多輪對話的核心介面，含助理人設、技能綁定、模型切換與貼上檔案傳送。",
     "uiFlow": [
       {
-        "step": "選擇/建立對話",
-        "action": "載入或新增 chat session 並讀取歷史訊息",
-        "component": "ChatView"
+        "step": "左側對話清單選擇/新增/刪除對話",
+        "action": "載入或建立 conversation",
+        "component": "ChatView 內部清單"
       },
       {
-        "step": "輸入訊息（可夾圖片/檔案）",
-        "action": "送出訊息，串流接收助理回覆",
+        "step": "輸入訊息並送出",
+        "action": "呼叫後端 chat API 串流回覆並存回 messages",
         "component": "ChatInputBar"
       },
       {
-        "step": "閱讀回覆",
-        "action": "渲染 Markdown、Mermaid 圖、工具徽章",
+        "step": "Markdown/mermaid 渲染回覆含工具徽章、審批卡",
+        "action": "顯示工具呼叫與安全審批通知",
         "component": "ChatMessages / MermaidBlock"
       },
       {
-        "step": "切換模型或助理設定",
-        "action": "更換 LLM 模型或開啟助理設定彈窗",
-        "component": "ModelSelector / AssistantProfileModal"
+        "step": "切換模型或開啟助理設定",
+        "action": "記錄每則回覆使用的 model",
+        "component": "ModelSelector / AssistantProfileModal / AssistantSkillsModal"
       }
     ],
     "components": [
@@ -32,143 +32,63 @@
       "packages/ui/src/components/ChatMessages.tsx",
       "packages/ui/src/components/AssistantProfileModal.tsx",
       "packages/ui/src/components/AssistantSkillsModal.tsx",
-      "packages/ui/src/components/ModelSelector.tsx",
       "packages/ui/src/components/MermaidBlock.tsx"
     ],
-    "stateMgmt": "local state（useState）＋對話存檔透過 api client（server state）",
+    "stateMgmt": "local state（useState）管理對話與串流狀態",
     "apiCalls": [
       "POST /api/chat"
     ],
     "codeFiles": [
       "packages/ui/src/pages/ChatView.tsx",
-      "packages/ui/src/api.ts",
-      "packages/ui/src/utils/pasteFiles.ts"
+      "packages/ui/src/utils/pasteFiles.ts",
+      "packages/ui/src/components/ChatInputBar.tsx",
+      "packages/ui/src/components/ChatMessages.tsx"
     ],
     "backendFiles": [
       "packages/server/src/routes/chat.mjs",
-      "packages/server/src/routes/uploads.mjs",
-      "packages/server/src/lib/paaw-agent-loop.mjs",
-      "packages/db/src/repositories/chats.ts"
+      "packages/server/src/context-engine.mjs",
+      "packages/server/src/lib/llm-utils.mjs",
+      "packages/server/src/routes/uploads.mjs"
     ],
     "tests": [
       "tests/unit/chatview.test.mjs",
       "tests/unit/chat-uploads-routes.test.mjs",
+      "tests/unit/chat-uploads-hardening.test.mjs",
       "tests/e2e/06-chat.spec.ts"
     ],
     "severity": "high",
     "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
   },
   {
     "id": "U20261128-002",
-    "category": "開發工作台",
-    "route": "packages/ui/src/pages/CodingIDE.tsx",
-    "name": "Coding IDE 工作台",
-    "description": "專案開發中樞：檔案樹、diff、git 面板、任務板、發布管理、瀏覽器面板、API 測試等子面板的容器",
-    "uiFlow": [
-      {
-        "step": "開啟 RU（專案）",
-        "action": "載入專案檔案樹與 Coding 子面板",
-        "component": "CodingIDE / SidebarFileTree"
-      },
-      {
-        "step": "瀏覽/編輯檔案",
-        "action": "檢視或編輯程式碼檔案",
-        "component": "FileViewer / DirectoryExplorer"
-      },
-      {
-        "step": "操作 git 與任務",
-        "action": "檢視 diff、stage/commit、管理任務與 issue",
-        "component": "GitPanel / TaskBoard / IssueTracker"
-      },
-      {
-        "step": "發布與審查",
-        "action": "管理 Release Request、審查看板、交接文件",
-        "component": "ReleaseManagerPanel / CodeReviewBoardPanel / HandoverPanel"
-      },
-      {
-        "step": "瀏覽器與終端",
-        "action": "內嵌瀏覽器 screencast 與 shell 終端",
-        "component": "BrowserPanel / ShellTerminal"
-      }
-    ],
-    "components": [
-      "packages/ui/src/components/git/GitPanel.tsx",
-      "packages/ui/src/components/TaskBoard.tsx",
-      "packages/ui/src/components/ReleaseManagerPanel.tsx",
-      "packages/ui/src/components/browser/BrowserPanel.tsx",
-      "packages/ui/src/components/ShellTerminal.tsx",
-      "packages/ui/src/components/CodeIntelPage.tsx",
-      "packages/ui/src/components/ApiMapView.tsx",
-      "packages/ui/src/components/CrewManager.tsx"
-    ],
-    "stateMgmt": "local state（大量 useState/useRef）＋輪詢 server state（poll）＋ WebSocket",
-    "apiCalls": [
-      "POST /api/coding/tasks",
-      "GET /api/coding/releases",
-      "GET /api/browser/*"
-    ],
-    "codeFiles": [
-      "packages/ui/src/pages/CodingIDE.tsx",
-      "packages/ui/src/pages/coding-ide-helpers.tsx",
-      "packages/ui/src/components/DiffViewer.tsx",
-      "packages/ui/src/components/SessionHistory.tsx",
-      "packages/ui/src/components/DecisionLog.tsx",
-      "packages/ui/src/components/EMDashboard.tsx",
-      "packages/ui/src/components/QaRecords.tsx",
-      "packages/ui/src/components/DispatchReports.tsx",
-      "packages/ui/src/components/DfoPanel.tsx",
-      "packages/ui/src/components/SecurityTab.tsx"
-    ],
-    "backendFiles": [
-      "packages/server/src/routes/coding.mjs",
-      "packages/server/src/routes/coding-tasks.mjs",
-      "packages/server/src/routes/coding-releases.mjs",
-      "packages/server/src/routes/coding-features.mjs",
-      "packages/server/src/routes/browser.mjs",
-      "packages/server/src/websocket/ws-handler.mjs",
-      "packages/server/src/lib/release-requests.mjs"
-    ],
-    "tests": [
-      "tests/unit/coding-ops.test.mjs",
-      "tests/unit/coding-issues.test.mjs",
-      "tests/unit/coding-review-board.test.mjs",
-      "tests/e2e/09-coding.spec.ts"
-    ],
-    "severity": "high",
-    "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
-  },
-  {
-    "id": "U20261128-003",
     "category": "筆記",
     "route": "packages/ui/src/pages/Notes.tsx",
     "name": "筆記本",
-    "description": "多層筆記本/分區管理與 AI 側邊對話",
+    "description": "多層筆記本（notebook/section/note）的建立、瀏覽與標籤管理，並可側邊 AI 對談。",
     "uiFlow": [
       {
-        "step": "載入筆記本與標籤",
+        "step": "載入筆記本樹",
         "action": "GET notebooks 與 tags",
         "component": "Notes"
       },
       {
         "step": "建立筆記本/分區/筆記",
-        "action": "POST create 對應節點",
-        "component": "Notes"
+        "action": "POST /api/notes/* 後刷新樹",
+        "component": "Notes 表單"
       },
       {
-        "step": "AI 側聊",
-        "action": "針對筆記內容與助理對話",
-        "component": "AgentSideChat"
+        "step": "選筆記後側欄 AI 對談",
+        "action": "以選中內容為上下文發送側聊",
+        "component": "AgentSideChat + ColResizer"
       }
     ],
     "components": [
       "packages/ui/src/components/AgentSideChat.tsx",
       "packages/ui/src/components/ColResizer.tsx"
     ],
-    "stateMgmt": "local state（useState）＋ server state（筆記 CRUD）",
+    "stateMgmt": "local state",
     "apiCalls": [
       "GET /api/notes/notebooks",
       "GET /api/notes/tags",
@@ -178,7 +98,7 @@
     ],
     "codeFiles": [
       "packages/ui/src/pages/Notes.tsx",
-      "packages/ui/src/api.ts"
+      "packages/ui/src/components/AgentSideChat.tsx"
     ],
     "backendFiles": [
       "packages/server/src/routes/notes.mjs"
@@ -189,15 +109,15 @@
     ],
     "severity": "medium",
     "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
   },
   {
-    "id": "U20261128-004",
+    "id": "U20261128-003",
     "category": "專案管理",
     "route": "packages/ui/src/pages/ProjectBoard.tsx",
     "name": "專案看板",
-    "description": "專案/分類/任務/里程碑 CRUD 與甘圖檢視",
+    "description": "專案/分類/任務/里程碑的 CRUD 看板，附 Gantt 圖與 AI 面板。",
     "uiFlow": [
       {
         "step": "載入專案清單",
@@ -205,14 +125,19 @@
         "component": "ProjectBoard"
       },
       {
-        "step": "新增/編輯專案",
-        "action": "POST /api/projects 或更新",
-        "component": "ProjectFormModal"
+        "step": "新增/編輯專案、分類、任務、里程碑",
+        "action": "透過 Modal 表單 POST 更新",
+        "component": "ProjectFormModal / TaskFormModal / MilestoneFormModal"
       },
       {
-        "step": "管理任務與里程碑",
-        "action": "切換任務狀態、新增里程碑",
-        "component": "TaskFormModal / GanttChart"
+        "step": "點擊任務切換狀態",
+        "action": "cycleTaskStatus 更新",
+        "component": "ProjectBoard"
+      },
+      {
+        "step": "右側 AI 面板與甘特圖",
+        "action": "顯示排程與 AI 協助",
+        "component": "ProjectAiPanel / GanttChart"
       }
     ],
     "components": [
@@ -220,7 +145,7 @@
       "packages/ui/src/components/ProjectAiPanel.tsx",
       "packages/ui/src/components/ColResizer.tsx"
     ],
-    "stateMgmt": "local state（useState）＋ server state（projects CRUD）",
+    "stateMgmt": "local state",
     "apiCalls": [
       "GET /api/projects",
       "POST /api/projects"
@@ -228,7 +153,7 @@
     "codeFiles": [
       "packages/ui/src/pages/ProjectBoard.tsx",
       "packages/ui/src/pages/GanttChart.tsx",
-      "packages/ui/src/api.ts"
+      "packages/ui/src/components/ProjectAiPanel.tsx"
     ],
     "backendFiles": [
       "packages/server/src/routes/projects.mjs"
@@ -238,43 +163,127 @@
     ],
     "severity": "medium",
     "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
+  },
+  {
+    "id": "U20261128-004",
+    "category": "開發工作台",
+    "route": "packages/ui/src/pages/CodingIDE.tsx",
+    "name": "Coding IDE 主工作台",
+    "description": "整合檔案樹、終端、Git 面板、任務板、審查板、Release 管理、API map/測試器等的多頁籤開發環境。",
+    "uiFlow": [
+      {
+        "step": "開啟專案後顯示側欄檔案樹與目錄瀏覽",
+        "action": "讀取專案檔案結構",
+        "component": "SidebarFileTree / DirectoryExplorer"
+      },
+      {
+        "step": "切換主頁籤（Git、Tasks、Review Board、Release、Tests、CodeIntel、Browser…）",
+        "action": "各 tab 元件各自載入 coding-* API 資料",
+        "component": "GitPanel / TaskBoard / CodeReviewBoardPanel / ReleaseManagerPanel / TestsPage / CodeIntelPage / BrowserPanel"
+      },
+      {
+        "step": "內嵌 shell 終端與 console log 輪詢",
+        "action": "WebSocket / polling 取得執行輸出",
+        "component": "ShellTerminal / ConsoleLogView"
+      },
+      {
+        "step": "側欄 Agent 對談與 EM dashboard",
+        "action": "觸發 dispatch / agent 執行",
+        "component": "AgentSideChat / EMDashboard / DispatchWizard"
+      }
+    ],
+    "components": [
+      "packages/ui/src/components/git/GitPanel.tsx",
+      "packages/ui/src/components/TaskBoard.tsx",
+      "packages/ui/src/components/ReleaseManagerPanel.tsx",
+      "packages/ui/src/components/CodeReviewBoardPanel.tsx",
+      "packages/ui/src/components/EMDashboard.tsx",
+      "packages/ui/src/components/ShellTerminal.tsx",
+      "packages/ui/src/components/browser/BrowserPanel.tsx",
+      "packages/ui/src/components/ApiMapView.tsx"
+    ],
+    "stateMgmt": "local state（多 tab state + polling）",
+    "apiCalls": [
+      "GET /api/coding/* (tasks, issues, review-board, releases, evidence)",
+      "POST /api/coding/*"
+    ],
+    "codeFiles": [
+      "packages/ui/src/pages/CodingIDE.tsx",
+      "packages/ui/src/pages/coding-ide-helpers.tsx",
+      "packages/ui/src/components/git/index.ts",
+      "packages/ui/src/components/TaskBoard.tsx",
+      "packages/ui/src/components/IssueTracker.tsx",
+      "packages/ui/src/components/QaRecords.tsx",
+      "packages/ui/src/components/DispatchReports.tsx",
+      "packages/ui/src/components/HandoverPanel.tsx",
+      "packages/ui/src/components/DfoPanel.tsx",
+      "packages/ui/src/components/SecurityTab.tsx",
+      "packages/ui/src/components/SessionHistory.tsx",
+      "packages/ui/src/components/DecisionLog.tsx",
+      "packages/ui/src/components/JanitorPanel.tsx",
+      "packages/ui/src/components/CrewManager.tsx"
+    ],
+    "backendFiles": [
+      "packages/server/src/routes/coding.mjs",
+      "packages/server/src/routes/coding-tasks.mjs",
+      "packages/server/src/routes/coding-issues.mjs",
+      "packages/server/src/routes/coding-review-board.mjs",
+      "packages/server/src/routes/coding-releases.mjs",
+      "packages/server/src/routes/coding-evidence.mjs",
+      "packages/server/src/routes/coding-ops.mjs",
+      "packages/server/src/routes/coding-dfo.mjs",
+      "packages/server/src/routes/coding-c4-model.mjs",
+      "packages/server/src/routes/coding-crew-routes.mjs",
+      "packages/server/src/websocket/ws-handler.mjs"
+    ],
+    "tests": [
+      "tests/e2e/09-coding.spec.ts",
+      "tests/e2e/10-execution.spec.ts",
+      "tests/unit/coding-ops.test.mjs",
+      "tests/unit/coding-issues.test.mjs",
+      "tests/unit/coding-review-board.test.mjs",
+      "tests/unit/coding-trouble.test.mjs"
+    ],
+    "severity": "high",
+    "custom": {},
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
   },
   {
     "id": "U20261128-005",
-    "category": "技能",
+    "category": "技能管理",
     "route": "packages/ui/src/pages/SkillsPage.tsx",
-    "name": "技能列表",
-    "description": "技能（skill.md）列表、編輯、匯入匯出",
+    "name": "技能總覽",
+    "description": "列出/編輯/匯入匯出技能（skill.md）的管理頁。",
     "uiFlow": [
       {
-        "step": "載入技能清單",
-        "action": "GET /api/skills",
+        "step": "瀏覽技能清單",
+        "action": "載入技能檔",
         "component": "SkillsPage"
       },
       {
-        "step": "編輯/新增技能",
-        "action": "編輯表單（input fields）並儲存",
-        "component": "SkillsPage"
+        "step": "新增/編輯輸入欄位並儲存",
+        "action": "產生 skill.md 寫回",
+        "component": "SkillsPage 編輯表單"
       },
       {
-        "step": "匯入/匯出",
-        "action": "匯出 skill.md 或匯入檔案",
+        "step": "匯出/匯入技能",
+        "action": "下載或上傳 skill 檔",
         "component": "SkillsPage"
       }
     ],
     "components": [
       "packages/ui/src/components/Icon.tsx"
     ],
-    "stateMgmt": "local state（useState）＋ server state",
+    "stateMgmt": "local state",
     "apiCalls": [
-      "GET /api/skills"
+      "skill api (routes/skill.mjs)"
     ],
     "codeFiles": [
       "packages/ui/src/pages/SkillsPage.tsx",
-      "packages/ui/src/types/index.ts",
-      "packages/ui/src/api.ts"
+      "packages/ui/src/types/index.ts"
     ],
     "backendFiles": [
       "packages/server/src/routes/skill.mjs",
@@ -282,109 +291,107 @@
     ],
     "tests": [
       "tests/unit/skill-format.test.mjs",
+      "tests/unit/ru-skills.test.mjs",
       "tests/e2e/07-skills.spec.ts"
     ],
     "severity": "medium",
     "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
   },
   {
     "id": "U20261128-006",
-    "category": "技能",
+    "category": "技能管理",
     "route": "packages/ui/src/pages/SkillBuilder.tsx",
     "name": "技能建構器",
-    "description": "分步驟建構技能：欄位定義、AI 生成、打包、測試與發布",
+    "description": "逐步精靈建立技能：欄位定義、AI 生成、預覽 prompt、測試與發布。",
     "uiFlow": [
       {
-        "step": "填寫技能欄位",
-        "action": "新增/移除 input fields",
-        "component": "InputFieldCard"
+        "step": "填寫步驟卡片與輸入欄位",
+        "action": "組出 skill 結構",
+        "component": "StepCard / InputFieldCard"
       },
       {
-        "step": "AI 生成",
-        "action": "呼叫後端生成 skill 內容",
+        "step": "AI 生成技能內容",
+        "action": "呼叫後端生成 skill.md",
         "component": "SkillBuilder"
       },
       {
-        "step": "打包與測試",
-        "action": "build skill md、試跑 prompt、發布",
-        "component": "AgentConsole"
-      }
-    ],
-    "components": [
-      "packages/ui/src/components/AgentConsole.tsx",
-      "packages/ui/src/components/ModelSelector.tsx",
-      "packages/ui/src/components/MermaidBlock.tsx"
-    ],
-    "stateMgmt": "local state（useState）＋ AgentConsole 內部 server state",
-    "apiCalls": [],
-    "codeFiles": [
-      "packages/ui/src/pages/SkillBuilder.tsx",
-      "packages/ui/src/api.ts"
-    ],
-    "backendFiles": [
-      "packages/server/src/routes/skills-api.mjs"
-    ],
-    "tests": [
-      "tests/e2e/07-skills.spec.ts"
-    ],
-    "severity": "medium",
-    "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
-  },
-  {
-    "id": "U20261128-007",
-    "category": "應用建構",
-    "route": "packages/ui/src/pages/AppBuilder.tsx",
-    "name": "應用建構器",
-    "description": "以技能組合 + Agent 對話建構自訂 App，輪詢建構結果",
-    "uiFlow": [
-      {
-        "step": "選擇技能與設定",
-        "action": "挑選 app 引用的 skills",
-        "component": "SkillPickerDialog"
-      },
-      {
-        "step": "預覽 prompt / 建構",
-        "action": "觸發建構並輪詢完成",
-        "component": "AppBuilder"
-      },
-      {
-        "step": "對話除錯",
-        "action": "內嵌 agent 對話測 app",
-        "component": "AgentConsole"
+        "step": "測試與發布",
+        "action": "執行 skill run 並發布到目錄",
+        "component": "SkillBuilder + AgentConsole"
       }
     ],
     "components": [
       "packages/ui/src/components/AgentConsole.tsx",
       "packages/ui/src/components/ModelSelector.tsx"
     ],
-    "stateMgmt": "local state（useState + finishPolling 輪詢）",
-    "apiCalls": [],
+    "stateMgmt": "local state",
+    "apiCalls": [
+      "skill run (routes/skills-api.mjs)"
+    ],
     "codeFiles": [
-      "packages/ui/src/pages/AppBuilder.tsx",
-      "packages/ui/src/api.ts"
+      "packages/ui/src/pages/SkillBuilder.tsx",
+      "packages/ui/src/components/AgentConsole.tsx"
     ],
     "backendFiles": [
-      "packages/server/src/routes/apps.mjs",
-      "packages/server/src/tools/index.mjs"
+      "packages/server/src/routes/skills-api.mjs",
+      "packages/server/src/lib/paaw-agent-loop.mjs"
+    ],
+    "tests": [
+      "tests/e2e/07-skills.spec.ts"
+    ],
+    "severity": "medium",
+    "custom": {},
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
+  },
+  {
+    "id": "U20261128-007",
+    "category": "應用程式",
+    "route": "packages/ui/src/pages/AppBuilder.tsx",
+    "name": "應用建構器",
+    "description": "以技能組合定義 App（挑技能、預覽 prompt、輪詢建置結果）。",
+    "uiFlow": [
+      {
+        "step": "挑選技能組成 App",
+        "action": "SkillPickerDialog 選技能",
+        "component": "SkillPickerDialog"
+      },
+      {
+        "step": "預覽 prompt / 觸發建置",
+        "action": "送出後輪詢 finishPolling",
+        "component": "AppBuilder"
+      }
+    ],
+    "components": [
+      "packages/ui/src/components/AgentConsole.tsx",
+      "packages/ui/src/components/ModelSelector.tsx"
+    ],
+    "stateMgmt": "local state + polling",
+    "apiCalls": [
+      "apps api (routes/apps.mjs)"
+    ],
+    "codeFiles": [
+      "packages/ui/src/pages/AppBuilder.tsx"
+    ],
+    "backendFiles": [
+      "packages/server/src/routes/apps.mjs"
     ],
     "tests": [
       "tests/e2e/08-apps.spec.ts"
     ],
     "severity": "medium",
     "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
   },
   {
     "id": "U20261128-008",
-    "category": "應用建構",
+    "category": "應用程式",
     "route": "packages/ui/src/pages/AppPool.tsx",
-    "name": "應用池",
-    "description": "已發布 App 清單，可下架與刪除",
+    "name": "應用集區",
+    "description": "已發布 App 的列表，可取消發布或刪除。",
     "uiFlow": [
       {
         "step": "載入 App 清單",
@@ -392,17 +399,18 @@
         "component": "AppPool"
       },
       {
-        "step": "下架/刪除",
-        "action": "unpublish / delete 並刷新",
+        "step": "取消發布/刪除",
+        "action": "呼叫 apps API 後刷新",
         "component": "AppPool"
       }
     ],
     "components": [],
-    "stateMgmt": "local state（useState）＋ server state",
-    "apiCalls": [],
+    "stateMgmt": "local state",
+    "apiCalls": [
+      "apps api (routes/apps.mjs)"
+    ],
     "codeFiles": [
-      "packages/ui/src/pages/AppPool.tsx",
-      "packages/ui/src/api.ts"
+      "packages/ui/src/pages/AppPool.tsx"
     ],
     "backendFiles": [
       "packages/server/src/routes/apps.mjs"
@@ -412,115 +420,113 @@
     ],
     "severity": "low",
     "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
   },
   {
     "id": "U20261128-009",
-    "category": "維運",
+    "category": "自動化",
     "route": "packages/ui/src/pages/CronJobsPage.tsx",
-    "name": "排程任務",
-    "description": "Cron job 的建立、編輯、啟停、立即執行與結果檢視",
+    "name": "排程工作頁",
+    "description": "YAML 排程工作的 CRUD、啟停、立即執行與結果檢視。",
     "uiFlow": [
       {
-        "step": "載入 job 清單",
-        "action": "reload jobs",
+        "step": "載入工作清單與詳情",
+        "action": "reload / loadJobDetail",
         "component": "CronJobsPage"
       },
       {
-        "step": "新增/編輯",
-        "action": "表單填 cron 定義與參數後儲存",
-        "component": "CronJobsPage"
+        "step": "新增/編輯排程（含參數）",
+        "action": "handleSave 寫回 cron 設定",
+        "component": "CronJobsPage 表單"
       },
       {
-        "step": "啟停/立即執行",
-        "action": "toggle 或 run now，檢視執行結果",
+        "step": "切換啟用/立即執行/看結果",
+        "action": "觸發排程或讀取執行結果",
         "component": "CronJobsPage"
       }
     ],
     "components": [],
-    "stateMgmt": "local state（useState）＋ server state",
+    "stateMgmt": "local state",
     "apiCalls": [
-      "POST /api/cron-jobs"
+      "POST /api/cron-jobs",
+      "POST /api/agent-run",
+      "POST /api/agent-run/stream"
     ],
     "codeFiles": [
-      "packages/ui/src/pages/CronJobsPage.tsx",
-      "packages/ui/src/api.ts"
+      "packages/ui/src/pages/CronJobsPage.tsx"
     ],
     "backendFiles": [
-      "packages/server/src/scheduler/cron-jobs.mjs"
+      "packages/server/src/scheduler/cron-jobs.mjs",
+      "packages/server/src/lib/paaw-agent-loop.mjs"
     ],
-    "tests": [
-      "tests/e2e/10-execution.spec.ts"
-    ],
+    "tests": [],
     "severity": "medium",
     "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
   },
   {
     "id": "U20261128-010",
     "category": "帳號設定",
     "route": "packages/ui/src/pages/AISettingsPage.tsx",
-    "name": "AI 設定",
-    "description": "AI provider 設定條目的檢視、編輯、新增與刪除",
+    "name": "AI 供應商設定",
+    "description": "管理 AI provider/model 清單的增刪改與 API key/base URL 設定。",
     "uiFlow": [
       {
-        "step": "載入設定清單",
-        "action": "列出 AI provider 設定",
+        "step": "列出 provider 與模型",
+        "action": "讀取 ai-settings",
         "component": "AISettingsPage"
       },
       {
-        "step": "編輯/新增/刪除",
-        "action": "save / create / delete 設定",
+        "step": "新增/編輯/刪除 provider",
+        "action": "startEdit/save/handleCreate/handleDelete 寫回",
         "component": "AISettingsPage"
       }
     ],
     "components": [],
-    "stateMgmt": "local state（useState）＋ server state",
-    "apiCalls": [],
+    "stateMgmt": "local state",
+    "apiCalls": [
+      "GET /api/ai-settings",
+      "PUT /api/ai-settings"
+    ],
     "codeFiles": [
-      "packages/ui/src/pages/AISettingsPage.tsx",
-      "packages/ui/src/api.ts"
+      "packages/ui/src/pages/AISettingsPage.tsx"
     ],
     "backendFiles": [
       "packages/server/src/routes/ai-settings.mjs"
     ],
     "tests": [
       "tests/unit/ai-settings.test.mjs",
+      "tests/unit/providers.test.mjs",
       "tests/e2e/02-settings.spec.ts"
     ],
-    "severity": "medium",
+    "severity": "high",
     "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
   },
   {
     "id": "U20261128-011",
     "category": "帳號設定",
     "route": "packages/ui/src/pages/SettingsPage.tsx",
-    "name": "主設定頁",
-    "description": "分頁設定：偏好、模型 provider、安全模式核可、備份、starter kits、外掛",
+    "name": "綜合設定頁",
+    "description": "分頁式設定：偏好、模型選擇、安全模式/審批、備份、入門套件與外掛管理。",
     "uiFlow": [
       {
         "step": "切換設定分頁",
-        "action": "setTab 載入對應面板",
+        "action": "setTab 載入對應設定",
         "component": "SettingsPage"
       },
       {
-        "step": "管理 provider 與模型",
-        "action": "新增/編輯 provider、模型與定價後儲存",
-        "component": "SettingsPage"
+        "step": "安全頁籤：開關 dev mode、撤銷 always-approval",
+        "action": "toggleDevMode / revokeApproval",
+        "component": "SettingsPage SecurityTab 部分"
       },
       {
-        "step": "安全模式與核可",
-        "action": "toggle dev mode、revoke always-approval",
-        "component": "SettingsPage"
-      },
-      {
-        "step": "備份/還原",
-        "action": "runBackup / doRestore / deleteBackup",
-        "component": "BackupSettings"
+        "step": "供應商與偏好編輯儲存",
+        "action": "handleSaveProviders / savePref",
+        "component": "SettingsPage + ModelSelector"
       }
     ],
     "components": [
@@ -529,142 +535,148 @@
       "packages/ui/src/pages/StarterKitsSettings.tsx",
       "packages/ui/src/pages/PluginManager.tsx"
     ],
-    "stateMgmt": "local state（useState）＋ server state（prefs/providers）",
-    "apiCalls": [],
+    "stateMgmt": "local state",
+    "apiCalls": [
+      "GET /api/ai-settings",
+      "PUT /api/ai-settings",
+      "security-mode / approvals / backup / starter-kits / plugins 相關 API"
+    ],
     "codeFiles": [
       "packages/ui/src/pages/SettingsPage.tsx",
       "packages/ui/src/pages/BackupSettings.tsx",
       "packages/ui/src/pages/StarterKitsSettings.tsx",
-      "packages/ui/src/pages/PluginManager.tsx",
-      "packages/ui/src/api.ts"
+      "packages/ui/src/pages/PluginManager.tsx"
     ],
     "backendFiles": [
+      "packages/server/src/routes/ai-settings.mjs",
       "packages/server/src/routes/backup.mjs",
       "packages/server/src/routes/starter-kits.mjs",
       "packages/server/src/routes/plugins.mjs",
-      "packages/server/src/lib/security/approval.mjs",
-      "packages/server/src/lib/security-mode.mjs"
+      "packages/server/src/lib/security-mode.mjs",
+      "packages/server/src/lib/exec-approvals.mjs"
     ],
     "tests": [
+      "tests/e2e/02-settings.spec.ts",
       "tests/unit/exec-approvals.test.mjs",
-      "tests/unit/security-mode.test.mjs",
-      "tests/e2e/02-settings.spec.ts"
+      "tests/unit/security-mode.test.mjs"
     ],
     "severity": "high",
     "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
   },
   {
     "id": "U20261128-012",
     "category": "帳號設定",
     "route": "packages/ui/src/pages/OnboardingPage.tsx",
-    "name": "初次引導",
-    "description": "首次使用的精靈：API key、provider、備份設定與完成",
+    "name": "首次啟用精靈",
+    "description": "新使用者設定 API key、base URL、備份設定與 provider 的引導流程。",
     "uiFlow": [
       {
-        "step": "輸入 API key / baseURL",
-        "action": "handleApiKeyChange / handleBaseURLChange",
+        "step": "輸入 API key / base URL",
+        "action": "handleApiKeyChange 後 saveProviders",
         "component": "OnboardingPage"
       },
       {
-        "step": "儲存 provider 與備份設定",
-        "action": "saveProviders / saveBackupConfig",
-        "component": "OnboardingPage"
-      },
-      {
-        "step": "完成引導",
-        "action": "handleFinish",
+        "step": "設定備份並完成",
+        "action": "saveBackupConfig + handleFinish",
         "component": "OnboardingPage"
       }
     ],
     "components": [],
-    "stateMgmt": "local state（useState）＋ server state",
-    "apiCalls": [],
+    "stateMgmt": "local state",
+    "apiCalls": [
+      "GET /api/ai-settings",
+      "PUT /api/ai-settings"
+    ],
     "codeFiles": [
-      "packages/ui/src/pages/OnboardingPage.tsx",
-      "packages/ui/src/api.ts"
+      "packages/ui/src/pages/OnboardingPage.tsx"
     ],
     "backendFiles": [
-      "packages/server/src/routes/providers.mjs",
+      "packages/server/src/routes/ai-settings.mjs",
       "packages/server/src/routes/backup.mjs"
     ],
     "tests": [
-      "tests/unit/providers.test.mjs"
+      "tests/e2e/01-smoke.spec.ts"
     ],
     "severity": "medium",
     "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
   },
   {
     "id": "U20261128-013",
-    "category": "支援",
+    "category": "協作",
     "route": "packages/ui/src/pages/HelpDesk.tsx",
-    "name": "客服中心",
-    "description": "客服工單列表與 A2A 任務詳情檢視",
+    "name": "客服工作台",
+    "description": "客服工單列表與 A2A 任務詳情的處理介面。",
     "uiFlow": [
       {
-        "step": "檢視工單列表",
-        "action": "載入客服工單",
-        "component": "HelpDesk"
+        "step": "瀏覽工單/A2A 任務",
+        "action": "載入 helpdesk 資料",
+        "component": "HelpDesk / A2aTaskDetail"
       },
       {
-        "step": "檢視 A2A 任務詳情",
-        "action": "展開任務詳情卡片",
-        "component": "A2aTaskDetail"
+        "step": "查看詳情並回覆",
+        "action": "更新工單狀態與內容",
+        "component": "HelpDesk"
       }
     ],
     "components": [
       "packages/ui/src/components/MermaidBlock.tsx"
     ],
-    "stateMgmt": "local state（useState）＋ server state",
+    "stateMgmt": "local state",
     "apiCalls": [
-      "POST /api/helpdesk"
+      "helpdesk api (routes/helpdesk.mjs)",
+      "a2a api (routes/a2a.mjs)"
     ],
     "codeFiles": [
-      "packages/ui/src/pages/HelpDesk.tsx",
-      "packages/ui/src/api.ts"
+      "packages/ui/src/pages/HelpDesk.tsx"
     ],
     "backendFiles": [
-      "packages/server/src/routes/helpdesk.mjs"
+      "packages/server/src/routes/helpdesk.mjs",
+      "packages/server/src/routes/a2a.mjs",
+      "packages/server/src/lib/a2a-constants.mjs"
     ],
     "tests": [
-      "tests/unit/helpdesk.test.mjs"
+      "tests/unit/helpdesk.test.mjs",
+      "tests/unit/a2a-protocol.test.mjs",
+      "tests/unit/a2a-routes.test.mjs"
     ],
     "severity": "medium",
     "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
   },
   {
     "id": "U20261128-014",
     "category": "檔案",
     "route": "packages/ui/src/pages/FileViewer.tsx",
     "name": "檔案檢視器",
-    "description": "依副檔名渲染圖片 / Markdown / 程式碼（highlight.js）檔案",
+    "description": "依副檔名偵測以圖片、Markdown（含 mermaid）或語法高亮程式碼方式呈現檔案。",
     "uiFlow": [
       {
-        "step": "選擇檔案",
-        "action": "fetch 檔案內容",
+        "step": "開啟檔案",
+        "action": "doFetch 取檔案內容",
         "component": "FileViewer"
       },
       {
-        "step": "依類型渲染",
+        "step": "依型別渲染",
         "action": "ImageView / MarkdownView / CodeView",
-        "component": "FileViewer 內部子元件"
+        "component": "ImageView / MarkdownView / CodeView / JsonViewer / MermaidBlock"
       }
     ],
     "components": [
       "packages/ui/src/components/JsonViewer.tsx",
-      "packages/ui/src/components/MermaidBlock.tsx",
-      "packages/ui/src/components/FileEmoji.tsx"
+      "packages/ui/src/components/MermaidBlock.tsx"
     ],
-    "stateMgmt": "local state（useState）＋ server state（檔案內容）",
-    "apiCalls": [],
+    "stateMgmt": "local state",
+    "apiCalls": [
+      "vibe-fs api (routes/vibe-fs.mjs)"
+    ],
     "codeFiles": [
       "packages/ui/src/pages/FileViewer.tsx",
-      "packages/ui/src/api.ts"
+      "packages/ui/src/components/JsonViewer.tsx"
     ],
     "backendFiles": [
       "packages/server/src/routes/vibe-fs.mjs"
@@ -674,35 +686,31 @@
     ],
     "severity": "low",
     "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
   },
   {
     "id": "U20261128-015",
     "category": "檔案",
     "route": "packages/ui/src/pages/FileEditor.tsx",
     "name": "檔案編輯器",
-    "description": "文字檔案編輯與儲存",
+    "description": "文字檔案的線上編輯與儲存。",
     "uiFlow": [
       {
-        "step": "開啟檔案",
-        "action": "載入檔案內容進編輯區",
-        "component": "FileEditor"
-      },
-      {
-        "step": "儲存",
-        "action": "寫回檔案",
+        "step": "編輯內容",
+        "action": "修改後存回",
         "component": "FileEditor"
       }
     ],
     "components": [
       "packages/ui/src/components/FileEmoji.tsx"
     ],
-    "stateMgmt": "local state（useState）＋ server state（檔案寫入）",
-    "apiCalls": [],
+    "stateMgmt": "local state",
+    "apiCalls": [
+      "vibe-fs api (routes/vibe-fs.mjs)"
+    ],
     "codeFiles": [
-      "packages/ui/src/pages/FileEditor.tsx",
-      "packages/ui/src/api.ts"
+      "packages/ui/src/pages/FileEditor.tsx"
     ],
     "backendFiles": [
       "packages/server/src/routes/vibe-fs.mjs"
@@ -710,30 +718,34 @@
     "tests": [],
     "severity": "low",
     "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
   },
   {
     "id": "U20261128-016",
-    "category": "知識庫",
+    "category": "知識",
     "route": "packages/ui/src/pages/MindMapViewer.tsx",
     "name": "心智圖檢視器",
-    "description": "以 markmap 渲染 Markdown 心智圖",
+    "description": "以 markmap 將 Markdown 渲染成互動心智圖。",
     "uiFlow": [
       {
-        "step": "載入 markdown",
-        "action": "fetch 內容並轉 markmap",
+        "step": "載入 Markdown 來源",
+        "action": "呼叫 api 取內容",
+        "component": "MindMapViewer"
+      },
+      {
+        "step": "渲染 markmap",
+        "action": "依主題配色顯示",
         "component": "MindMapViewer"
       }
     ],
-    "components": [
-      "packages/ui/src/components/Icon.tsx"
+    "components": [],
+    "stateMgmt": "local state",
+    "apiCalls": [
+      "mindmap api (routes/mindmap.mjs)"
     ],
-    "stateMgmt": "local state（useState）＋ server state",
-    "apiCalls": [],
     "codeFiles": [
-      "packages/ui/src/pages/MindMapViewer.tsx",
-      "packages/ui/src/api.ts"
+      "packages/ui/src/pages/MindMapViewer.tsx"
     ],
     "backendFiles": [
       "packages/server/src/routes/mindmap.mjs"
@@ -741,29 +753,29 @@
     "tests": [],
     "severity": "low",
     "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
   },
   {
     "id": "U20261128-017",
-    "category": "知識庫",
+    "category": "知識",
     "route": "packages/ui/src/pages/BriefingPlayer.tsx",
     "name": "簡報播放器",
-    "description": "播放 Markdown 簡報（highlight.js 語法高亮、參考註記 overlay）",
+    "description": "Markdown 簡報播放，含程式碼高亮與引用標記 overlay 拖曳互動。",
     "uiFlow": [
       {
-        "step": "解析簡報 markdown",
-        "action": "parseMarkdown 分頁",
+        "step": "解析 Markdown 成頁面",
+        "action": "parseMarkdown/renderMarkdown",
         "component": "BriefingPlayer"
       },
       {
-        "step": "瀏覽與拖放註記",
-        "action": "RefOverlay 拖動參考標記",
+        "step": "拖曳引用標記",
+        "action": "onMove/onUp 更新位置",
         "component": "RefOverlay"
       }
     ],
     "components": [],
-    "stateMgmt": "local state（useState）",
+    "stateMgmt": "local state（無後端呼叫）",
     "apiCalls": [],
     "codeFiles": [
       "packages/ui/src/pages/BriefingPlayer.tsx"
@@ -772,147 +784,34 @@
     "tests": [],
     "severity": "low",
     "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
   },
   {
     "id": "U20261128-018",
-    "category": "維運",
-    "route": "packages/ui/src/components/AuditLogPanel.tsx",
-    "name": "稽核日誌面板",
-    "description": "檢視系統稽核事件",
-    "uiFlow": [
-      {
-        "step": "載入日誌",
-        "action": "GET /api/audit-log",
-        "component": "AuditLogPanel"
-      }
-    ],
-    "components": [],
-    "stateMgmt": "server state（useEffect fetch）",
-    "apiCalls": [
-      "GET /api/audit-log"
-    ],
-    "codeFiles": [
-      "packages/ui/src/components/AuditLogPanel.tsx",
-      "packages/ui/src/api.ts"
-    ],
-    "backendFiles": [
-      "packages/server/src/routes/audit-log.mjs",
-      "packages/server/src/lib/audit-log.mjs"
-    ],
-    "tests": [
-      "tests/unit/audit-log-route.test.mjs",
-      "tests/unit/audit-log.test.mjs"
-    ],
-    "severity": "medium",
-    "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
-  },
-  {
-    "id": "U20261128-019",
-    "category": "維運",
-    "route": "packages/ui/src/components/UsageReportPanel.tsx",
-    "name": "Agent 用量報告",
-    "description": "依 agent/日聚合的 token、成本、時長圖表與快速區間切換",
-    "uiFlow": [
-      {
-        "step": "載入用量資料",
-        "action": "aggregate 每日/每模型成本",
-        "component": "UsageReportPanel"
-      },
-      {
-        "step": "切換區間",
-        "action": "quickRange 重算圖表",
-        "component": "StackedDailyChart"
-      }
-    ],
-    "components": [],
-    "stateMgmt": "local state（useState）＋ server state",
-    "apiCalls": [],
-    "codeFiles": [
-      "packages/ui/src/components/UsageReportPanel.tsx",
-      "packages/ui/src/api.ts"
-    ],
-    "backendFiles": [
-      "packages/server/src/routes/agent-logs.mjs",
-      "packages/server/src/lib/agent-exec-logger.mjs"
-    ],
-    "tests": [
-      "tests/unit/usage-report-panel.test.mjs",
-      "tests/unit/agent-logs.test.mjs"
-    ],
-    "severity": "low",
-    "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
-  },
-  {
-    "id": "U20261128-020",
-    "category": "維運",
-    "route": "packages/ui/src/components/LlmLogTab.tsx",
-    "name": "LLM 日誌分頁",
-    "description": "LLM 呼叫日誌列表（時長、token 數）",
-    "uiFlow": [
-      {
-        "step": "載入日誌",
-        "action": "GET /api/llm-logs",
-        "component": "LlmLogTab"
-      }
-    ],
-    "components": [],
-    "stateMgmt": "local state（props 驅動）",
-    "apiCalls": [
-      "GET /api/llm-logs"
-    ],
-    "codeFiles": [
-      "packages/ui/src/components/LlmLogTab.tsx",
-      "packages/ui/src/api.ts"
-    ],
-    "backendFiles": [
-      "packages/server/src/routes/llm-logs.mjs"
-    ],
-    "tests": [
-      "tests/unit/llm-logs.test.mjs"
-    ],
-    "severity": "low",
-    "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
-  },
-  {
-    "id": "U20261128-021",
     "category": "共用層",
     "route": "packages/ui/src/App.tsx",
-    "name": "App 殼與分頁容器",
-    "description": "SPA 主殼：側欄導覽、多分頁（tab）管理、主題、i18n、onboarding 顯示",
+    "name": "App 殼層（頁籤路由）",
+    "description": "SPA 主殼：側欄導覽、tab 系統（parseTabId/openApp/closeTab）、DirectoryExplorer 與頁面掛載。",
     "uiFlow": [
       {
-        "step": "啟動",
-        "action": "掛載 App、初始化 theme 與 locale",
-        "component": "App / main.tsx"
+        "step": "側欄選擇頁面",
+        "action": "openApp 開新 tab 掛載頁面元件",
+        "component": "App + DirectoryExplorer"
       },
       {
-        "step": "側欄導覽",
-        "action": "點擊 NavItem 開新分頁或聚焦既有分頁",
-        "component": "ui/shared NavItem"
-      },
-      {
-        "step": "關閉/移動分頁",
-        "action": "closeTab / 排序 tab",
-        "component": "AppInner"
+        "step": "關閉/切換 tab",
+        "action": "closeTab 切換作用中頁面",
+        "component": "App"
       }
     ],
     "components": [
-      "packages/ui/src/components/ui/shared.tsx",
-      "packages/ui/src/components/KnowledgeTree.tsx",
-      "packages/ui/src/components/SidebarFileTree.tsx",
       "packages/ui/src/components/DirectoryExplorer.tsx",
-      "packages/ui/src/components/TabErrorBoundary.tsx",
-      "packages/ui/src/components/Icon.tsx"
+      "packages/ui/src/components/SidebarFileTree.tsx",
+      "packages/ui/src/components/KnowledgeTree.tsx",
+      "packages/ui/src/components/ui/shared.tsx"
     ],
-    "stateMgmt": "local state（useState 分頁樹）＋ ThemeProvider/I18nProvider context",
+    "stateMgmt": "local state（tab state）",
     "apiCalls": [],
     "codeFiles": [
       "packages/ui/src/App.tsx",
@@ -920,48 +819,78 @@
       "packages/ui/src/theme.tsx",
       "packages/ui/src/i18n/index.tsx",
       "packages/ui/src/components/ui/shared.tsx",
-      "packages/ui/src/components/ui/uiFeedback.ts"
+      "packages/ui/src/components/ui/uiFeedback.ts",
+      "packages/ui/src/components/DirectoryExplorer.tsx",
+      "packages/ui/src/components/KnowledgeTree.tsx",
+      "packages/ui/src/components/SidebarFileTree.tsx"
     ],
     "backendFiles": [],
     "tests": [
-      "tests/e2e/01-smoke.spec.ts",
-      "tests/e2e/11-nav-comprehensive.spec.ts",
-      "tests/unit/i18n-consistency.test.ts"
+      "tests/unit/page-inventory.test.mjs",
+      "tests/unit/i18n-consistency.test.ts",
+      "tests/e2e/11-nav-comprehensive.spec.ts"
     ],
     "severity": "high",
     "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
   },
   {
-    "id": "U20261128-022",
+    "id": "U20261128-019",
     "category": "共用層",
     "route": "packages/ui/src/api.ts",
-    "name": "API client 共用層",
-    "description": "所有頁面共用的 fetch 封裝（API_BASE、SSE 讀取等）",
+    "name": "前端 API client",
+    "description": "所有頁面共用的 HTTP API 呼叫層（API_BASE）。",
     "uiFlow": [
       {
-        "step": "各頁面呼叫",
-        "action": "統一 fetch 後端 API",
+        "step": "各頁面呼叫 api 函式",
+        "action": "統一發 fetch 到後端並解析回應",
         "component": "api.ts"
       }
     ],
     "components": [],
-    "stateMgmt": "無 state（純函式 client）",
-    "apiCalls": [],
+    "stateMgmt": "純函式模組",
+    "apiCalls": [
+      "all /api/* endpoints"
+    ],
     "codeFiles": [
-      "packages/ui/src/api.ts",
-      "packages/ui/src/utils/index.ts"
+      "packages/ui/src/api.ts"
     ],
     "backendFiles": [
       "packages/server/src/paaw-server.mjs"
     ],
     "tests": [
-      "tests/unit/ui-utils.test.ts"
+      "tests/e2e/05-api.spec.ts"
     ],
     "severity": "high",
     "custom": {},
-    "createdAt": "2026-11-27T17:28:25.036Z",
-    "updatedAt": "2026-11-27T17:28:25.036Z"
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
+  },
+  {
+    "id": "U20261128-020",
+    "category": "共用層",
+    "route": "packages/ui/src/components/uiFeedback.ts",
+    "name": "UI 回饋元件（alert/confirm/prompt）",
+    "description": "自製的提示、確認、輸入對話框，取代瀏覽器原生 alert。",
+    "uiFlow": [
+      {
+        "step": "各頁面呼叫 uiAlert/uiConfirm/uiPrompt",
+        "action": "動態掛載對話框並回傳結果",
+        "component": "uiFeedback"
+      }
+    ],
+    "components": [],
+    "stateMgmt": "DOM 動態容器",
+    "apiCalls": [],
+    "codeFiles": [
+      "packages/ui/src/components/ui/uiFeedback.ts"
+    ],
+    "backendFiles": [],
+    "tests": [],
+    "severity": "low",
+    "custom": {},
+    "createdAt": "2026-11-28T01:38:41.987Z",
+    "updatedAt": "2026-11-28T01:38:41.987Z"
   }
 ]

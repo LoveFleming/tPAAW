@@ -1061,7 +1061,7 @@ const PAAW_TOOLS = [
     type: "function",
     function: {
       name: "auto_dispatch",
-      description: "自動派工(task-driven):掃 TASKS.json 的 open task,背景逐一派給 agent 執行(每個 task 獨立 context,可長時間跑完,最後統整報告)。流程:action=preview 先看範圍(不執行)→ 向使用者展示待確認 → 使用者確認後 action=start 開始 → 要停就 action=stop(安全中斷點)。大範圍派工優先用這個,不要逐個 dispatch_agent。",
+      description: "自動派工(task-driven):掃 task db 的 open task,背景逐一派給 agent 執行(每個 task 獨立 context,可長時間跑完,最後統整報告)。流程:action=preview 先看範圍(不執行)→ 向使用者展示待確認 → 使用者確認後 action=start 開始 → 要停就 action=stop(安全中斷點)。大範圍派工優先用這個,不要逐個 dispatch_agent。",
       parameters: {
         type: "object",
         properties: {

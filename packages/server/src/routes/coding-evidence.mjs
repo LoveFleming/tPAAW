@@ -18,6 +18,7 @@
  */
 
 import { readFile } from "fs/promises";
+import { getTasksArray } from "../lib/task-source.mjs";
 import { existsSync } from "fs";
 import { join } from "path";
 import { exec as _exec } from "child_process";
@@ -153,11 +154,9 @@ async function gitStatusShort(projectPath) {
 // ── 讀 TASKS.json ──
 
 async function loadTasksRaw(projectPath) {
-  const tasksFile = join(projectPath, ".paaw", "tasks", "TASKS.json");
-  if (!existsSync(tasksFile)) return { tasks: [] };
+  // 2026-11-29 Phase B：task db（TASKS.json 已淘汰）
   try {
-    const data = JSON.parse(await readFile(tasksFile, "utf-8"));
-    return { tasks: Array.isArray(data.tasks) ? data.tasks : [] };
+    return { tasks: getTasksArray(projectPath) };
   } catch {
     return { tasks: [] };
   }

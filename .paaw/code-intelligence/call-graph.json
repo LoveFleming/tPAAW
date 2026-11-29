@@ -17201,6 +17201,22 @@
       "async": false
     },
     {
+      "id": "packages/server/src/lib/project-md.mjs:fenceBareMermaid",
+      "name": "fenceBareMermaid",
+      "file": "packages/server/src/lib/project-md.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": false
+    },
+    {
+      "id": "packages/server/src/lib/project-md.mjs:isTerm",
+      "name": "isTerm",
+      "file": "packages/server/src/lib/project-md.mjs",
+      "line": 0,
+      "kind": "arrow",
+      "async": false
+    },
+    {
       "id": "packages/server/src/lib/project-md.mjs:splitSpecSections",
       "name": "splitSpecSections",
       "file": "packages/server/src/lib/project-md.mjs",
@@ -26234,6 +26250,18 @@
     },
     {
       "caller": "packages/ui/src/pages/CodingIDE.tsx:poll",
+      "callee": "[...(st.events || [])].reverse().find",
+      "type": "chained",
+      "resolved": false
+    },
+    {
+      "caller": "packages/ui/src/pages/CodingIDE.tsx:poll",
+      "callee": "[...(st.events || [])].reverse",
+      "type": "chained",
+      "resolved": false
+    },
+    {
+      "caller": "packages/ui/src/pages/CodingIDE.tsx:poll",
       "callee": "setCrewConversations",
       "type": "direct",
       "resolved": false
@@ -26277,6 +26305,18 @@
     {
       "caller": "packages/ui/src/pages/CodingIDE.tsx:poll",
       "callee": "new Date().toISOString",
+      "type": "method",
+      "resolved": false
+    },
+    {
+      "caller": "packages/ui/src/pages/CodingIDE.tsx:poll",
+      "callee": "Array.isArray",
+      "type": "method",
+      "resolved": false
+    },
+    {
+      "caller": "packages/ui/src/pages/CodingIDE.tsx:poll",
+      "callee": "_reModels.map",
       "type": "method",
       "resolved": false
     },
@@ -37750,7 +37790,7 @@
     },
     {
       "caller": "packages/server/src/routes/a2a.mjs:_finishState",
-      "callee": "_persistAssistantReply(agentId, rootDir, stState.finalContent).finally",
+      "callee": "_persistAssistantReply(agentId, rootDir, stState.finalContent, stState.finalModel).finally",
       "type": "chained",
       "resolved": false
     },
@@ -43442,6 +43482,44 @@
       "resolved": false
     },
     {
+      "caller": "packages/server/src/lib/project-md.mjs:isTerm",
+      "callee": "l.trim",
+      "type": "method",
+      "resolved": false
+    },
+    {
+      "caller": "packages/server/src/lib/project-md.mjs:isTerm",
+      "callee": "l.trim",
+      "type": "method",
+      "resolved": false
+    },
+    {
+      "caller": "packages/server/src/lib/project-md.mjs:isTerm",
+      "callee": "packages/server/src/lib/paaw-agent-exec.mjs:startsWith",
+      "type": "method"
+    },
+    {
+      "caller": "packages/server/src/lib/project-md.mjs:isTerm",
+      "callee": "packages/server/src/lib/paaw-agent-exec.mjs:startsWith",
+      "type": "method"
+    },
+    {
+      "caller": "packages/server/src/lib/project-md.mjs:isTerm",
+      "callee": "packages/server/src/lib/paaw-agent-exec.mjs:startsWith",
+      "type": "method"
+    },
+    {
+      "caller": "packages/server/src/lib/project-md.mjs:isTerm",
+      "callee": "packages/server/src/lib/paaw-agent-exec.mjs:startsWith",
+      "type": "chained"
+    },
+    {
+      "caller": "packages/server/src/lib/project-md.mjs:isTerm",
+      "callee": "l.trim",
+      "type": "method",
+      "resolved": false
+    },
+    {
       "caller": "packages/server/src/lib/project-md.mjs:readJson",
       "callee": "packages/server/src/lib/coding-db/reads.mjs:parse",
       "type": "method"
@@ -45959,6 +46037,10 @@
       "packages/server/src/lib/paaw-sandbox.mjs:inside",
       "packages/server/src/lib/page-inventory.mjs:walk",
       "packages/server/src/lib/page-inventory.mjs:walk",
+      "packages/server/src/lib/project-md.mjs:isTerm",
+      "packages/server/src/lib/project-md.mjs:isTerm",
+      "packages/server/src/lib/project-md.mjs:isTerm",
+      "packages/server/src/lib/project-md.mjs:isTerm",
       "packages/server/src/lib/release-diff.mjs:_stripFence",
       "packages/server/src/lib/release-evidence-snapshot.mjs:build",
       "packages/server/src/lib/release-evidence-snapshot.mjs:walk",
@@ -47346,6 +47428,12 @@
     "/Aborted by user interrupt|Agent interrupted by user/i.test": [
       "packages/ui/src/pages/CodingIDE.tsx:poll"
     ],
+    "[...(st.events || [])].reverse().find": [
+      "packages/ui/src/pages/CodingIDE.tsx:poll"
+    ],
+    "[...(st.events || [])].reverse": [
+      "packages/ui/src/pages/CodingIDE.tsx:poll"
+    ],
     "setCrewConversations": [
       "packages/ui/src/pages/CodingIDE.tsx:poll"
     ],
@@ -47362,6 +47450,29 @@
       "packages/server/src/lib/paaw-agent-exec.mjs:searchDir"
     ],
     "String(st.error).slice": [
+      "packages/ui/src/pages/CodingIDE.tsx:poll"
+    ],
+    "Array.isArray": [
+      "packages/ui/src/pages/CodingIDE.tsx:poll",
+      "packages/ui/src/pages/SettingsPage.tsx:loadAlwaysApprovals",
+      "packages/ui/src/components/ApiTesterTabs.tsx:loadPayloadDetail",
+      "packages/server/src/tools/index.mjs:_secOnEvent",
+      "packages/server/src/routes/coding-helpers.mjs:walk",
+      "packages/server/src/routes/coding-trouble.mjs:handle",
+      "packages/server/src/routes/coding-trouble.mjs:handle",
+      "packages/server/src/routes/coding-trouble.mjs:handle",
+      "packages/server/src/routes/release-unit.mjs:_loadRuRegistry",
+      "packages/server/src/routes/skills-api.mjs:scanSkillsDir",
+      "packages/server/src/routes/skills-api.mjs:scanSkillsDir",
+      "packages/server/src/routes/skills-api.mjs:scanSkillsDir",
+      "packages/server/src/lib/c4-model-scan.mjs:_evidence",
+      "packages/server/src/lib/cu-background-watcher.mjs:readList",
+      "packages/server/src/lib/feature-map-v2.mjs:_arr",
+      "packages/server/src/lib/paaw-agent-loop.mjs:_countImages",
+      "packages/server/src/lib/paaw-agent-loop.mjs:_previewMsg",
+      "packages/server/src/lib/project-crew.mjs:push"
+    ],
+    "_reModels.map": [
       "packages/ui/src/pages/CodingIDE.tsx:poll"
     ],
     "packages/ui/src/pages/CodingIDE.tsx:_collapseRunningUi": [
@@ -47847,25 +47958,6 @@
       "packages/ui/src/pages/SettingsPage.tsx:loadAlwaysApprovals",
       "packages/ui/src/pages/SettingsPage.tsx:revokeApproval",
       "packages/ui/src/pages/SettingsPage.tsx:revokeApproval"
-    ],
-    "Array.isArray": [
-      "packages/ui/src/pages/SettingsPage.tsx:loadAlwaysApprovals",
-      "packages/ui/src/components/ApiTesterTabs.tsx:loadPayloadDetail",
-      "packages/server/src/tools/index.mjs:_secOnEvent",
-      "packages/server/src/routes/coding-helpers.mjs:walk",
-      "packages/server/src/routes/coding-trouble.mjs:handle",
-      "packages/server/src/routes/coding-trouble.mjs:handle",
-      "packages/server/src/routes/coding-trouble.mjs:handle",
-      "packages/server/src/routes/release-unit.mjs:_loadRuRegistry",
-      "packages/server/src/routes/skills-api.mjs:scanSkillsDir",
-      "packages/server/src/routes/skills-api.mjs:scanSkillsDir",
-      "packages/server/src/routes/skills-api.mjs:scanSkillsDir",
-      "packages/server/src/lib/c4-model-scan.mjs:_evidence",
-      "packages/server/src/lib/cu-background-watcher.mjs:readList",
-      "packages/server/src/lib/feature-map-v2.mjs:_arr",
-      "packages/server/src/lib/paaw-agent-loop.mjs:_countImages",
-      "packages/server/src/lib/paaw-agent-loop.mjs:_previewMsg",
-      "packages/server/src/lib/project-crew.mjs:push"
     ],
     "aprPath.trim": [
       "packages/ui/src/pages/SettingsPage.tsx:revokeApproval"
@@ -49890,7 +49982,7 @@
     "String(dataObj.error).slice": [
       "packages/server/src/routes/a2a.mjs:_stBuffer"
     ],
-    "_persistAssistantReply(agentId, rootDir, stState.finalContent).finally": [
+    "_persistAssistantReply(agentId, rootDir, stState.finalContent, stState.finalModel).finally": [
       "packages/server/src/routes/a2a.mjs:_finishState"
     ],
     "packages/server/src/routes/a2a.mjs:_persistAssistantReply": [
@@ -50101,6 +50193,9 @@
     ],
     "l.trim": [
       "packages/server/src/routes/coding-releases.mjs:_buildApiStatus",
+      "packages/server/src/lib/project-md.mjs:isTerm",
+      "packages/server/src/lib/project-md.mjs:isTerm",
+      "packages/server/src/lib/project-md.mjs:isTerm",
       "packages/server/src/lib/project-md.mjs:stripSkeletonLines"
     ],
     "apis.map": [
@@ -52760,6 +52855,8 @@
       "res.json",
       "/Aborted by user interrupt|Agent interrupted by user/i.test",
       "String",
+      "[...(st.events || [])].reverse().find",
+      "[...(st.events || [])].reverse",
       "setCrewConversations",
       "last.content.includes",
       "last.content.slice",
@@ -52768,6 +52865,8 @@
       "String(st.error).slice",
       "String",
       "new Date().toISOString",
+      "Array.isArray",
+      "_reModels.map",
       "packages/ui/src/pages/CodingIDE.tsx:_collapseRunningUi",
       "Date.now",
       "packages/ui/src/pages/CodingIDE.tsx:_collapseRunningUi",
@@ -55256,7 +55355,7 @@
       "String"
     ],
     "packages/server/src/routes/a2a.mjs:_finishState": [
-      "_persistAssistantReply(agentId, rootDir, stState.finalContent).finally",
+      "_persistAssistantReply(agentId, rootDir, stState.finalContent, stState.finalModel).finally",
       "packages/server/src/routes/a2a.mjs:_persistAssistantReply",
       "setTimeout",
       "packages/server/src/routes/a2a.mjs:_streamStateCleanup"
@@ -56598,6 +56697,15 @@
       "Array.isArray",
       "ids.add"
     ],
+    "packages/server/src/lib/project-md.mjs:isTerm": [
+      "l.trim",
+      "l.trim",
+      "packages/server/src/lib/paaw-agent-exec.mjs:startsWith",
+      "packages/server/src/lib/paaw-agent-exec.mjs:startsWith",
+      "packages/server/src/lib/paaw-agent-exec.mjs:startsWith",
+      "packages/server/src/lib/paaw-agent-exec.mjs:startsWith",
+      "l.trim"
+    ],
     "packages/server/src/lib/project-md.mjs:readJson": [
       "packages/server/src/lib/coding-db/reads.mjs:parse",
       "packages/server/src/routes/shared.mjs:readFile",
@@ -57024,9 +57132,9 @@
     ]
   },
   "stats": {
-    "totalFunctions": 2836,
-    "totalCalls": 3845,
-    "resolvedCalls": 660,
-    "unresolvedCalls": 3185
+    "totalFunctions": 2838,
+    "totalCalls": 3856,
+    "resolvedCalls": 664,
+    "unresolvedCalls": 3192
   }
 }

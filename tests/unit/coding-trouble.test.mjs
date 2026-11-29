@@ -36,7 +36,7 @@ function mockRes() {
 }
 
 let dir;
-beforeAll(() => {
+beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), "trouble-test-"));
   // 最小 git repo（fix commits 素材）
   execSync("git init -q -b main", { cwd: dir });
@@ -45,10 +45,12 @@ beforeAll(() => {
   execSync('git -c user.email=t@t -c user.name=t commit -q --allow-empty -m "docs: readme"', { cwd: dir });
   // bug tasks + agent log
   mkdirSync(join(dir, ".paaw", "tasks"), { recursive: true });
-  writeFileSync(join(dir, ".paaw", "tasks", "TASKS.json"), JSON.stringify([
+  // 2026-11-29 Phase B：fixture 直接寫 db（TASKS.json 已淘汰）
+  const { saveTasks } = await import("../../packages/server/src/lib/coding-db/tasks.repo.mjs");
+  saveTasks(dir, { tasks: [
     { id: "T-1", title: "修 SQL injection in api/users", status: "done" },
     { id: "T-2", title: "新增報表功能", status: "done" },
-  ]));
+  ] });
   mkdirSync(join(dir, "log", "logs", "agent"), { recursive: true });
   writeFileSync(join(dir, "log", "logs", "agent", "2026-10-10.jsonl"), `{"ts":"1","msg":"ok"}\n{"ts":"2","error":"EPERM write denied"}\n`);
 });

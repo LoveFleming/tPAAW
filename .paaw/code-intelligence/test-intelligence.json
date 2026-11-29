@@ -5397,7 +5397,7 @@
   "featureToTests": [
     {
       "featureId": "F20261107-001",
-      "featureName": "程式理解與 AI Agent 派工路由層（A2A 協定 + Crew 自動派工 + CU 專案知識 API）",
+      "featureName": "Coding 專案知識與 Agent 派工路由（含 A2A 協定入口）",
       "tests": [
         "tests/unit/a2a-protocol.test.mjs",
         "tests/unit/coding-auto-dispatch.test.mjs",
@@ -5410,7 +5410,7 @@
     },
     {
       "featureId": "F20261107-002",
-      "featureName": "Coding 助理的維運與自動派工後端（Runbook／執行計畫／設定／安全與工作區工具）",
+      "featureName": "開發工作區工具與自動派工執行 API（coding 工具路由總稱）",
       "tests": [
         "tests/unit/chat-uploads-hardening.test.mjs",
         "tests/unit/coding-security-extended.test.mjs",
@@ -5423,7 +5423,7 @@
     },
     {
       "featureId": "F20261109-005",
-      "featureName": "自建 Agent 執行核心（Agent Loop、工具沙箱、Context 引擎與全程審計治理）",
+      "featureName": "Agent 執行引擎與治理基盤（context 組裝、tool 迴圈、執行紀錄、瀏覽器沙箱與安全防護）",
       "tests": [
         "tests/unit/context-engine.test.mjs",
         "tests/unit/a2a-protocol.test.mjs",
@@ -5454,7 +5454,7 @@
     },
     {
       "featureId": "F20261107-008",
-      "featureName": "Coding 專案的 EM 編排設定與 RU 技能資產管理",
+      "featureName": "Coding 專案的 EM 調度設定與 RU 技能資產管理",
       "tests": [
         "tests/unit/changelog-review-scope.test.mjs",
         "tests/unit/ru-skills.test.mjs"
@@ -5462,7 +5462,7 @@
     },
     {
       "featureId": "F20261107-009",
-      "featureName": "PAAW 主要工作頁面（聊天、筆記、專案看板與各設定中心）",
+      "featureName": "PAAW 工作區主要功能頁面（筆記、專案看板、技能與 App 構建等）",
       "tests": [
         "tests/unit/chatview.test.mjs",
         "tests/unit/notes.test.mjs"
@@ -5470,7 +5470,7 @@
     },
     {
       "featureId": "F20261107-011",
-      "featureName": "Next.js 16 後端最佳實務範本庫（技能知識資產）",
+      "featureName": "Next.js 後端最佳實務範本技能",
       "tests": [
         "tests/unit/nextjs-async-params-template.test.mjs",
         "tests/unit/nextjs-async-params-page-template.test.mjs",
@@ -5483,14 +5483,14 @@
     },
     {
       "featureId": "F20261016-070",
-      "featureName": "AI 助理記憶與上下文組裝引擎",
+      "featureName": "AI 對話記憶與上下文組裝",
       "tests": [
         "tests/unit/shared-utils.test.ts"
       ]
     },
     {
       "featureId": "F-003",
-      "featureName": "SQLite 資料庫引擎與 Schema 遷移基座",
+      "featureName": "資料庫連線與 Schema 遷移（SQLite/sql.js）",
       "tests": [
         "tests/unit/db-connection.test.ts",
         "tests/unit/db-migrate.test.ts",
@@ -5500,21 +5500,21 @@
     },
     {
       "featureId": "F20261107-014",
-      "featureName": "資料庫 Repository 層 — 對話、執行紀錄與資料儲存的持久化",
+      "featureName": "資料庫 Repository 層：對話、技能執行與資料儲存",
       "tests": [
         "tests/unit/db-repositories.test.ts"
       ]
     },
     {
       "featureId": "F20261121-012",
-      "featureName": "AI Coding Team 自動派工與夜間批次執行",
+      "featureName": "AI 自動派工與夜間批次執行引擎",
       "tests": [
         "tests/unit/exec-approvals.test.mjs"
       ]
     },
     {
       "featureId": "F20261107-017",
-      "featureName": "程式碼理解與證據化派工發布引擎（CU 掃描 + EM 工頭 + Release Evidence）",
+      "featureName": "程式碼理解與自動派工引擎（CU 機械層掃描、Feature Map、EM 工頭與 Release 證據）",
       "tests": [
         "tests/unit/auto-dispatch-shared.test.mjs",
         "tests/unit/feature-skeleton-v3.test.mjs",
@@ -5545,7 +5545,7 @@
     },
     {
       "featureId": "F20261107-018",
-      "featureName": "Coding DB — RU 專屬 SQLite 編碼知識庫（資訊卡、任務/功能掃描、歷程與對話儲存）",
+      "featureName": "Coding DB 儲存層：專案知識與執行紀錄的 SQLite 持久化",
       "tests": [
         "tests/unit/api-features.test.mjs",
         "tests/unit/tools-index.test.mjs",
@@ -5555,7 +5555,7 @@
     },
     {
       "featureId": "F-022",
-      "featureName": "安全核心：Tool Call 政策管線、審批、密鑰加密與稽核",
+      "featureName": "安全核心（Security Kernel）：工具呼叫政策、人工批准、金鑰加密與稽核",
       "tests": [
         "tests/unit/security-kernel-matrix.test.mjs",
         "tests/unit/audit-log.test.mjs"
@@ -5563,14 +5563,14 @@
     },
     {
       "featureId": "F20261107-021",
-      "featureName": "PAAW 前端應用外殼與基礎設施（主框架、主題、i18n、API 基底與通用工具）",
+      "featureName": "PAAW 桌面工作區殼層（多分頁導覽、主題、i18n 與前端基礎設施）",
       "tests": [
         "tests/unit/ui-utils.test.ts"
       ]
     },
     {
       "featureId": "F20261107-022",
-      "featureName": "PAAW 共用前端元件庫（面板、聊天、Agent 與派工 UI）",
+      "featureName": "PAAW 工作區主控台 UI（Agents／Crew／派工／API 測試／日誌面板）",
       "tests": [
         "tests/unit/chatview.test.mjs",
         "tests/unit/usage-report-panel.test.mjs"

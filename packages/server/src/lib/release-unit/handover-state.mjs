@@ -15,6 +15,7 @@
  * 全部 deterministic（git + 檔案聚合），零 LLM。
  */
 import { existsSync, readFileSync, writeFileSync, mkdirSync, statSync } from "node:fs";
+import { getTasksArray } from "../task-source.mjs";
 import { join } from "node:path";
 import { shellExec } from "../shell-exec.mjs";
 
@@ -159,11 +160,11 @@ function _nextAction(state, plan, issues) {
 // ── Main ──
 
 export async function buildHandoverState(projectRoot) {
-  const tasksFile = join(projectRoot, ".paaw", "tasks", "TASKS.json");
+  // 2026-11-29 Phase B：task db（TASKS.json 已淘汰）
   let tasks = [];
-  if (existsSync(tasksFile)) {
+  {
     try {
-      const d = JSON.parse(readFileSync(tasksFile, "utf-8"));
+      const d = { tasks: getTasksArray(projectRoot) };
       tasks = Array.isArray(d) ? d : (d.tasks || []);
     } catch { /* keep empty */ }
   }
@@ -261,9 +262,12 @@ export async function loadHandoverState(projectRoot) {
   if (existsSync(file)) {
     try {
       const st = JSON.parse(readFileSync(file, "utf-8"));
-      // 過期判定：HEAD 或 TASKS.json mtime 比 generatedAt 新
-      const tasksFile = join(projectRoot, ".paaw", "tasks", "TASKS.json");
-      const staleByTasks = existsSync(tasksFile) && new Date(statSync(tasksFile).mtimeMs).toISOString() > st.generatedAt;
+      // 過期判定：HEAD 比 generatedAt 新（2026-11-29 Phase B：TASKS.json 已淘汰，改比 db task updatedAt）
+      let staleByTasks = false;
+      try {
+        const tasks = getTasksArray(projectRoot);
+        staleByTasks = tasks.some(t => t.updatedAt > st.generatedAt);
+      } catch {}
       if (!staleByTasks) {
         const head = await _git(projectRoot, "git rev-parse --short HEAD");
         if (!head || head === st.currentState?.headSha) return { ...st, stale: false };

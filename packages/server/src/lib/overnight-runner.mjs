@@ -14,28 +14,24 @@ const PIPELINE_ORDER = ["implement", "review", "test", "qa", "docs"];
 export class OvernightRunner {
   constructor(projectPath) {
     this.projectPath = projectPath;
-    this.tasksFile = join(projectPath, ".paaw", "tasks", "TASKS.json");
     this.resultsDir = join(projectPath, ".paaw", "tasks", "overnight-results");
   }
 
   async _loadTasks() {
-    if (!existsSync(this.tasksFile)) return [];
+    // 2026-11-29 Phase B：task db（TASKS.json 已淘汰）
     try {
-      const data = JSON.parse(await readFile(this.tasksFile, "utf-8"));
-      return Array.isArray(data.tasks) ? data.tasks : [];
+      const { getTasksArray } = await import("./task-source.mjs");
+      const tasks = getTasksArray(this.projectPath);
+      return tasks.filter(t => t.status === "open");
     } catch {
       return [];
     }
   }
 
   async _saveTasks(tasks) {
-    const dir = join(this.projectPath, ".paaw", "tasks");
-    if (!existsSync(dir)) await mkdir(dir, { recursive: true });
-    await writeFile(
-      this.tasksFile,
-      JSON.stringify({ tasks, updatedAt: new Date().toISOString() }, null, 2),
-      "utf-8"
-    );
+    // 2026-11-29 Phase B：task db（task-store：鎖 + transaction）
+    const { writeTasksSafe } = await import("./task-store.mjs");
+    await writeTasksSafe(this.projectPath, tasks);
   }
 
   async _saveResult(result) {

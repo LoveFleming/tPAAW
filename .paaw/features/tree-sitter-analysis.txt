@@ -3865,7 +3865,7 @@ Languages: typescript(57), javascript(310), tsx(96)
     arrow _streamKey(agentId, cwd)
     function findRunningStream(agentId, cwd)
     function _streamStateCleanup(agentId, cwd)
-    async function _persistAssistantReply(agentId, cwd, content)
+    async function _persistAssistantReply(agentId, cwd, content, model)
     async function getCachedSkill()
     async function getCachedProviders()
     async function getCachedKnowledge()
@@ -7568,6 +7568,7 @@ Languages: typescript(57), javascript(310), tsx(96)
     variable: SPEC_SECTIONS
     variable: SPEC_SECTION_TITLES
     variable: SPEC_SECTION_SCHEMAS
+    function: fenceBareMermaid
     function: splitSpecSections
     function: joinSpecSections
     function: specVersionsDir
@@ -7581,6 +7582,8 @@ Languages: typescript(57), javascript(310), tsx(96)
     function: generateSpecDraft
     function: regenerateProjectMd
   Functions:
+    function fenceBareMermaid(md)
+    arrow isTerm(l)
     function splitSpecSections(specMd)
     function joinSpecSections(parts)
     function specVersionsDir(root)

@@ -38,10 +38,9 @@ describe("classifyRisk", () => {
 
 describe("gatherTaskEvidence（整合,讀 repo 真實 TASKS.json）", () => {
   it("task 存在 → 完整 evidence 結構", async () => {
-    const tasksFile = join(ROOT, ".paaw", "tasks", "TASKS.json");
-    if (!existsSync(tasksFile)) return; // CI 環境沒有 .paaw 就 skip
-    const { readFile } = await import("node:fs/promises");
-    const data = JSON.parse(await readFile(tasksFile, "utf-8"));
+    // 2026-11-29 Phase B：task db（task-source 讀，會自動遷移）
+    const { getTasksArray } = await import("../../packages/server/src/lib/task-source.mjs");
+    const data = { tasks: getTasksArray(ROOT) };
     const first = data.tasks?.[0];
     if (!first) return;
     const ev = await gatherTaskEvidence(ROOT, first.id);

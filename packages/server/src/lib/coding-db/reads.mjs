@@ -3,6 +3,7 @@
  * reconstruct 保證：讀回來的物件與原 JSON 檔形狀一致（UI 無感切換）
  */
 import { join } from "path";
+import { getTasksPayload } from "../task-source.mjs";
 import { readFileSync, existsSync, readdirSync } from "fs";
 import { openCodingDb } from "./connection.mjs";
 
@@ -84,7 +85,7 @@ export function readTasks(ruRoot) {
   }
   const meta = db.prepare("SELECT value FROM kv WHERE key='tasks_meta'").get();
   let loopMode = meta ? (JSON.parse(meta.value).loopMode ?? undefined) : undefined;
-  if (loopMode === undefined) { try { loopMode = JSON.parse(readFileSync(join(ruRoot, ".paaw", "tasks", "TASKS.json"), "utf-8")).loopMode; } catch { /* 檔案不存在 */ } }
+  // 2026-11-29 Phase B 完成：loopMode 已入 kv（tasks_meta），不再 fallback 讀 TASKS.json（檔案已淘汰）
   const tasks = rows.map(r => {
     const t = { ...JSON.parse(r.payload || "{}") };
     t.id = r.id;
@@ -168,9 +169,8 @@ export function readFileFeatures(ruRoot) {
 }
 
 export function readFileTasks(ruRoot) {
-  const p = join(ruRoot, ".paaw", "tasks", "TASKS.json");
-  if (!existsSync(p)) return { tasks: [] };
-  try { return JSON.parse(readFileSync(p, "utf-8")); } catch { return { tasks: [] }; }
+  // 2026-11-29 Phase B：db-first（TASKS.json 已淘汰）；留名相容，讀 db
+  try { return getTasksPayload(ruRoot); } catch { return { tasks: [] }; }
 }
 
 export function readFileConversations(ruRoot) {

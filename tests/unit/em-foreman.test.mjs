@@ -54,11 +54,10 @@ async function makeFixture() {
     { id: "A20261101-003", category: "Gamma 域", entry: "GET /api/c", name: "Gamma", codeFiles: [], tests: [] },
   ]);
   writeDoc(root, "fileApiMap", { files: { "src/a.ts": [{ id: "A20261101-001", entry: "GET /api/a", name: "Alpha" }], "src/b.ts": [{ id: "A20261101-002", entry: "POST /api/b", name: "Beta" }] } });
-  writeFileSync(join(root, ".paaw", "tasks", "TASKS.json"), JSON.stringify({ tasks: [], updatedAt: new Date().toISOString() }));
   return root;
 }
 
-function seedTask(root, overrides = {}) {
+async function seedTask(root, overrides = {}) {
   const { data, tasks } = loadTasksFile(root);
   const task = {
     id: "TASK-100", apiId: "A20261101-001", type: "dev", title: "測試任務", parentId: null,
@@ -70,7 +69,9 @@ function seedTask(root, overrides = {}) {
     ...overrides,
   };
   tasks.push(task);
-  writeFileSync(join(root, ".paaw", "tasks", "TASKS.json"), JSON.stringify({ ...data, tasks }, null, 2));
+  // 2026-11-29 Phase B：fixture 直接寫 db
+  const { saveTasks } = await import("../../packages/server/src/lib/coding-db/tasks.repo.mjs");
+  saveTasks(root, { ...data, tasks });
   return task;
 }
 
@@ -128,8 +129,8 @@ describe("柱一：em-task-store 狀態機", () => {
     expect(resolveFeatureForFiles(root, ["src/unknown.ts"])).toBeNull();
   });
 
-  it("appendProgress 落檔 + getProgress 讀回", () => {
-    seedTask(root);
+  it("appendProgress 落檔 + getProgress 讀回", async () => {
+    await seedTask(root);
     appendProgress(root, "TASK-100", { round: 1, agent: "developer", action: "dispatch", outcome: "✅ done" });
     const log = getProgress(root, "TASK-100");
     expect(log).toHaveLength(1);
@@ -137,8 +138,8 @@ describe("柱一：em-task-store 狀態機", () => {
     expect(log[0].at).toBeTruthy();
   });
 
-  it("appendProgress：上限 80 筆（保留前 10 + 最新）", () => {
-    seedTask(root);
+  it("appendProgress：上限 80 筆（保留前 10 + 最新）", async () => {
+    await seedTask(root);
     for (let i = 1; i <= 90; i++) appendProgress(root, "TASK-100", { round: i, agent: "developer", action: "dispatch", outcome: `✅ r${i}` });
     const log = getProgress(root, "TASK-100");
     expect(log.length).toBeLessThanOrEqual(80);
@@ -146,8 +147,8 @@ describe("柱一：em-task-store 狀態機", () => {
     expect(log[log.length - 1].outcome).toContain("r90");
   });
 
-  it("buildTaskDigest：bug 統計 + pattern 計數 + progress 行", () => {
-    const task = seedTask(root);
+  it("buildTaskDigest：bug 統計 + pattern 計數 + progress 行", async () => {
+    const task = await seedTask(root);
     appendProgress(root, "TASK-100", { round: 1, agent: "em", action: "open_ticket", ticketType: "bug", patternTag: "path", outcome: "🎫 開單" });
     appendProgress(root, "TASK-100", { round: 2, agent: "em", action: "open_ticket", ticketType: "bug", patternTag: "path", outcome: "🎫 開單" });
     appendProgress(root, "TASK-100", { round: 3, agent: "developer", action: "dispatch", outcome: "✅ ok", devRange: { short: "abc1234..def5678", log: [], stat: "1 file" } });
@@ -159,8 +160,8 @@ describe("柱一：em-task-store 狀態機", () => {
     expect(d.acceptance).toContain("功能可用");
   });
 
-  it("hydrateFromProgress：developer 成功 → devNeedsQA + devNeedsTests 都 arm；qa 只解 qa 門、tester 只解測試門", () => {
-    const task = seedTask(root);
+  it("hydrateFromProgress：developer 成功 → devNeedsQA + devNeedsTests 都 arm；qa 只解 qa 門、tester 只解測試門", async () => {
+    const task = await seedTask(root);
     appendProgress(root, "TASK-100", { round: 1, agent: "developer", action: "dispatch", outcome: "✅ done", devRange: { short: "a..b", log: [], stat: "" } });
     let h = hydrateFromProgress(loadTasksFile(root).tasks.find(t => t.id === "TASK-100"));
     expect(h.devNeedsQA).toBe(true);
@@ -210,7 +211,7 @@ describe("柱二：em-orchestrator 工頭迴圈", () => {
   beforeEach(async () => { root = await makeFixture(); });
 
   it("驗收雙門檻：developer 成功後 complete 依序被攔 → 強制 qa → 強制 tester（UT+E2E）→ 才 complete", async () => {
-    seedTask(root);
+    await seedTask(root);
     const result = await orchestrateTask({
       rootDir: root, task: { id: "TASK-100", title: "測試任務", type: "dev", description: "d", spec: {} },
       baseUrl: "http://127.0.0.1:1", modelOverride: MODEL, fallbackModels: FALLBACKS,
@@ -232,7 +233,7 @@ describe("柱二：em-orchestrator 工頭迴圈", () => {
   }, 30000);
 
   it("qa / tester 指令自動帶 git 證據區塊；強制 tester 帶 UT+E2E 鞏固要求（看碼不是看自述）", async () => {
-    seedTask(root);
+    await seedTask(root);
     const calls = [];
     const spyAgent = async (_b, agent, prompt) => { calls.push({ agent, prompt }); return { success: true, content: "✅", usage: {} }; };
     await orchestrateTask({
@@ -258,7 +259,7 @@ describe("柱二：em-orchestrator 工頭迴圈", () => {
   }, 30000);
 
   it("open_ticket：bug 單落地 + 同 patternTag 第二張 → 治本 parent 單自動開", async () => {
-    seedTask(root);
+    await seedTask(root);
     const result = await orchestrateTask({
       rootDir: root, task: { id: "TASK-100", title: "t", type: "dev", description: "d", spec: {} },
       baseUrl: "http://127.0.0.1:1", modelOverride: MODEL, fallbackModels: FALLBACKS,
@@ -283,7 +284,7 @@ describe("柱二：em-orchestrator 工頭迴圈", () => {
   }, 30000);
 
   it("bug 保險絲：第 3 張 bug 單前攔下 → blocked 升級人類（帶證據鏈）", async () => {
-    seedTask(root);
+    await seedTask(root);
     const result = await orchestrateTask({
       rootDir: root, task: { id: "TASK-100", title: "t", type: "dev", description: "d", spec: {} },
       baseUrl: "http://127.0.0.1:1", modelOverride: MODEL, fallbackModels: FALLBACKS,
@@ -303,7 +304,7 @@ describe("柱二：em-orchestrator 工頭迴圈", () => {
   }, 30000);
 
   it("complete 自動結案 orchestration 開的 bug 單（含 tester 鞏固關）", async () => {
-    seedTask(root);
+    await seedTask(root);
     await orchestrateTask({
       rootDir: root, task: { id: "TASK-100", title: "t", type: "dev", description: "d", spec: {} },
       baseUrl: "http://127.0.0.1:1", modelOverride: MODEL, fallbackModels: FALLBACKS,
@@ -326,7 +327,7 @@ describe("柱二：em-orchestrator 工頭迴圈", () => {
   }, 30000);
 
   it("resumable：progressLog 有 developer 成功紀錄 → 新一輪 complete 仍被雙門檻攔下（先 qa 後 tester）", async () => {
-    seedTask(root);
+    await seedTask(root);
     // 模擬上一輪掛掉前的紀錄
     appendProgress(root, "TASK-100", { round: 1, agent: "developer", action: "dispatch", outcome: "✅ done", devRange: { short: "a..b", log: [], stat: "" } });
     const result = await orchestrateTask({
@@ -424,7 +425,7 @@ describe("柱三：em-job-entrypoints", () => {
   });
 
   it("release-prep：無 RR → no-active-rr finding", async () => {
-    seedTask(root);
+    await seedTask(root);
     const r = await runJobEntrypoint(root, "release-prep");
     expect(r.ok).toBe(true);
     expect(r.findings.some(f => f.kind === "no-active-rr")).toBe(true);

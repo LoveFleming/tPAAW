@@ -366,7 +366,7 @@ ${scopeText}
 待釐清項目會列在報告的「需人工確認」區，不會被派出去。
 
 ## 結論要附證據（2026-10-30）
-每項的 reason 必須指出依據來源：task id（TASKS.json）、issue 檔名、security scan 檔名+行號、或具體檔案路徑。
+每項的 reason 必須指出依據來源：task id（task db）、issue 檔名、security scan 檔名+行號、或具體檔案路徑。
 - ❌ "測試覆蓋不足"（無出處）
 - ✅ "TASK-013 implement=pending（TASKS.json）"
 - ✅ ".paaw/security/scan-results.json 顯示 coding.mjs:1340 CWE-22 WARNING"
@@ -528,7 +528,7 @@ export async function planEMSession(opts = {}) {
   // 2026-08-29 Fleming 定調：拿掉 Phase 0（feature map refresh）/ Phase 1（context gathering）/
   // Phase 2（LLM 規劃）— 自動派工只看 TASKS.json 有沒有需要做的 task，deterministic 不用 LLM。
   // 沒有 task 要做時，理由會寫進 situationReport（→ 派工報告看得到）
-  sendSSE("info", { message: "📋 讀取 TASKS.json，檢查待辦 task..." });
+  sendSSE("info", { message: "📋 讀取 task db，檢查待辦 task..." });
 
   let maxTasks = 100;
   try {
@@ -537,7 +537,7 @@ export async function planEMSession(opts = {}) {
   } catch { /* em-config not available */ }
 
   const scan = scanTasksForDispatch(rootDir, { maxTasks, ...(opts?.focusTaskId ? { taskId: opts.focusTaskId } : {}) });
-  sendSSE("info", { message: `📊 TASKS.json：open ${scan.openCount} 個，本輪派工 ${scan.workList.length} 項` });
+  sendSSE("info", { message: `📊 task db：open ${scan.openCount} 個，本輪派工 ${scan.workList.length} 項` });
   if (scan.workList.length === 0) sendSSE("info", { message: `ℹ️ ${scan.noWorkReason}` });
 
   return { workList: scan.workList, situationReport: scan.situationReport };
@@ -1242,7 +1242,7 @@ function generateEMReport(workList, results, situationReport, opts = {}) {
   } else {
     report += `**結果：** ✅ ${succeeded} 成功 / ❌ ${failed} 失敗 / ${workList.length} 總計\n`;
   }
-  report += `**模式：** Task-driven 自動派工（TASKS.json）${opts.skipped ? '（部分工作需人工確認）' : ''}\n\n---\n\n`;
+  report += `**模式：** Task-driven 自動派工（task db）${opts.skipped ? '（部分工作需人工確認）' : ''}\n\n---\n\n`;
 
   // Executive format: skip full situation report
   if (format !== 'executive') {

@@ -17,6 +17,7 @@
  */
 
 import { readFile, readdir, stat } from "fs/promises";
+import { getTasksArray, getTasksPayload } from "../lib/task-source.mjs";
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "fs";
 import { join, resolve, dirname, basename, sep } from "path";
 import { fileURLToPath } from "url";
@@ -79,14 +80,10 @@ async function readDoc(root, rel) {
   try { return await readFile(f, "utf-8"); } catch { return null; }
 }
 
-// 讀專案 loop mode（.paaw/tasks/TASKS.json top-level loopMode，預設 mini）
-// 與 coding-tasks.mjs loadTasksAndConfig 同源，但只讀欄位不觸發 pipeline 重算
+// 讀專案 loop mode（2026-11-29 Phase B：讀 task db，TASKS.json 已淘汰）
 function readLoopMode(root) {
   try {
-    const f = join(root, ".paaw", "tasks", "TASKS.json");
-    if (!existsSync(f)) return "mini";
-    const data = JSON.parse(readFileSync(f, "utf-8"));
-    return data.loopMode === "full" ? "full" : "mini";
+    return getTasksPayload(root).loopMode === "full" ? "full" : "mini";
   } catch { return "mini"; }
 }
 
@@ -735,11 +732,10 @@ export default async function releaseUnitRoutes(req, res, next) {
       }
     }
     out.releases.sort((a, b) => (b.releasedAt || "").localeCompare(a.releasedAt || ""));
-    const tasksFile = join(path, ".paaw", "tasks", "TASKS.json"); // nosemgrep: path-join-resolve-traversal — local-first: 使用者自選專案根目錄（localhost 單人工具）
-    if (existsSync(tasksFile)) { // nosemgrep: detect-non-literal-fs-filename — local-first: 使用者自選專案根目錄（localhost 單人工具）
+    {
       try {
-        const data = JSON.parse(await readFile(tasksFile, "utf-8")); // nosemgrep: detect-non-literal-fs-filename — local-first: 使用者自選專案根目錄（localhost 單人工具）
-        for (const t of (data.tasks || [])) {
+        const tasks = getTasksArray(path); // 2026-11-29 Phase B：task db
+        for (const t of tasks) {
           if (!t?.pipeline) continue;
           const phases = Object.entries(t.pipeline)
             .filter(([, p]) => p?.status === "done")

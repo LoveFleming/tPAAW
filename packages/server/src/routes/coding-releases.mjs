@@ -17,6 +17,7 @@
  */
 
 import { readFile, writeFile, mkdir, readdir } from "fs/promises";
+import { getTasksPayload } from "../lib/task-source.mjs";
 import {
   generateEvidenceSnapshot, listEvidenceSnapshots, readEvidenceSnapshot, snapshotGaps, openEvidenceGapTask,
 } from "../lib/release-evidence-snapshot.mjs";
@@ -45,31 +46,17 @@ import { loadFeatures } from "../lib/feature-registry.mjs";
 
 const PHASES_BEFORE_COMMIT = ["spec", "implement", "review", "test", "qa", "docs"];
 
-// ── TASKS.json 原檔讀寫（保留 top-level 欄位如 loopMode）──
+// ── task 存取（2026-11-29 Phase B：db-first，TASKS.json 已淘汰）──
 
 async function readTasksFile(projectPath) {
-  const tasksFile = join(projectPath, ".paaw", "tasks", "TASKS.json");
-  if (!existsSync(tasksFile)) return null;
-  try {
-    return JSON.parse(await readFile(tasksFile, "utf-8"));
-  } catch {
-    return null;
-  }
+  try { return getTasksPayload(projectPath); } catch { return null; }
 }
 
 async function writeTasksFile(projectPath, data) {
-  // 2026-11-29 覆寫事故後改走 task-store（鎖 + 備份 + 原子寫）；data 形狀保留原樣（可能是陣列或物件）
-  const { withTaskFileLock, tasksFilePath } = await import("../lib/task-store.mjs");
-  const { copyFile, mkdir, writeFile, rename } = await import("fs/promises");
-  const tasksFile = tasksFilePath(projectPath);
-  const tasksDir = join(projectPath, ".paaw", "tasks");
-  await withTaskFileLock(projectPath, async () => {
-    if (existsSync(tasksFile)) await copyFile(tasksFile, join(tasksDir, "TASKS.json.bak")).catch(() => {});
-    if (!existsSync(tasksDir)) await mkdir(tasksDir, { recursive: true });
-    const tmp = tasksFile + ".tmp-" + process.pid;
-    await writeFile(tmp, JSON.stringify(data, null, 2), "utf-8");
-    await rename(tmp, tasksFile);
-  });
+  const { writeTasksSafe } = await import("../lib/task-store.mjs");
+  const tasks = Array.isArray(data) ? data : (data.tasks || []);
+  const config = { loopMode: Array.isArray(data) ? undefined : data?.loopMode };
+  await writeTasksSafe(projectPath, tasks, config);
 }
 
 function isPendingRelease(task) {
@@ -242,7 +229,7 @@ export default async function releaseRoutes(req, res, next) {
     const safeTaskId = sanitizeId(taskId); // QA M2：taskId 用於檔名（REL-*-<taskId>），必須 sanitize
     if (!safeTaskId) return res.status(400).json({ error: "invalid taskId" });
     const data = await readTasksFile(path);
-    if (!data) return res.status(404).json({ error: "TASKS.json not found" });
+    if (!data) return res.status(404).json({ error: "task db not found" });
     const task = (data.tasks || []).find(t => t.id === safeTaskId);
     if (!task) return res.status(404).json({ error: `task ${safeTaskId} not found` });
     if (!task.pipeline) return res.status(400).json({ error: "mini loop task — 沒有證據流，不能走 release gate" });
@@ -629,7 +616,7 @@ export default async function releaseRoutes(req, res, next) {
       try { gates = await checkGates(projectPath); } catch { /* gates 失敗不擋報告 */ }
       const blockedGates = (gates?.gates || []).filter(g => g.status === "blocked" || g.status === "fail");
 
-      // ── Open items（TASKS.json 有 rework/failed 的 task）──
+      // ── Open items（task db 有 rework/failed 的 task）──
       const tasksData = await readTasksFile(projectPath);
       let openItems = 0;
       for (const task of tasksData?.tasks || []) {

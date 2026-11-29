@@ -21,6 +21,7 @@
  */
 
 import { readFile, writeFile } from "fs/promises";
+import { getTasksArray } from "../lib/task-source.mjs";
 import { existsSync, readdirSync, statSync, readFileSync } from "fs";
 import { join } from "path";
 import { exec as _exec } from "child_process";
@@ -77,10 +78,9 @@ async function loadPackageInfo(projectPath) {
 }
 
 async function loadActiveTasks(projectPath) {
-  const tasksFile = join(projectPath, ".paaw", "tasks", "TASKS.json");
-  if (!existsSync(tasksFile)) return [];
   try {
-    const data = JSON.parse(await readFile(tasksFile, "utf-8"));
+    // 2026-11-29 Phase B：task db（TASKS.json 已淘汰）
+    const data = { tasks: getTasksArray(projectPath) };
     return (data.tasks || [])
       .filter(t => ["open", "in-progress", "todo"].includes(t.status))
       .slice(0, 10)
@@ -212,8 +212,7 @@ async function collectBriefFacts(projectPath) {
     facts.features = features.map(f => ({ name: f.name, severity: f.severity || f.severitySuggested || null, desc: String(f.description || "").slice(0, 120) }));
   } catch { /* CU 未跑 */ }
   try {
-    const raw = JSON.parse(await readFile(join(projectPath, ".paaw", "tasks", "TASKS.json"), "utf-8"));
-    const tasks = Array.isArray(raw) ? raw : (raw.tasks || []);
+    const tasks = getTasksArray(projectPath); // 2026-11-29 Phase B：task db
     facts.tasks = tasks.slice().sort((a, b) => String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || ""))).slice(0, 20)
       .map(t => ({ title: String(t.title || t.name || "").slice(0, 100), commit: t.git?.commit || t.changes?.commit || null }));
   } catch { /* 無 tasks */ }
@@ -393,7 +392,7 @@ async function collectDocFacts(projectPath) {
   // AI 工作流線索
   facts.aiWorkflow = {
     hasPaaw: existsSync(join(projectPath, ".paaw")),
-    hasTasks: existsSync(join(projectPath, ".paaw", "tasks", "TASKS.json")),
+    hasTasks: (() => { try { return getTasksArray(projectPath).length > 0; } catch { return false; } })(),
     hasCrews: existsSync(join(projectPath, ".paaw", "agents")),
     hasCodingDb: existsSync(join(projectPath, ".paaw", "coding.db")),
   };
@@ -434,7 +433,7 @@ async function generateHandoverDoc(projectPath) {
 - Port 線索: ${facts.portHits.join(", ") || "（未掃到）"}
 - 高風險 features（S1/S2）: ${facts.riskFeatures.join(", ") || "（無 severity 標記或 coding.db 未建）"}
 - Git 熱點檔（最近 100 commits 最多改）: ${facts.hotFiles.join(", ") || "（非 git repo）"}
-- AI 工作流: .paaw=${facts.aiWorkflow.hasPaaw} TASKS.json=${facts.aiWorkflow.hasTasks} coding.db=${facts.aiWorkflow.hasCodingDb}
+- AI 工作流: .paaw=${facts.aiWorkflow.hasPaaw} task db=${facts.aiWorkflow.hasTasks} coding.db=${facts.aiWorkflow.hasCodingDb}}
 - README 開頭：\n${facts.readmeHead || "（無 README）"}
 
 輸出 STRICT JSON（無 markdown fence）：

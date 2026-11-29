@@ -36,6 +36,11 @@ vi.mock("../../packages/server/src/lib/shell-exec.mjs", () => ({
   shellExecSync: mockShellExecSync,
   shellExec: vi.fn(),
 }));
+// ── Mock task-source（2026-11-29 Phase B：task db 讀取）──
+vi.mock("../../packages/server/src/lib/task-source.mjs", () => ({
+  getTasksArray: vi.fn(() => []),
+  getTasksPayload: vi.fn(() => ({ tasks: [] })),
+}));
 
 // ── Mock fs ──
 const mockExistsSync = vi.fn();

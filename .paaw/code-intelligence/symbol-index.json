@@ -4085,7 +4085,7 @@
       "kind": "arrow",
       "async": true,
       "params": "()",
-      "callCount": 38
+      "callCount": 42
     },
     {
       "type": "function",
@@ -12034,7 +12034,7 @@
       "file": "packages/server/src/routes/a2a.mjs",
       "kind": "function",
       "async": true,
-      "params": "(agentId, cwd, content)",
+      "params": "(agentId, cwd, content, model)",
       "callCount": 0
     },
     {
@@ -29759,6 +29759,24 @@
     },
     {
       "type": "function",
+      "name": "fenceBareMermaid",
+      "file": "packages/server/src/lib/project-md.mjs",
+      "kind": "function",
+      "async": false,
+      "params": "(md)",
+      "callCount": 0
+    },
+    {
+      "type": "function",
+      "name": "isTerm",
+      "file": "packages/server/src/lib/project-md.mjs",
+      "kind": "arrow",
+      "async": false,
+      "params": "(l)",
+      "callCount": 7
+    },
+    {
+      "type": "function",
       "name": "splitSpecSections",
       "file": "packages/server/src/lib/project-md.mjs",
       "kind": "function",
@@ -30025,6 +30043,13 @@
       "name": "SPEC_SECTION_SCHEMAS",
       "file": "packages/server/src/lib/project-md.mjs",
       "kind": "variable",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "fenceBareMermaid",
+      "file": "packages/server/src/lib/project-md.mjs",
+      "kind": "function",
       "isDefault": false
     },
     {
@@ -46417,7 +46442,7 @@
         "kind": "arrow",
         "async": true,
         "params": "()",
-        "callCount": 38
+        "callCount": 42
       },
       {
         "type": "function",
@@ -55311,7 +55336,7 @@
         "file": "packages/server/src/routes/a2a.mjs",
         "kind": "function",
         "async": true,
-        "params": "(agentId, cwd, content)",
+        "params": "(agentId, cwd, content, model)",
         "callCount": 0
       }
     ],
@@ -75675,6 +75700,35 @@
         "isDefault": false
       }
     ],
+    "fenceBareMermaid": [
+      {
+        "type": "function",
+        "name": "fenceBareMermaid",
+        "file": "packages/server/src/lib/project-md.mjs",
+        "kind": "function",
+        "async": false,
+        "params": "(md)",
+        "callCount": 0
+      },
+      {
+        "type": "export",
+        "name": "fenceBareMermaid",
+        "file": "packages/server/src/lib/project-md.mjs",
+        "kind": "function",
+        "isDefault": false
+      }
+    ],
+    "isTerm": [
+      {
+        "type": "function",
+        "name": "isTerm",
+        "file": "packages/server/src/lib/project-md.mjs",
+        "kind": "arrow",
+        "async": false,
+        "params": "(l)",
+        "callCount": 7
+      }
+    ],
     "splitSpecSections": [
       {
         "type": "function",
@@ -86790,10 +86844,10 @@
     ]
   },
   "stats": {
-    "total": 4929,
-    "functions": 2886,
+    "total": 4932,
+    "functions": 2888,
     "classes": 33,
-    "exports": 1400,
+    "exports": 1401,
     "routes": 402,
     "components": 208
   }

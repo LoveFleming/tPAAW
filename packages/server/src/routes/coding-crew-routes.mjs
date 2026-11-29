@@ -521,13 +521,12 @@ if (url === "/api/coding-crew/dispatch" && method === "POST") {
     // ── Post-dispatch: record result to task — 驗收 PASS 才 close（feature-first 簡化後語意）──
     if (taskId) {
       try {
-        const tasksDir = join(projRoot, ".paaw", "tasks");
-        const tasksFile = join(tasksDir, "TASKS.json");
-        if (existsSync(tasksFile)) { // nosemgrep: detect-non-literal-fs-filename — local-first: 使用者自選專案根目錄（localhost 單人工具）
-          const allData = JSON.parse(readSync(tasksFile, "utf-8")); // nosemgrep: detect-non-literal-fs-filename — local-first: 使用者自選專案根目錄（localhost 單人工具）
-          const allTasks = allData.tasks || [];
-          const tIdx = allTasks.findIndex(t => t.id === taskId);
-          if (tIdx >= 0) {
+        // 2026-11-29 Phase B：task db（task-store：鎖 + transaction，TASKS.json 已淘汰）
+        {
+          const { mutateTasks } = await import("../lib/task-store.mjs");
+          await mutateTasks(projRoot, (allTasks) => {
+            const tIdx = allTasks.findIndex(t => t.id === taskId);
+            if (tIdx < 0) return;
             if (!Array.isArray(allTasks[tIdx].notes)) allTasks[tIdx].notes = [];
             if (verdict.pass) {
               allTasks[tIdx].notes.push({
@@ -547,11 +546,7 @@ if (url === "/api/coding-crew/dispatch" && method === "POST") {
             }
             if (verdict.pass && !allTasks[tIdx].resolvedAt) allTasks[tIdx].resolvedAt = new Date().toISOString();
             allTasks[tIdx].updatedAt = new Date().toISOString();
-            allData.tasks = allTasks;
-            const { writeFileSync } = await import("node:fs");
-            writeFileSync(tasksFile, JSON.stringify(allData, null, 2), "utf-8"); // nosemgrep: detect-non-literal-fs-filename — local-first: 使用者自選專案根目錄（localhost 單人工具）
-          try { codingDb.saveTasks(projRoot, allData); } catch {} // dual-write
-          }
+          });
         }
       } catch (e) { console.error("post-dispatch task update error:", e.message); }
     }
@@ -559,10 +554,10 @@ if (url === "/api/coding-crew/dispatch" && method === "POST") {
     // ── Sub-task completion → 驗收 PASS 才 close；全部子任務 close → parent close（feature-first：無 chain、無 advance）──
     if (subTaskId && taskId) {
       try {
-        const tasksFile = join(projRoot, ".paaw", "tasks", "TASKS.json");
-        if (existsSync(tasksFile)) { // nosemgrep: detect-non-literal-fs-filename — local-first: 使用者自選專案根目錄（localhost 單人工具）
-          const allData = JSON.parse(readSync(tasksFile, "utf-8")); // nosemgrep: detect-non-literal-fs-filename — local-first: 使用者自選專案根目錄（localhost 單人工具）
-          const allTasks = allData.tasks || [];
+        // 2026-11-29 Phase B：task db（task-store）
+        {
+          const { mutateTasks } = await import("../lib/task-store.mjs");
+          await mutateTasks(projRoot, (allTasks) => {
           const sub = allTasks.find(t => t.id === subTaskId);
           if (sub) {
             if (verdict.pass) {
@@ -587,10 +582,7 @@ if (url === "/api/coding-crew/dispatch" && method === "POST") {
               parent.notes.push({ by: "system", at: new Date().toISOString(), content: `✅ All ${subs.length} sub-tasks completed` });
             }
           }
-          allData.tasks = allTasks;
-          const { writeFileSync } = await import("node:fs");
-          writeFileSync(tasksFile, JSON.stringify(allData, null, 2), "utf-8"); // nosemgrep: detect-non-literal-fs-filename — local-first: 使用者自選專案根目錄（localhost 單人工具）
-          try { codingDb.saveTasks(projRoot, allData); } catch {} // dual-write
+          });
         }
       } catch (e) { console.error("sub-task completion update error:", e.message); }
     }
@@ -607,13 +599,12 @@ if (url === "/api/coding-crew/dispatch" && method === "POST") {
     // Record timeout/error to task
     if (taskId) {
       try {
-        const tasksDir = join(projRoot, ".paaw", "tasks");
-        const tasksFile = join(tasksDir, "TASKS.json");
-        if (existsSync(tasksFile)) { // nosemgrep: detect-non-literal-fs-filename — local-first: 使用者自選專案根目錄（localhost 單人工具）
-          const allData = JSON.parse(readSync(tasksFile, "utf-8")); // nosemgrep: detect-non-literal-fs-filename — local-first: 使用者自選專案根目錄（localhost 單人工具）
-          const allTasks = allData.tasks || [];
-          const tIdx = allTasks.findIndex(t => t.id === taskId);
-          if (tIdx >= 0) {
+        // 2026-11-29 Phase B：task db（task-store）
+        {
+          const { mutateTasks } = await import("../lib/task-store.mjs");
+          await mutateTasks(projRoot, (allTasks) => {
+            const tIdx = allTasks.findIndex(t => t.id === taskId);
+            if (tIdx < 0) return;
             if (!Array.isArray(allTasks[tIdx].notes)) allTasks[tIdx].notes = [];
             allTasks[tIdx].notes.push({
               by: agentId,
@@ -622,11 +613,7 @@ if (url === "/api/coding-crew/dispatch" && method === "POST") {
             });
             allTasks[tIdx].status = "pending"; // 失敗 → pending，寫明原因，等人處理（不自動重試）
             allTasks[tIdx].updatedAt = new Date().toISOString();
-            allData.tasks = allTasks;
-            const { writeFileSync } = await import("node:fs");
-            writeFileSync(tasksFile, JSON.stringify(allData, null, 2), "utf-8"); // nosemgrep: detect-non-literal-fs-filename — local-first: 使用者自選專案根目錄（localhost 單人工具）
-          try { codingDb.saveTasks(projRoot, allData); } catch {} // dual-write
-          }
+          });
         }
       } catch (e) { console.error("post-dispatch error task update:", e.message); }
     }

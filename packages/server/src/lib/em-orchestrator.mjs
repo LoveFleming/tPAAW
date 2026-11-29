@@ -15,6 +15,7 @@
  */
 
 import { readFileSync, writeFileSync, existsSync } from "fs";
+import { getTasksArray } from "./task-source.mjs";
 import { join } from "path";
 
 import {
@@ -47,13 +48,12 @@ export function buildAgentChain(spec = {}, type = "dev") {
   return chain;
 }
 
-// 讀單一 task
+// 讀單一 task（2026-11-29 Phase B：task db）
 export function readTask(rootDir, taskId) {
-  const tasksFile = join(rootDir, ".paaw", "tasks", "TASKS.json");
-  if (!existsSync(tasksFile)) return null;
-  const data = JSON.parse(readFileSync(tasksFile, "utf-8"));
-  const tasks = Array.isArray(data) ? data : (data.tasks || []);
-  return tasks.find(t => String(t.id).toLowerCase() === String(taskId).toLowerCase()) || null;
+  try {
+    const tasks = getTasksArray(rootDir);
+    return tasks.find(t => String(t.id).toLowerCase() === String(taskId).toLowerCase()) || null;
+  } catch { return null; }
 }
 
 // 寫回 task 狀態（orchestration + notes 一筆）— 2026-11-29 Phase B 改走 task-store（db-first）
@@ -437,7 +437,7 @@ export async function orchestrateTask({ rootDir, task, baseUrl, modelOverride, f
         if (rc.needsParent) {
           const rcTicket = createTicket(rootDir, {
             title: `[治本] ${rc.pattern} 重複出現 — refactor + 回歸測試`,
-            description: `同類 bug（pattern: ${rc.pattern}）在 ${taskId} 的 orchestration 中重複出現 ${state.patternTags.get(rc.pattern)} 次。\n請分析根源並治本：重構問題模式 + 補回歸測試防止再發。相關 bug 單：${openedTickets.filter(id => id).join(", ")}（見 TASKS.json notes/labels）`,
+            description: `同類 bug（pattern: ${rc.pattern}）在 ${taskId} 的 orchestration 中重複出現 ${state.patternTags.get(rc.pattern)} 次。\n請分析根源並治本：重構問題模式 + 補回歸測試防止再發。相關 bug 單：${openedTickets.filter(id => id).join(", ")}（見 task notes/labels）`,
             acceptance: "1) 根源分析寫入 notes 2) refactor 完成 3) 回歸測試覆蓋該 pattern 且全過",
             type: "dev",
             priority: "high",
@@ -486,7 +486,7 @@ export async function orchestrateTask({ rootDir, task, baseUrl, modelOverride, f
       await updateTaskOrchestration(rootDir, taskId, { agents: { ...agents }, runs: { ...runs }, currentStep: agent, loopCount }, `▶️ R${loopCount} 派工 ${agent}#${runs[agent]}：${String(decision.reason || instruction).slice(0, 160)}`);
       sendSSE("task_start", { index: chain.length, total: chain.length, agent, subtaskId: taskId, task: `${taskId} (R${loopCount} ${agent}#${runs[agent]})` });
 
-      const prompt = `${instruction}${evidence}\n\n（Task ${taskId}：${task0.title || ""}。完整描述：${(task0.description || "").slice(0, 2000)}。可先讀 .paaw/tasks/TASKS.json 中 ${taskId} 的 notes/progressLog 看前人執行紀錄。）`;
+      const prompt = `${instruction}${evidence}\n\n（Task ${taskId}：${task0.title || ""}。完整描述：${(task0.description || "").slice(0, 2000)}。可用 task_list（id=${taskId}）讀該 task 的 notes/progressLog 看前人執行紀錄。）`;
       const _loopStart = Date.now();
       // 柱二：developer 派工前 git 快照（QA 證據鏈起點）
       const snap = isDev ? await takeDispatchSnapshot(rootDir) : null;

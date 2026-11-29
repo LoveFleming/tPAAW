@@ -11,6 +11,8 @@
  * 找不到 task 或檔案不存在 → 靜默 no-op（cost 歸集是 best-effort，不該炸主流程）。
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { getTasksArray } from "./task-source.mjs";
+import { saveTasks } from "./coding-db/tasks.repo.mjs";
 import { join } from "node:path";
 
 const COST_LOG_LIMIT = 50;
@@ -30,11 +32,8 @@ export function addCostAttribution(projectRoot, taskRef, tokens, costUsd, model 
     if (!m) return false;
     const ref = `TASK-${String(m[1]).padStart(3, "0")}`;
 
-    const file = join(projectRoot, ".paaw", "tasks", "TASKS.json");
-    if (!existsSync(file)) return false;
-    const raw = JSON.parse(readFileSync(file, "utf-8"));
-    const isWrapped = Array.isArray(raw?.tasks);
-    const arr = isWrapped ? raw.tasks : raw;
+    // 2026-11-29 Phase B：task 真相在 coding.db — 同步讀改寫（saveTasks 為 sync transaction）
+    const arr = getTasksArray(projectRoot);
     if (!Array.isArray(arr)) return false;
 
     const t = arr.find(x => x && x.id === ref);
@@ -60,7 +59,7 @@ export function addCostAttribution(projectRoot, taskRef, tokens, costUsd, model 
     });
     if (t.costLog.length > COST_LOG_LIMIT) t.costLog.splice(0, t.costLog.length - COST_LOG_LIMIT);
 
-    writeFileSync(file, JSON.stringify(isWrapped ? { ...raw, tasks: arr } : arr, null, 2), "utf-8");
+    saveTasks(projectRoot, { tasks: arr }, String(projectRoot).replace(/\\/g, "/").split("/").pop() || "default");
     return true;
   } catch {
     return false;

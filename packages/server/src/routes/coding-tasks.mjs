@@ -91,13 +91,15 @@ function now() { return new Date().toISOString(); }
 // ── Task Storage（讀取時正規化 + 剝除 pipeline 舊欄位）──
 
 async function loadTasksAndConfig(projectPath) {
-  const tasksFile = join(projectPath, ".paaw", "tasks", "TASKS.json");
+  // 2026-11-29 Phase B：task db 為真相（TASKS.json 已淘汰；task-source 讀 db）
   let tasks = [];
   let config = { loopMode: "mini" };
-  if (existsSync(tasksFile)) {
+  {
     try {
-      const data = JSON.parse(await readFile(tasksFile, "utf-8"));
-      if (Array.isArray(data.tasks)) {
+      {
+        const data = getTasksPayload(projectPath);
+        if (data.loopMode) config.loopMode = data.loopMode;
+        if (Array.isArray(data.tasks)) {
         tasks = data.tasks.map(t => ({
           id: t.id || "",
           apiId: t.apiId || null,
@@ -124,7 +126,7 @@ async function loadTasksAndConfig(projectPath) {
           reviewBoundary: t.reviewBoundary || null,
         }));
       }
-      if (data.loopMode) config.loopMode = data.loopMode;
+      }
     } catch { /* empty */ }
   }
   return { tasks, config };

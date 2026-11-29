@@ -333,7 +333,6 @@ export async function openEvidenceGapTask(projectPath, { snapshotId, featureId }
   const missing = feature.gaps?.missing || [];
   if (!missing.length) { const e = new Error(`${featureId} 沒有缺口（全綠格不開單）`); e.status = 400; throw e; }
 
-  const tasksFile = join(projectPath, ".paaw", "tasks", "TASKS.json");
   const now = new Date().toISOString();
   const guidance = missing.map((m) => `- ${GAP_GUIDANCE[m]?.label || m}：${GAP_GUIDANCE[m]?.action || "補齊該證據欄"}`);
   // 2026-11-29 覆寫事故後改走 task-store（鎖 + 備份 + 原子寫，parse 失敗不覆寫）

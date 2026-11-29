@@ -8173,7 +8173,7 @@
           "kind": "arrow",
           "async": true,
           "params": "()",
-          "callCount": 38,
+          "callCount": 42,
           "calls": [
             "setTimeout",
             "fetch",
@@ -8182,6 +8182,8 @@
             "res.json",
             "/Aborted by user interrupt|Agent interrupted by user/i.test",
             "String",
+            "[...(st.events || [])].reverse().find",
+            "[...(st.events || [])].reverse",
             "setCrewConversations",
             "last.content.includes",
             "last.content.slice",
@@ -8190,6 +8192,8 @@
             "String(st.error).slice",
             "String",
             "new Date().toISOString",
+            "Array.isArray",
+            "_reModels.map",
             "_collapseRunningUi",
             "Date.now",
             "_collapseRunningUi",
@@ -20230,7 +20234,7 @@
           "name": "_persistAssistantReply",
           "kind": "function",
           "async": true,
-          "params": "(agentId, cwd, content)",
+          "params": "(agentId, cwd, content, model)",
           "callCount": 0,
           "calls": []
         },
@@ -20544,7 +20548,7 @@
           "params": "()",
           "callCount": 4,
           "calls": [
-            "_persistAssistantReply(agentId, rootDir, stState.finalContent).finally",
+            "_persistAssistantReply(agentId, rootDir, stState.finalContent, stState.finalModel).finally",
             "_persistAssistantReply",
             "setTimeout",
             "_streamStateCleanup"
@@ -41084,6 +41088,11 @@
         },
         {
           "kind": "function",
+          "name": "fenceBareMermaid",
+          "isDefault": false
+        },
+        {
+          "kind": "function",
           "name": "splitSpecSections",
           "isDefault": false
         },
@@ -41166,6 +41175,30 @@
         }
       ],
       "functions": [
+        {
+          "name": "fenceBareMermaid",
+          "kind": "function",
+          "async": false,
+          "params": "(md)",
+          "callCount": 0,
+          "calls": []
+        },
+        {
+          "name": "isTerm",
+          "kind": "arrow",
+          "async": false,
+          "params": "(l)",
+          "callCount": 7,
+          "calls": [
+            "l.trim",
+            "l.trim",
+            "l.startsWith",
+            "l.startsWith",
+            "l.startsWith",
+            "l.trim().startsWith",
+            "l.trim"
+          ]
+        },
         {
           "name": "splitSpecSections",
           "kind": "function",

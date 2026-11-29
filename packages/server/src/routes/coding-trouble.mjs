@@ -21,6 +21,7 @@
  */
 
 import { readFile, writeFile } from "node:fs/promises";
+import { getTasksArray } from "../lib/task-source.mjs";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { exec as execCb } from "node:child_process";
@@ -70,8 +71,7 @@ export async function collectTroubleFacts(projectPath) {
 
   // 2. bug tasks — task pipeline 的修 bug task（帶狀態與描述）
   try {
-    const raw = JSON.parse(await readFile(join(projectPath, ".paaw", "tasks", "TASKS.json"), "utf-8"));
-    const tasks = Array.isArray(raw) ? raw : (raw.tasks || []);
+    const tasks = getTasksArray(projectPath); // 2026-11-29 Phase B：task db
     facts.bugTasks = tasks
       .filter(t => /bug|fix|修|錯誤|error|crash|壞/i.test(`${t.title || ""}|${t.type || ""}|${(t.labels || []).join(",")}`))
       .slice(0, 40)

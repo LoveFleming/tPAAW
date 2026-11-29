@@ -34,7 +34,7 @@ export const DISPATCH_CATALOG = [
     id: "open-tasks",
     emoji: "✅",
     label: "完成 open tasks",
-    desc: "把專案 open 的 task 全部做完：掃 TASKS.json → 依 spec/type 派 agent → QA review 開的新單同一輪自動接續（閉環）直到沒新單",
+    desc: "把專案 open 的 task 全部做完：掃 task db → 依 spec/type 派 agent → QA review 開的新單同一輪自動接續（閉環）直到沒新單",
     flow: ["掃 open tasks", "EM 規劃派工", "agent 逐一執行", "QA 開的新單自動接續", "統一完成報告"],
     preconditions: "中斷過的 plan 會優先續跑；失敗的單標 pending 等人處理（不自動重試）",
     entrypoint: { kind: "auto-start", url: "/api/coding-auto-dispatch/start" },

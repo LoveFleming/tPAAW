@@ -9,6 +9,7 @@
  * 原則：有什麼讀什麼，不切字數（Fleming 2026-11-21：「字數限制拿掉才不會遺漏」）
  */
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
+import { getTasksArray } from "./task-source.mjs";
 import { join } from "node:path";
 // 不在這裡 import project-md（避免循環依賴）— 直接抓 USER 區 marker
 
@@ -43,26 +44,21 @@ function collectAdr(root) {
   return out;
 }
 
-/** task：TASKS.json（標題/狀態/摘要）+ .paaw/specs/*.md（task 規格） */
+/** task：task db（2026-11-29 Phase B：TASKS.json 已淘汰）+ .paaw/specs/*.md（task 規格） */
 function collectTasks(root) {
   const out = [];
-  const raw = readText(join(root, ".paaw", "tasks", "TASKS.json"));
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw);
-      const list = Array.isArray(parsed) ? parsed : (parsed.tasks || []);
-      // 只保留對文件有幫助的欄位，避免 token 全花在 runtime 欄位
-      const slim = list.slice(-80).map(t => ({
-        id: t.id, title: t.title, status: t.status, type: t.type,
-        summary: typeof t.summary === "string" ? t.summary : undefined,
-        description: typeof t.description === "string" ? t.description.slice(0, 1200) : undefined,
-        feature: t.feature || t.featureId, createdAt: t.createdAt, completedAt: t.completedAt,
-        files: Array.isArray(t.filesChanged) ? t.filesChanged.slice(0, 20) : undefined,
-      }));
-      if (slim.length) out.push({ label: "TASKS（.paaw/tasks/TASKS.json，最近 80 筆）", content: JSON.stringify(slim, null, 1) });
-    } catch {
-      out.push({ label: "TASKS（.paaw/tasks/TASKS.json，原始）", content: raw });
-    }
+  let list = [];
+  try { list = getTasksArray(root); } catch {}
+  if (list.length) {
+    // 只保留對文件有幫助的欄位，避免 token 全花在 runtime 欄位
+    const slim = list.slice(-80).map(t => ({
+      id: t.id, title: t.title, status: t.status, type: t.type,
+      summary: typeof t.summary === "string" ? t.summary : undefined,
+      description: typeof t.description === "string" ? t.description.slice(0, 1200) : undefined,
+      feature: t.feature || t.featureId, createdAt: t.createdAt, completedAt: t.completedAt,
+      files: Array.isArray(t.filesChanged) ? t.filesChanged.slice(0, 20) : undefined,
+    }));
+    if (slim.length) out.push({ label: "TASKS（task db，最近 80 筆）", content: JSON.stringify(slim, null, 1) });
   }
   const specsDir = join(root, ".paaw", "specs");
   if (existsSync(specsDir)) {

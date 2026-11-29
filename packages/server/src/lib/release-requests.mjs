@@ -2,6 +2,7 @@
  * release-requests.mjs — Release Request（RR）儲存與生命週期
  *
  * Fleming 2026-09-17：「現有的 release unit import 進來後可以 by commit 點做基準點。
+import { getTasksArray } from "./task-source.mjs";
  * 要準備 release 的時候應該要請求一張 release request 單，baseline 是從第一個或使用者自己選定。
  * 要通過所有證據的審查才可以結案該 release 單。」
  *
@@ -263,8 +264,8 @@ export async function baselineCandidates(projectPath) {
 
 function pendingReleaseTasks(projectPath) {
   try {
-    const data = JSON.parse(readFileSync(join(projectPath, ".paaw", "tasks", "TASKS.json"), "utf-8"));
-    return (data.tasks || []).filter(t => {
+    // 2026-11-29 Phase B：task db
+    return getTasksArray(projectPath).filter(t => {
       const pl = t?.pipeline;
       if (!pl) return false; // mini loop task 沒有證據流
       for (const ph of PHASES_BEFORE_COMMIT) {
@@ -861,30 +862,27 @@ export async function closeReleaseRequest(projectPath, id, { note, force = false
   }, null, 2), "utf-8");
 
   // 批次放行範圍內 pending tasks（Fleming 2026-09-17 建議採納：結案即放行，note 記 RR id）
+  // 2026-11-29 Phase B：task db（task-store：鎖 + transaction，TASKS.json 已淘汰）
   let releasedTasks = 0;
-  const tasksFile = join(projectPath, ".paaw", "tasks", "TASKS.json");
-  if (existsSync(tasksFile)) {
+  {
     try {
-      const data = JSON.parse(await readFile(tasksFile, "utf-8"));
+      const { mutateTasks } = await import("./task-store.mjs");
       const scopeIds = new Set((rr.scope.taskIds || []).map(t => t.id || t));
       const at = new Date().toISOString();
-      for (const task of data.tasks || []) {
-        if (!scopeIds.has(task.id)) continue;
-        if (task.status === "released" || task.pipeline?.commit?.status === "done") continue;
-        task.pipeline.commit = { status: "done", by: "release-request", at, result: `approved via ${rr.id}` };
-        task.status = "released";
-        task.releaseId = relId;
-        task.updatedAt = at;
-        task.notes = task.notes || [];
-        task.notes.push({ by: "release-request", at, content: `🚀 批次放行（${rr.id} → ${relId}）` });
-        releasedTasks++;
-      }
-      if (releasedTasks > 0) {
-        const tmp = `${tasksFile}.tmp`;
-        await writeFile(tmp, JSON.stringify(data, null, 2), "utf-8");
-        await rename(tmp, tasksFile);
-      }
-    } catch { /* TASKS.json 壞檔不擋結案（REL 已快照） */ }
+      await mutateTasks(projectPath, (tasks) => {
+        for (const task of tasks) {
+          if (!scopeIds.has(task.id)) continue;
+          if (task.status === "released" || task.pipeline?.commit?.status === "done") continue;
+          task.pipeline.commit = { status: "done", by: "release-request", at, result: `approved via ${rr.id}` };
+          task.status = "released";
+          task.releaseId = relId;
+          task.updatedAt = at;
+          task.notes = task.notes || [];
+          task.notes.push({ by: "release-request", at, content: `🚀 批次放行（${rr.id} → ${relId}）` });
+          releasedTasks++;
+        }
+      });
+    } catch { /* task db 壞不擋結案（REL 已快照） */ }
   }
 
   rr.status = "released";

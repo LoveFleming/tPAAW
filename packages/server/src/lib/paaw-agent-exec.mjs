@@ -1,6 +1,7 @@
 // paaw-agent-exec.mjs — 2026-11-07 從 paaw-agent-loop.mjs 機械抽取（不改行為）
 // 工具執行層：executeTool + shell/test/glob/grep helpers + timeout 控制 + agent config
 import { _PAAW_ROOT } from "./paaw-agent-loop.mjs"; // live binding（循環引用安全：僅 runtime 存取）
+import { getTasksArray } from "./task-source.mjs";
 import { readFile, writeFile, readdir, stat, mkdir, rm } from "fs/promises";
 import { cleanupProjectTempFiles } from "./temp-janitor.mjs";
 import { existsSync, readFileSync as readSync, mkdirSync, appendFileSync, writeFileSync as writeSync, readdirSync, statSync } from "fs";
@@ -1168,11 +1169,9 @@ async function executeTool(call, cwd, rootDir, onEvent, agentId, featureBoundary
         // open tasks
         let openTasks = [];
         try {
-          const tp = join(cwd, ".paaw", "tasks", "TASKS.json");
-          if (existsSync(tp)) {
-            const all = JSON.parse(readFileSync(tp, "utf-8")).tasks || [];
-            openTasks = all.filter(t => !["close", "released"].includes(t.status)).map(t => `${t.id}(${t.status})${t.title ? " " + t.title.slice(0, 40) : ""}`);
-          }
+          // 2026-11-29 Phase B：task db
+          const all = getTasksArray(cwd);
+          openTasks = all.filter(t => !["close", "released"].includes(t.status)).map(t => `${t.id}(${t.status})${t.title ? " " + t.title.slice(0, 40) : ""}`);
         } catch {}
         // 證據快照
         const ev = [];
@@ -2907,14 +2906,13 @@ baseline ${rr.baseline?.short}(${rr.baseline?.source})→ target ${rr.target?.sh
 
       // ── Task Management Tools ──
       case "task_list": {
-        const tasksFile = join(cwd, ".paaw", "tasks", "TASKS.json");
-        if (!existsSync(tasksFile)) {
-          if (onEvent) onEvent({ type: "tool_end", name, result: "no tasks file" });
-          return "(No tasks initialized. Use task_create to create the first task.)";
-        }
+        // 2026-11-29 Phase B：task 真相在 coding.db（task-source 讀）
         try {
-          const data = JSON.parse(readSync(tasksFile, "utf-8"));
-          let tasks = data.tasks || [];
+          let tasks = getTasksArray(cwd);
+          if (tasks.length === 0) {
+            if (onEvent) onEvent({ type: "tool_end", name, result: "0 tasks" });
+            return "(No tasks initialized. Use task_create to create the first task.)";
+          }
           // Normalize old statuses for display
           const norm = s => { const st = String(s||"").trim().toLowerCase().replace(/[\s-]+/g,"_"); if (st==="open"||st==="todo") return "open"; if (["in_progress","review","testing","pending","awaiting_human"].includes(st)) return "pending"; if (["done","completed","resolved","closed","close"].includes(st)) return "close"; if (["skipped","wontfix","ignore"].includes(st)) return "ignore"; return "open"; };
           const normType = t => { const ty = String(t||"").toLowerCase(); if (ty==="test"||ty==="testing") return "test"; if (ty==="docs"||ty==="doc"||ty==="documentation") return "docs"; return "dev"; };
@@ -3001,9 +2999,7 @@ Feature: ${args.featureId} | Type: ${normType(args.type)} | Priority: ${args.pri
         const TASK_STATUSES = ["open", "close", "pending", "ignore"];
         const normStatus = s => { const st = String(s||"").trim().toLowerCase().replace(/[\s-]+/g,"_"); if (st==="open"||st==="todo") return "open"; if (["in_progress","review","testing","pending","awaiting_human"].includes(st)) return "pending"; if (["done","completed","resolved","closed","close"].includes(st)) return "close"; if (["skipped","wontfix","ignore"].includes(st)) return "ignore"; return "open"; };
         const normType = t => { const ty = String(t||"").toLowerCase(); if (ty==="test"||ty==="testing") return "test"; if (ty==="docs"||ty==="doc"||ty==="documentation") return "docs"; return "dev"; };
-        const tasksFile = join(cwd, ".paaw", "tasks", "TASKS.json");
-        if (!existsSync(tasksFile)) return "Error: No tasks file. Create tasks first.";
-        // 2026-11-29 覆寫事故後改走 task-store（鎖 + 備份 + 原子寫；找不到 task 不覆寫）
+        // 2026-11-29 覆寫事故後改走 task-store（鎖 + transaction；Phase B db-first）
         const { mutateTasks } = await import("../lib/task-store.mjs");
         let outcome = null;
         let finalStatus = null;

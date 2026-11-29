@@ -645,7 +645,7 @@ async function buildToolDefinitions() {
     type: "function",
     function: {
       name: "auto_dispatch",
-      description: "自動派工 / EM 協調（task-driven）：掃 TASKS.json 的 open task，逐一派給 agent 執行（每個 task 獨立 context，可長時間跑完，最後統整報告）。自然語言觸發 EM 就用這個：使用者說「做 TASK-042」「派工」「跑 EM 」。流程：action=preview 先看範圍（不執行）→ action=start 背景開始執行（**會先檢查有無 open task，沒單會回「沒單可以做」**）→ 要停就 action=stop（安全中斷點）。支援 taskId 指定單號：只派那張。大範圍派工優先用這個，不要逐個 dispatch_agent。查派工狀態用 action=status（不要自己去 read status.json）。",
+      description: "自動派工 / EM 協調（task-driven）：掃 task db 的 open task，逐一派給 agent 執行（每個 task 獨立 context，可長時間跑完，最後統整報告）。自然語言觸發 EM 就用這個：使用者說「做 TASK-042」「派工」「跑 EM 」。流程：action=preview 先看範圍（不執行）→ action=start 背景開始執行（**會先檢查有無 open task，沒單會回「沒單可以做」**）→ 要停就 action=stop（安全中斷點）。支援 taskId 指定單號：只派那張。大範圍派工優先用這個，不要逐個 dispatch_agent。查派工狀態用 action=status（不要自己去 read status.json）。",
       parameters: {
         type: "object",
         properties: {
@@ -663,11 +663,11 @@ async function buildToolDefinitions() {
     type: "function",
     function: {
       name: "em_job",
-      description: "EM 工頭工作入口（deterministic 掃描 → LLM triage → 開單，有單可循）：cu-scan=CU 掃描補洞（重掃機械層+feature 缺測試/文件）、security-fix=semgrep 安全掃描分組、test-gen=測試覆蓋缺口、release-prep=release 現況 checklist（未 push/未文件化/聯單）。使用者說「掃 CU」「跑安全掃描開單」「補測試缺口」「release 準備」就用這個。action=preview 只看掃描結果+開單建議（不寫檔）；action=run 掃描+開單進 TASKS.json（之後 auto_dispatch 派工）。排程也可用 config jobTypes 自動跑。",
+      description: "EM 工頭工作入口（deterministic 掃描 → LLM triage → 開單，有單可循）：cu-scan=CU 掃描補洞（重掃機械層+feature 缺測試/文件）、security-fix=semgrep 安全掃描分組、test-gen=測試覆蓋缺口、release-prep=release 現況 checklist（未 push/未文件化/聯單）。使用者說「掃 CU」「跑安全掃描開單」「補測試缺口」「release 準備」就用這個。action=preview 只看掃描結果+開單建議（不寫檔）；action=run 掃描+開單進 task db（之後 auto_dispatch 派工）。排程也可用 config jobTypes 自動跑。",
       parameters: {
         type: "object",
         properties: {
-          action: { type: "string", enum: ["preview", "run"], description: "preview=掃描+開單建議（不寫檔）；run=掃描+開單（寫入 TASKS.json）" },
+          action: { type: "string", enum: ["preview", "run"], description: "preview=掃描+開單建議（不寫檔）；run=掃描+開單（寫入 task db）" },
           job: { type: "string", enum: ["cu-scan", "security-fix", "test-gen", "release-prep"], description: "入口類型" },
           maxTickets: { type: "number", description: "單輪最多開幾張單（預設 5）" },
           cwd: { type: "string", description: "專案 root 絕對路徑（帶 system prompt 裡 Current Project Root 的值）" },
@@ -1284,7 +1284,7 @@ function buildHandlers(apps) {
         const excl = (d.excluded || []).length
           ? `\n排除 ${d.excluded.length} 項：\n${d.excluded.map(e => `- ${e.id} ${e.title}（${e.reason}）`).join("\n")}`
           : "";
-        return { text: `📋 派工範圍（TASKS.json：open ${s.open}｜進行中 ${s.inProgress}｜done ${s.done}）\n將派工 ${d.workList.length} 項（priority 排序，各自獨立 context 逐一執行）：\n${lines.join("\n")}${excl}\n\n（這是 preview，尚未執行；使用者確認後才用 action=start 開始）` };
+        return { text: `📋 派工範圍（task db：open ${s.open}｜進行中 ${s.inProgress}｜done ${s.done}）\n將派工 ${d.workList.length} 項（priority 排序，各自獨立 context 逐一執行）：\n${lines.join("\n")}${excl}\n\n（這是 preview，尚未執行；使用者確認後才用 action=start 開始）` };
       } catch (err) {
         return { text: `❌ preview 失敗：${err.message}`, error: true };
       }
@@ -1384,7 +1384,7 @@ function buildHandlers(apps) {
       if (action === "preview") {
         return { text: `${head}\n📋【預覽，未寫檔】${body}\n\n（確認後用 action=run 真正開單；開完單用 auto_dispatch 派工）` };
       }
-      return { text: `${head}\n🎫【已開單】${body}\n\n單已寫入 TASKS.json，說「派工」或等夜間排程就會執行。` };
+      return { text: `${head}\n🎫【已開單】${body}\n\n單已寫入 task db，說「派工」或等夜間排程就會執行。` };
     } catch (err) {
       return { text: `❌ em_job 失敗：${err.message}`, error: true };
     }

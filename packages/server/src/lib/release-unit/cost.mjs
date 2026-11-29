@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { getModelPricing, calcCostUsd } from "../ru-resolver.mjs";
 import { loadFeatures } from "../feature-registry.mjs";
 import { readDoc } from "../coding-db/docs.repo.mjs";
+import { getTasksArray } from "../task-source.mjs";
 
 // ── LLM logs ──
 
@@ -80,11 +81,9 @@ function _readJsonSafe(file, fallback) {
   try { return JSON.parse(readFileSync(file, "utf-8")); } catch { return fallback; }
 }
 
-/** 讀 {root}/.paaw/tasks/TASKS.json → task 陣列（相容 {tasks:[...]} 與 [...] 兩種形狀） */
+/** 讀 task db（2026-11-29 Phase B：TASKS.json 已淘汰，讀 coding.db） */
 function _loadCodingTasks(root) {
-  const data = _readJsonSafe(join(root, ".paaw", "tasks", "TASKS.json"), null);
-  if (!data) return [];
-  return Array.isArray(data) ? data : (Array.isArray(data.tasks) ? data.tasks : []);
+  try { return getTasksArray(root); } catch { return []; }
 }
 
 /** file → featureIds 索引（同 model.mjs 邏輯，獨立輕量版） */

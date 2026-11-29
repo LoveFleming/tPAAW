@@ -19,8 +19,9 @@ export function verifyCodingDb(ruRoot, ru = ruRoot.split("/").pop()) {
   };
 
   // counts
+  // 2026-11-29 Phase B：TASKS.json 已淘汰 — task 檔不存在時跳過檔案比對（db 為真相）
   const tasks = readJson(join(P, "tasks", "TASKS.json"));
-  check("task", tasks?.tasks?.length ?? 0, _count(db, "task"));
+  if (tasks) check("task", tasks?.tasks?.length ?? 0, _count(db, "task"));
   const feats = readJson(join(P, "features", "FEATURES.json"));
   check("features", feats?.features?.length ?? 0, _count(db, "features"));
   const insFile = feats?.features?.reduce((s, f) => s + (f.codeFiles?.length ?? 0), 0) ?? 0;

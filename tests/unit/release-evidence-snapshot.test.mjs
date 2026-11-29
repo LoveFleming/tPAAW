@@ -152,7 +152,8 @@ describe("openEvidenceGapTask（紅格開補強單）", () => {
       const r = await openEvidenceGapTask(dir, { snapshotId: snap.id, featureId: feat.id });
       expect(r.ok).toBe(true);
       expect(r.taskId).toBe("TASK-001");
-      const tasks = JSON.parse(readFileSync(join(dir, ".paaw", "tasks", "TASKS.json"), "utf-8")).tasks;
+      // 2026-11-29 Phase B：task db（TASKS.json 已淘汰）
+      const tasks = (await import("../../packages/server/src/lib/task-source.mjs")).getTasksArray(dir);
       const t = tasks.find((x) => x.id === "TASK-001");
       expect(t.source).toMatchObject({ type: "evidence-gap", snapshotId: snap.id, featureId: feat.id });
       expect(t.spec.acceptanceCriteria.length).toBeGreaterThan(0);

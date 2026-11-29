@@ -13,6 +13,7 @@
  */
 
 import { execSync } from "child_process";
+import { getTasksArray } from "./task-source.mjs";
 import { shellExecSync } from "./shell-exec.mjs";
 import { exec as execCb } from "child_process";
 import { writeFileSync, mkdirSync, existsSync, readFileSync } from "fs";
@@ -158,14 +159,9 @@ async function gatherOpenIssues(rootDir) {
 // ── Helper: gather open tasks from coding-tasks ──
 
 async function gatherOpenTasks(rootDir) {
-  // Try new pipeline path first, fall back to old path
-  const tasksFile = join(rootDir, ".paaw", "tasks", "TASKS.json");
-  const oldTasksFile = join(rootDir, ".paaw", "tasks.json");
-  const filePath = existsSync(tasksFile) ? tasksFile : (existsSync(oldTasksFile) ? oldTasksFile : null);
-  if (!filePath) return { summary: "", count: 0, items: [] };
+  // 2026-11-29 Phase B：task 真相在 coding.db（task-source 讀）；舊檔 fallback 僅供未遷移例外
+  const tasks = getTasksArray(rootDir);
   try {
-    const data = JSON.parse(readFileSync(filePath, "utf-8"));
-    const tasks = Array.isArray(data) ? data : (data.tasks || []);
     if (tasks.length === 0) return { summary: "No tasks.", count: 0, items: [] };
 
     // Include open/in_progress tasks AND tasks with pending pipeline phases
@@ -353,15 +349,14 @@ export function buildSituationReport(ctx) {
 export function scanTasksForDispatch(rootDir, opts = {}) {
   const maxTasks = opts.maxTasks || 100;
   const focusTaskId = opts.taskId ? String(opts.taskId).trim().toLowerCase() : null; // 指定單號（自然語言觸發）
-  const tasksFile = join(rootDir, ".paaw", "tasks", "TASKS.json");
 
   let all = [];
   try {
-    const data = JSON.parse(readFileSync(tasksFile, "utf-8"));
-    all = data.tasks || (Array.isArray(data) ? data : []);
+    // 2026-11-29 Phase B：task 真相在 coding.db（task-source 讀）
+    all = getTasksArray(rootDir);
   } catch (err) {
-    const situationReport = `## 📋 Task 檢查（deterministic）\n\n❌ 無法讀取 TASKS.json：${err.message}`;
-    return { workList: [], situationReport, openCount: 0, noWorkReason: `TASKS.json 讀取失敗：${err.message}` };
+    const situationReport = `## 📋 Task 檢查（deterministic）\n\n❌ 無法讀取 task db：${err.message}`;
+    return { workList: [], situationReport, openCount: 0, noWorkReason: `task db 讀取失敗：${err.message}` };
   }
 
   const norm = s => String(s || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
@@ -420,7 +415,7 @@ export function scanTasksForDispatch(rootDir, opts = {}) {
     }
     workList.push({
       agent: t.assignee || agentFor(t),
-      task: `執行 ${t.id}${t.featureId ? `（feature ${t.featureId}）` : ""}：${t.title || "(無標題)"}。先讀 .paaw/tasks/TASKS.json 中 ${t.id} 的 description 與 notes，依內容實作並自我驗收。${t.spec && (t.spec.tests || t.spec.review || t.spec.docs) ? `（EM 協調：需測試=${!!t.spec.tests} review=${!!t.spec.review} 文件=${!!t.spec.docs}，走多 agent 協調）` : ""}`,
+      task: `執行 ${t.id}${t.featureId ? `（feature ${t.featureId}）` : ""}：${t.title || "(無標題)"}。先用 task_list（指定 id=${t.id}）讀取該 task 的 description 與 notes，依內容實作並自我驗收。${t.spec && (t.spec.tests || t.spec.review || t.spec.docs) ? `（EM 協調：需測試=${!!t.spec.tests} review=${!!t.spec.review} 文件=${!!t.spec.docs}，走多 agent 協調）` : ""}`,
       priority: t.priority || "medium",
       reason: `${t.id} 為 open task${t.featureId ? `（feature: ${t.featureId}` : ""}，priority: ${t.priority || "medium"}）`,
       source: "task_scan",
@@ -431,7 +426,7 @@ export function scanTasksForDispatch(rootDir, opts = {}) {
   const lines = [
     focusTaskId ? `## 🎯 Task 檢查（指定單號 ${opts.taskId}）` : "## 📋 Task 檢查（deterministic — feature-first：只派 open + 有 featureId）",
     "",
-    `TASKS.json 共 ${roots.length} 個主 task：open **${open.length}**、pending ${pendingCount}、close ${closeCount}、ignore ${ignoreCount}`,
+    `task db 共 ${roots.length} 個主 task：open **${open.length}**、pending ${pendingCount}、close ${closeCount}、ignore ${ignoreCount}`,
     "",
     `本輪派工：**${workList.length}** 項${workList.length ? `（依 priority 排序，上限 ${maxTasks}）` : ""}`,
   ];
@@ -445,7 +440,7 @@ export function scanTasksForDispatch(rootDir, opts = {}) {
   let noWorkReason;
   if (focusTaskId) {
     if (!focusTask) {
-      noWorkReason = `找不到單號 ${opts.taskId}（TASKS.json 共 ${roots.length} 個主 task）— 沒單可以做，請先請 SA 開單。`;
+      noWorkReason = `找不到單號 ${opts.taskId}（task db 共 ${roots.length} 個主 task）— 沒單可以做，請先請 SA 開單。`;
     } else if (toStatus(focusTask.status) !== "open") {
       noWorkReason = `單號 ${opts.taskId} 目前狀態是「${focusTask.status}」（非 open）— 沒有要派工的單，沒單可以做。`;
     } else if (workList.length === 0) {

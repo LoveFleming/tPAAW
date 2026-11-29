@@ -22,6 +22,7 @@ import { readTasks as dbReadTasks } from "./coding-db/reads.mjs"; // Phase B
 import { loadFeatures as registryLoadFeatures } from "./feature-registry.mjs";
 import { readDoc } from "./coding-db/docs.repo.mjs";
 import { readApiFeatures } from "./coding-db/reads.mjs"; // API-first（2026-11-01）
+import { getTasksPayload } from "./task-source.mjs"; // 2026-11-29 Phase B：db-first
 
 const MAX_PROGRESS_ENTRIES = 80; // 任務檔 progress log 上限（超過保留最新 + 前 10）
 
@@ -32,28 +33,19 @@ export function tasksFilePath(rootDir) {
 }
 
 export function loadTasksFile(rootDir) {
-  // Phase B：先讀 coding.db，無資料 fallback 檔案
+  // 2026-11-29 Phase B 完成：task db 為唯一真相（task-source 會自動遷移並淘汰 TASKS.json）
   try {
-    const fromDb = dbReadTasks(rootDir);
-    if (fromDb && fromDb.tasks.length) {
-      const data = { tasks: fromDb.tasks, updatedAt: null, loopMode: fromDb.loopMode };
-      return { data, tasks: fromDb.tasks, config: fromDb.loopMode ? { loopMode: fromDb.loopMode } : {} };
-    }
-  } catch { /* db 掛了走檔案 */ }
-  const file = tasksFilePath(rootDir);
-  if (!existsSync(file)) return { data: { tasks: [] }, tasks: [], config: {} };
-  const data = JSON.parse(readFileSync(file, "utf-8"));
-  const tasks = Array.isArray(data) ? data : data.tasks || [];
-  return { data, tasks, config: Array.isArray(data) ? {} : (data.config || data.loopMode ? { loopMode: data.loopMode } : {}) };
+    const payload = getTasksPayload(rootDir);
+    const tasks = payload.tasks || [];
+    const data = { tasks, loopMode: payload.loopMode };
+    return { data, tasks, config: payload.loopMode ? { loopMode: payload.loopMode } : {} };
+  } catch { return { data: { tasks: [] }, tasks: [], config: {} }; }
 }
 
 export function saveTasksFile(rootDir, data, tasks) {
-  const file = tasksFilePath(rootDir);
-  mkdirSync(dirname(file), { recursive: true });
-  const now = new Date().toISOString();
-  const payload = Array.isArray(data) ? tasks : { ...data, tasks, updatedAt: now };
-  writeFileSync(file, JSON.stringify(payload, null, 2), "utf-8");
-  try { dbSaveTasks(rootDir, payload); } catch (e) { console.error("[coding-db] dual-write tasks failed:", e.message); }
+  // 2026-11-29 Phase B 完成：只寫 db（sync transaction）；不再寫 TASKS.json（檔案已淘汰）
+  const payload = Array.isArray(data) ? tasks : { ...data, tasks, updatedAt: new Date().toISOString() };
+  try { dbSaveTasks(rootDir, payload); } catch (e) { console.error("[coding-db] save tasks failed:", e.message); }
   return true;
 }
 

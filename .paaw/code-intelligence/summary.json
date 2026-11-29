@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-27T17:14:56.690Z",
+  "generatedAt": "2026-11-28T01:25:45.128Z",
   "filesParsed": 457,
   "totalFiles": 463,
   "languages": {
@@ -8,10 +8,10 @@
     "tsx": 96
   },
   "callGraph": {
-    "totalFunctions": 2836,
-    "totalCalls": 3845,
-    "resolvedCalls": 660,
-    "unresolvedCalls": 3185
+    "totalFunctions": 2838,
+    "totalCalls": 3856,
+    "resolvedCalls": 664,
+    "unresolvedCalls": 3192
   },
   "apiFunctionMap": {
     "totalRoutes": 402,
@@ -30,10 +30,10 @@
     "totalTestedFunctions": 1
   },
   "symbolIndex": {
-    "total": 4929,
-    "functions": 2886,
+    "total": 4932,
+    "functions": 2888,
     "classes": 33,
-    "exports": 1400,
+    "exports": 1401,
     "routes": 402,
     "components": 208
   },

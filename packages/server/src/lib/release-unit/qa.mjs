@@ -12,6 +12,7 @@
  * 註：company Windows 不保證有 grep — 行號查找用純 JS 逐行掃（跨平台紀律）。
  */
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { getTasksArray } from "../task-source.mjs";
 import { join } from "node:path";
 import { shellExec } from "../shell-exec.mjs";
 import { loadReleaseUnitModel, queryModelByFeature, queryModelByFile, queryModelByApi } from "./model.mjs";
@@ -395,13 +396,14 @@ async function _productionIssues(root) {
     };
   }
   // fallback：repairLoop / blocked tasks
-  const tasks = _readJson(join(root, ".paaw", "tasks", "TASKS.json"), { tasks: [] }).tasks || [];
+  // 2026-11-29 Phase B：task db
+  let tasks = []; try { tasks = getTasksArray(root); } catch {}
   const bad = tasks.filter(t => (t.repairLoop?.count || 0) > 0 || /blocked/i.test(String(t.status || "")));
   if (bad.length) {
     for (const t of bad.slice(0, 5)) ev.push(EV.task(t.id, `repairLoop=${t.repairLoop?.count ?? 0} status=${t.status}`));
     return { summary: `${bad.length} 個 task 帶修復/阻塞記錄：`, bullets: bad.map(t => `${t.id}（${t.status}${t.repairLoop ? `, repair×${t.repairLoop.count}` : ""}）`), evidence: ev };
   }
-  return { noEvidence: true, summary: "handover-state 與 TASKS 裡都沒有 issue / repair / blocked 記錄", evidence: [EV.stat("handover-state.json", "issues: 0")] };
+  return { noEvidence: true, summary: "handover-state 與 task db 裡都沒有 issue / repair / blocked 記錄", evidence: [EV.stat("handover-state.json", "issues: 0")] };
 }
 
 function _techDebt(root, model) {

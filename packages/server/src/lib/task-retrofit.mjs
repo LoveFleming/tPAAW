@@ -24,10 +24,12 @@ function loadFeatures(cwd) {
 }
 
 async function loadTasks(cwd) {
-  const tasksFile = join(cwd, ".paaw", "tasks", "TASKS.json");
-  if (!existsSync(tasksFile)) return { error: "no-tasks-file" };
-  const data = JSON.parse(await readFile(tasksFile, "utf-8"));
-  return { data, tasks: Array.isArray(data) ? data : data.tasks };
+  // 2026-11-29 Phase B：task db（TASKS.json 已淘汰）
+  try {
+    const { getTasksPayload } = await import("./task-source.mjs");
+    const payload = getTasksPayload(cwd);
+    return { data: payload, tasks: payload.tasks };
+  } catch { return { error: "no-tasks-file" }; }
 }
 
 function isOpen(t) {
