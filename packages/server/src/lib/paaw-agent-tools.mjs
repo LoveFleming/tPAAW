@@ -644,7 +644,7 @@ const PAAW_TOOLS = [
     type: "function",
     function: {
       name: "spec_write",
-      description: "寫入 Product Spec（PROJECT.md 的 Product Spec 區）。Prod Spec 頁面唯讀渲染 — 討論收斂後用這個工具寫入。用法一：section+markdown 寫單節；用法二：sections={1..8: markdown} 一次寫整份（人貼上完整規格內容時，照各節 schema 整理後全量寫入）。只能動 spec，碰不到其他檔案。",
+      description: "寫入 Product Spec（PROJECT.md 的 Product Spec 區）。Prod Spec 頁面唯讀渲染 — 討論收斂後用這個工具寫入。用法一：section+markdown 寫單節；用法二：sections={1..8: markdown} 一次寫整份（人貼上完整規格內容時，照各節 schema 整理後全量寫入）。只能動 spec，碰不到其他檔案。鐵則：ADR-XXX/TASK-XXX 等內部編號不得寫進需求内文，一律收在各條 FR 的 References 區塊。",
       parameters: {
         type: "object",
         properties: {
