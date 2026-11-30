@@ -278,7 +278,7 @@ ${schema.format}
 - 除了 code 證據，也要參考 facts.docEvidence：TASKS（做過什麼、為什麼）、ADR / 技術決策（已定調的架構與取捨）、CHANGELOG / KNOWN ISSUES（近期變動與坑）、人的備註（最優先）。優先序：人的備註 > ADR > code 現況；三者衝突時以人/ADR 為準並在必要處註明現況差異
 - 不得捏造事實；專案事實沒有的 API/feature/error code 不要發明
 - ID 編號（FR-01 等）延續遞增，不要重號
-- 2026-11-30 Fleming：ADR-XXX / TASK-XXX 等內部編號「不得」出現在 Requirement / Business Rule / Acceptance Criteria 內文 — 人看內容會被干擾。這些出處一律收在每條 FR 最後的 **References** 區塊（一條一行：編號＋一句話講它是什麼）；没有引用就不寫 References 區塊，内文也不要提「沿用 ADR-XXX」「TASK-XXX 流程」這類字眼（改用白話描述行為本身）
+- 2026-11-30 Fleming：ADR-XXX / TASK-XXX 等內部編號「不得」出現在 Requirement / Business Rule / Acceptance Criteria 內文 — 人看內容會被干擾。這些出處一律收在每條 FR 最後的 **References** 區塊（一條一行：編號＋一句話講它是什麼）；没有引用就不寫 References 區塊，内文也不要提「沿用 ADR-XXX」「TASK-XXX 流程」這類字眼（改用白話描述行為本身）。⚠️ 這條優先於「原汁原味收錄」：人貼的内容裡出現 ADR/TASK 編號時，描述照收，但編號一律抽到 References（例如人寫「沿用 ADR-004 骨架」→ 内文寫「沿用既有的年級→學期→科目→章節分類架構」，References 補一行「ADR-004：分類骨架」）
 - 流程/架構/互動盡量附 mermaid 圖（mermaid 圍籬：flowchart / sequenceDiagram / stateDiagram-v2）— 但第 5-8 節只畫最關鍵一張，不重複畫多張
 - 2026-11-23 Fleming：八節輕重有别 — 第 2 節 FR 是重點，寫具體完整；第 5-8 節很少改，只寫策略方向幾條短句，不展開細節；不湊篇幅；能用一行講清楚的不要展開成表格；没有實質機制的整塊省略，不硬造。但環境變數是維運硬事實（2026-11-26 Fleming）：第 8 節的環境變數照 facts.envVars 逐一列出，不適用「只寫策略方向」短句規則；envVars 没有的環境變數不得發明
 - 只輸出這一節的 markdown 本體：不加 ## 標題（外層會加）、不包 \`\`\` 圍籬、無前言結語${extra}
