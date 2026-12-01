@@ -2206,5 +2206,10 @@
   "rm.docDiff": "📊 Diff vs previous release",
   "rm.diff.title": "Diff vs previous release",
   "rm.diff.newApis": "New APIs",
-  "rm.diff.removedApis": "Removed APIs"
+  "rm.diff.removedApis": "Removed APIs",
+  "cu.schedule.title": "Daily full run",
+  "cu.schedule.hint": "Full CU rerun for all projects daily at the set time (same as full rerun). No daytime auto runs; delta only triggers on import / project open",
+  "cu.schedule.enabled": "Enabled",
+  "cu.schedule.next": "Next:",
+  "cu.schedule.save": "Save schedule"
 }

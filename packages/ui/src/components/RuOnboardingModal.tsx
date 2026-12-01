@@ -42,7 +42,7 @@ export default function RuOnboardingModal({ rootPath, theme: t, onClose, onStart
       try {
         const [ssRes, cuRes] = await Promise.all([
           fetch(`${API_BASE}/api/coding-project/skill-suggest?path=${encodeURIComponent(rootPath)}`),
-          fetch(`${API_BASE}/api/coding-project/cu-status?path=${encodeURIComponent(rootPath)}`),
+          fetch(`${API_BASE}/api/coding-project/cu-status?path=${encodeURIComponent(rootPath)}&auto=1`), // 2026-12-01：import/開專案帶 auto=1 → server 才觸發 delta 自動重跑（輪詢不觸發）
         ]);
         const ss = await ssRes.json();
         const cu = await cuRes.json().catch(() => ({}));

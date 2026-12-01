@@ -2206,5 +2206,10 @@
   "rm.docDiff": "📊 前バージョンとの差分サマリ",
   "rm.diff.title": "前バージョンとの差分サマリ",
   "rm.diff.newApis": "追加 API",
-  "rm.diff.removedApis": "削除 API"
+  "rm.diff.removedApis": "削除 API",
+  "cu.schedule.title": "毎日定時フル実行",
+  "cu.schedule.hint": "設定時刻に全プロジェクトの CU をフル再実行（フル再実行と同等）。昼間の自動実行はなし、差分は import / プロジェクトを開く時のみ",
+  "cu.schedule.enabled": "有効",
+  "cu.schedule.next": "次回：",
+  "cu.schedule.save": "保存"
 }

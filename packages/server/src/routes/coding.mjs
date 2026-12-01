@@ -332,6 +332,40 @@ export default async function projectRoute(req, res) {
     }
 
 
+    // ── GET/POST /api/coding-project/cu-schedule — 每日定時全量排程（2026-12-01 Fleming）──
+    // UI 讀寫：{ enabled: true, time: "00:00" }；POST 後即時 re-arm watcher（不需 ?path=）
+    if (url.startsWith("/api/coding-project/cu-schedule")) {
+      const { readCuSchedule, writeCuSchedule, rearmCuBackgroundWatcher } = await import("../lib/cu-background-watcher.mjs");
+      if (method === "GET") {
+        const cfg = readCuSchedule();
+        const nextAt = (function () {
+          try {
+            const [h, m] = cfg.time.split(":").map(Number);
+            const now = new Date();
+            const t = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0, 0);
+            if (t.getTime() <= now.getTime()) t.setDate(t.getDate() + 1);
+            return t.toISOString();
+          } catch { return null; }
+        })();
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ...cfg, nextRun: cfg.enabled ? nextAt : null }));
+        return true;
+      }
+      if (method === "POST") {
+        try {
+          const body = JSON.parse(await readBody(req) || "{}");
+          const cfg = writeCuSchedule(body || {});
+          rearmCuBackgroundWatcher();
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, ...cfg }));
+        } catch (err) {
+          res.writeHead(500, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: err.message }));
+        }
+        return true;
+      }
+    }
+
   if (!projectPath) {
     res.writeHead(400, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ error: "Missing 'path' query parameter" }));
@@ -2197,10 +2231,14 @@ export default async function projectRoute(req, res) {
         const errorCount = Object.values(steps).filter(s => s?.status === "error").length;
         const { count: sourceFiles, lastModifiedMs } = countSourceFiles(root);
         const staleSteps = await computeCuStaleness(root, steps, lastModifiedMs);
+        // 2026-12-01 Fleming 改制：機械層/智慧層自動 delta 只在「帶 ?auto=1」的請求觸發
+        // （= import 專案 or 重新進 PAAW 開專案那次）— 純輪詢不觸發，每天整天跑改為每日定時全量
+        // （cu-background-watcher，時間由 UI cu-schedule 設定，預設 00:00）
+        const allowAutoDelta = q.auto === "1" || q.auto === "true";
         // 機械層自動重掃（2026-10-31 Fleming）：純 fs 零 token — 偵測 stale 就背景掃，不勞人按鈕
         const staleMechanical = staleSteps.filter(s => s.mechanical).length;
         let mechanicalAutoRescan = false;
-        if (staleMechanical > 0 && !_mechanicalRescanBusy.has(root)) {
+        if (allowAutoDelta && staleMechanical > 0 && !_mechanicalRescanBusy.has(root)) {
           mechanicalAutoRescan = true;
           _mechanicalRescanBusy.add(root);
           (async () => {
@@ -2216,7 +2254,7 @@ export default async function projectRoute(req, res) {
         }
         // 智慧層自動增量重跑（2026-11-08 Fleming）：CU/code tree 過期不勞人 — 背景 localhost 自呼 ai-initial（增量：只重跑 stale 步驟）
         const staleSmartNow = staleSteps.filter(s => !s.mechanical && !s.manual).length;
-        if (staleSmartNow > 0 && !_smartRerunBusy.has(root) && Date.now() - (_smartRerunLast.get(root) || 0) > 10 * 60_000) {
+        if (allowAutoDelta && staleSmartNow > 0 && !_smartRerunBusy.has(root) && Date.now() - (_smartRerunLast.get(root) || 0) > 10 * 60_000) {
           _smartRerunBusy.add(root); _smartRerunLast.set(root, Date.now());
           (async () => {
             try {

@@ -1,40 +1,57 @@
 /**
- * cu-background-watcher.mjs — CU 定時全 RU 巡檢（2026-11-21 Fleming）
+ * cu-background-watcher.mjs — CU 每日定時全量（2026-12-01 Fleming 改版）
  *
- * 問題：CU 自動增量重跑原本掛在「前端查 cu-status API」上 — 使用者不開專案就沒人查，
- * CU 凍在 baseline，AI 沒最新內容可參考。
+ * 舊版（2026-11-21）：每 4h 巡检所有 RU 自呼 cu-status → stale 就自动重跑。
+ * Fleming 2026-12-01 回饋：「整天一直跑不是我要的」→ 改制：
  *
- * 解法：背景定時循環（預設 4h，env CU_WATCH_INTERVAL_MS 可調）對所有已 import 的專案
- * 自呼一次 `GET /api/coding-project/cu-status?path=<root>` — 該 route 本身就含
- * 機械層自動重掃 + 智慧層自動增量重跑邏輯（busy set / 10min cooldown / bulk 訂閱板防併發），
- * 這裡零邏輯重複，只是把觸發條件從「UI 開專案」換成「時間到」。
+ * - 🌙 每日一次「定時全量」：時間可由 UI 設定（預設 00:00），內容 = 對所有已 import
+ *   專案跑 `ai-initial?force=1` 全量重跑（等同 CU 視窗「🔄 全量重跑」按鈕）；
+ *   從沒跑過 CU 的 RU 跑首次 ai-initial（非 force）。
+ * - 🚀 增量（delta）只由「import 專案」或「重新進入 PAAW 開專案」觸發
+ *   （cu-status?auto=1 — route 端 gating，見 coding.mjs）。
+ * - 設定檔：`data/config/cu-schedule.json` = { "enabled": true, "time": "00:00" }
+ *   UI 透過 /api/coding-project/cu-schedule 讀寫，改完即時 re-arm。
  *
  * 安全設計：
  * - timer unref() — 不阻擋 process 正常退出
  * - 逐專案 sequential + 失敗續跑 — 一個壞不掉整輪
- * - 無 stale 時只花 git diff 的成本（內容導向 staleness），零 token
- *
- * 2026-11-22 Fleming：import 時不再觸發 CU（onboarding 已無 CU 步驟）→ 從沒跑過 CU 的 RU
- * （無 .paaw/cu-status.json）也納入巡檢：背景自呼 ai-initial 跑首次 CU，
- * 每輪上限 CU_AUTO_NEW_PER_SWEEP（預設 1）避免一次對多個 RU 連發 LLM。
- *
- * 2026-11-21 同日加：同一輪順便做「文件自動保鮮」（doc-autorefresh）—
- * code 有動且 DFO/spec 落後才叫 LLM，人不用介入文件也不會過時。
+ * - 排程時間改了即時生效（rearmCuWatcher 由 API 呼叫）
  */
 
-import { readFileSync, existsSync } from "fs";
-import { join } from "path";
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from "fs";
+import { join, dirname } from "path";
 import { DATA_HOME, REPO_ROOT } from "../data-home.mjs";
 import { PORT } from "../routes/shared.mjs";
 
-const DEFAULT_INTERVAL_MS = 4 * 60 * 60 * 1000; // 4 小時
-const INITIAL_DELAY_MS = 60 * 1000; // server 起來 1 分鐘後先跑第一輪（避開啟動尖峰）
+const DEFAULT_TIME = "00:00"; // 每日 00:00（Fleming 2026-12-01 指定晚上 12 點）
 const PER_PROJECT_GAP_MS = 5_000; // 專案間隔 5 秒，避免瞬間連發
 const WATCH_TAG = "[cu-watch]";
 
-let _running = false;
+const SCHEDULE_FILE = join(DATA_HOME, "config", "cu-schedule.json");
 
-/** 收集所有要巡檢的 project root（recent-projects.json + workspaces.json + PAAW_ROOT） */
+let _running = false;
+let _scheduleTimer = null;
+
+/** 讀取排程設定（不存在/壞檔 → 預設 enabled + 00:00） */
+export function readCuSchedule() {
+  try {
+    const cfg = JSON.parse(readFileSync(SCHEDULE_FILE, "utf-8"));
+    const time = typeof cfg.time === "string" && /^\d{1,2}:\d{2}$/.test(cfg.time) ? cfg.time : DEFAULT_TIME;
+    return { enabled: cfg.enabled !== false, time };
+  } catch {
+    return { enabled: true, time: DEFAULT_TIME };
+  }
+}
+
+/** 寫入排程設定（cu-schedule API 用） */
+export function writeCuSchedule(cfg) {
+  const next = { enabled: cfg.enabled !== false, time: /^\d{1,2}:\d{2}$/.test(String(cfg.time)) ? cfg.time : DEFAULT_TIME };
+  mkdirSync(dirname(SCHEDULE_FILE), { recursive: true });
+  writeFileSync(SCHEDULE_FILE, JSON.stringify(next, null, 2));
+  return next;
+}
+
+/** 收集所有要跑的 project root（recent-projects.json + workspaces.json + PAAW_ROOT） */
 function _collectProjectRoots() {
   const paths = new Set([REPO_ROOT]);
   const readList = (p, pick) => {
@@ -47,25 +64,24 @@ function _collectProjectRoots() {
     } catch {}
   };
   readList(join(DATA_HOME, "config", "recent-projects.json"), (r) => r?.path);
-  readList(join(DATA_HOME, "workspaces.json"), (r) => r?.path ?? r?.directories?.[0] ?? null);
-  // workspaces.json 的 directories 是字串陣列不是物件陣列，分開處理
+  readList(join(DATA_HOME, "workspaces.json"), (r) => r?.path ?? null);
   try {
     const ws = JSON.parse(readFileSync(join(DATA_HOME, "workspaces.json"), "utf-8"));
     if (Array.isArray(ws?.directories)) for (const d of ws.directories) if (typeof d === "string" && d) paths.add(d);
   } catch {}
-  // 2026-11-22：從沒跑過 CU 的也納入（首次 CU 改由這裡背景跑）
   return [...paths].filter((p) => existsSync(p));
 }
 
-/** 首次 CU（無 cu-status.json）背景自呼 ai-initial — 每輪限量 */
-async function _runFirstCu(root) {
+/** 自呼 ai-initial（force=1 全量 / 無 force = 首次）— 讀完整個 SSE 流才算完成 */
+async function _runAiInitial(root, force) {
   const { Agent, fetch: uFetch } = await import("undici");
   const dispatcher = new Agent({ headersTimeout: 0, bodyTimeout: 0 });
   let model = null;
   try { model = JSON.parse(readFileSync(join(root, ".paaw", "cu-model.json"), "utf-8"))?.model || null; } catch {}
-  const r = await uFetch(`http://127.0.0.1:${PORT}/api/coding-project/ai-initial?path=${encodeURIComponent(root)}`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: model || undefined }), dispatcher,
-  });
+  const r = await uFetch(
+    `http://127.0.0.1:${PORT}/api/coding-project/ai-initial?path=${encodeURIComponent(root)}${force ? "&force=1" : ""}`,
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: model || undefined }), dispatcher },
+  );
   if (r.body) { const rd = r.body.getReader(); while (true) { const { done } = await rd.read(); if (done) break; } }
   try {
     const { importCodingDb } = await import("./coding-db/import.mjs");
@@ -73,45 +89,31 @@ async function _runFirstCu(root) {
   } catch {}
 }
 
-/** 巡檢一輪：對每個 RU 自呼 cu-status — stale 的會被 route 內既有邏輯自動重掃/重跑 */
-async function _runSweep() {
+/** 每日一輪：全部 RU 全量重跑（force）＋ 從沒跑過的跑首次 ＋ 文件自動保鮮 */
+async function _runDailyFullSweep() {
   if (_running) return;
   _running = true;
   try {
     const roots = _collectProjectRoots();
     if (roots.length === 0) return;
-    console.log(`${WATCH_TAG} 🕐 巡檢 ${roots.length} 個 RU（stale 才會花 token，無變更零成本）`);
+    console.log(`${WATCH_TAG} 🌙 每日定時全量開始 — ${roots.length} 個 RU（force=1 全量重跑）`);
     const maxDocUpdates = parseInt(process.env.DOC_AUTO_MAX_PER_SWEEP || "", 10) || 2;
     let docUpdates = 0;
-    const maxNewCu = parseInt(process.env.CU_AUTO_NEW_PER_SWEEP || "", 10) || 1;
-    let newCu = 0;
     for (const root of roots) {
-      // 首次 CU：從沒跑過（無 cu-status.json）→ 背景自呼 ai-initial（每輪限量）
-      if (!existsSync(join(root, ".paaw", "cu-status.json"))) {
-        if (newCu < maxNewCu) {
-          newCu++;
-          try {
-            console.log(`${WATCH_TAG} 🧠 首次 CU（背景）：${root}`);
-            await _runFirstCu(root);
-            console.log(`${WATCH_TAG} 🧠 首次 CU 完成：${root}`);
-          } catch (e) { console.warn(`${WATCH_TAG} 首次 CU 失敗 (${root}):`, e.message); }
-        }
-        await new Promise((ok) => setTimeout(ok, PER_PROJECT_GAP_MS));
-        continue;
-      }
+      const neverRan = !existsSync(join(root, ".paaw", "cu-status.json"));
       try {
-        const r = await fetch(
-          `http://127.0.0.1:${PORT}/api/coding-project/cu-status?path=${encodeURIComponent(root)}`,
-          { headers: { Accept: "application/json" } },
-        );
-        // 讀掉 body 讔回應完整送達（route 的背景重掃不 await，這裡只要觸發成功）
-        await r.arrayBuffer();
-      } catch (e) {
-        console.warn(`${WATCH_TAG} cu-status 自呼失敗 (${root}):`, e.message);
-      }
+        if (neverRan) {
+          console.log(`${WATCH_TAG} 🧠 首次 CU：${root}`);
+          await _runAiInitial(root, false);
+          console.log(`${WATCH_TAG} 🧠 首次 CU 完成：${root}`);
+        } else {
+          console.log(`${WATCH_TAG} 🔄 全量重跑：${root}`);
+          await _runAiInitial(root, true);
+          console.log(`${WATCH_TAG} 🔄 全量重跑完成：${root}`);
+        }
+      } catch (e) { console.warn(`${WATCH_TAG} CU 失敗 (${root}):`, e.message); }
       // 文件自動保鮮（DFO 跟著 code 走；spec 預設 7 天一次）
-      // 2026-11-21：每輪最多處理 DOC_AUTO_MAX_PER_SWEEP 個 RU（預設 2）— 避免重啟後一次對 10 個 RU 連發 LLM
-      if (docUpdates < maxDocUpdates) {
+      if (docUpdates < maxDocUpdates && !neverRan) {
         try {
           const { autoRefreshDocs } = await import("./doc-autorefresh.mjs");
           const r = await autoRefreshDocs(root);
@@ -119,24 +121,49 @@ async function _runSweep() {
             docUpdates++;
             console.log(`${WATCH_TAG} 📄 ${root}: dfo=${r.dfo} spec=${r.spec}（本輪第 ${docUpdates}/${maxDocUpdates} 個）`);
           }
-        } catch (e) {
-          console.warn(`${WATCH_TAG} 文件保鮮失敗 (${root}):`, e.message);
-        }
+        } catch (e) { console.warn(`${WATCH_TAG} 文件保鮮失敗 (${root}):`, e.message); }
       }
       await new Promise((ok) => setTimeout(ok, PER_PROJECT_GAP_MS));
     }
+    console.log(`${WATCH_TAG} 🌙 每日定時全量結束`);
   } finally {
     _running = false;
   }
 }
 
-/** 啟動背景巡檢循環（paaw-server listen 後呼叫一次） */
+/** 計算距離下次 HH:MM 的毫秒數 */
+function _msUntil(hhmm) {
+  const [h, m] = hhmm.split(":").map(Number);
+  const now = new Date();
+  const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0, 0);
+  if (target.getTime() <= now.getTime()) target.setDate(target.getDate() + 1); // 已過 → 明天
+  return target.getTime() - now.getTime();
+}
+
+/** 排一次 timer（內部用；每次重排都重讀設定檔 → UI 改時間即時生效） */
+function _arm() {
+  if (_scheduleTimer) { clearTimeout(_scheduleTimer); _scheduleTimer = null; }
+  const { enabled, time } = readCuSchedule();
+  if (!enabled) {
+    console.log(`${WATCH_TAG} ⏸️ 每日定時全量已停用（cu-schedule.json）`);
+    return;
+  }
+  const delayMs = _msUntil(time);
+  _scheduleTimer = setTimeout(() => {
+    _runDailyFullSweep().catch((e) => console.warn(`${WATCH_TAG} sweep error:`, e.message));
+    _arm(); // 跑完（或失敗）排明天
+  }, delayMs);
+  _scheduleTimer.unref();
+  const at = new Date(Date.now() + delayMs).toLocaleString();
+  console.log(`${WATCH_TAG} 🌙 每日定時全量已排程 — 每天 ${time}（下次：${at}，增量 delta 只在 import/開專案時觸發）`);
+}
+
+/** 啟動（paaw-server listen 後呼叫一次） */
 export function startCuBackgroundWatcher() {
-  const intervalMs = parseInt(process.env.CU_WATCH_INTERVAL_MS || "", 10) || DEFAULT_INTERVAL_MS;
-  const timer = setInterval(() => { _runSweep().catch(() => {}); }, intervalMs);
-  timer.unref();
-  // 第一輪延遲跑（不阻塞啟動）
-  const boot = setTimeout(() => { _runSweep().catch(() => {}); }, INITIAL_DELAY_MS);
-  boot.unref();
-  console.log(`${WATCH_TAG} 🧹 CU 定時巡檢已啟動（interval=${Math.round(intervalMs / 60000)}min，可由 CU_WATCH_INTERVAL_MS 調整）`);
+  _arm();
+}
+
+/** UI 改設定後即時重排（cu-schedule API 呼叫） */
+export function rearmCuBackgroundWatcher() {
+  _arm();
 }

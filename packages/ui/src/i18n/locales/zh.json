@@ -2206,5 +2206,10 @@
   "rm.docDiff": "📊 與前一版的差異摘要",
   "rm.diff.title": "與前一版的差異摘要",
   "rm.diff.newApis": "新增 API",
-  "rm.diff.removedApis": "移除 API"
+  "rm.diff.removedApis": "移除 API",
+  "cu.schedule.title": "每日定時全量",
+  "cu.schedule.hint": "每天到點對所有專案全量重跑 CU（等同「全量重跑」）；白天不再自動跑，增量只在 import / 開專案時觸發",
+  "cu.schedule.enabled": "啟用",
+  "cu.schedule.next": "下次：",
+  "cu.schedule.save": "儲存排程"
 }

@@ -265,6 +265,10 @@ export default function EMDashboard({ rootPath, theme: tk, onStartCodeUnderstand
   const [emAction, setEmAction] = useState(""); // current EM action (thinking vs tool)
   const [emToolLog, setEmToolLog] = useState<{ name: string; args: string; result: string }[]>([]); // ⚡ tool call log
   const [showCUModal, setShowCUModal] = useState(false);
+  // 2026-12-01 Fleming：CU 排程（每日定時全量）+ delta 觸發控制
+  const cuDeltaFiredRef = useRef<string | null>(null); // 每個 rootPath 只在第一次載入帶 auto=1
+  const [cuSchedule, setCuSchedule] = useState<{ enabled: boolean; time: string; nextRun?: string | null } | null>(null);
+  const [cuScheduleSaving, setCuScheduleSaving] = useState(false);
 
   // ── EM Config ──
   const [emConfig, setEmConfig] = useState<any>(null);
@@ -436,8 +440,12 @@ export default function EMDashboard({ rootPath, theme: tk, onStartCodeUnderstand
   const loadPersistedSteps = useCallback(async () => {
     if (!rootPath) return [];
     let steps: Array<{ id: string; name: string; status: string; size?: number; error?: string; progress?: string }> = [];
+    // 2026-12-01 Fleming：delta 自動重跑只在「重新進入 PAAW 開專案」那一次帶 auto=1
+    // （server 端 gating：純輪詢/重開視窗不觸發；每天定時全量另由 cu-schedule 排）
+    const firstEnter = cuDeltaFiredRef.current !== rootPath;
+    if (firstEnter) cuDeltaFiredRef.current = rootPath;
     try {
-      const res = await fetch(`${API_BASE}/api/coding-project/cu-status?path=${encodeURIComponent(rootPath)}`);
+      const res = await fetch(`${API_BASE}/api/coding-project/cu-status?path=${encodeURIComponent(rootPath)}${firstEnter ? "&auto=1" : ""}`);
       if (res.ok) {
         const data = await res.json();
         // CU lifecycle 原料（phase 派生用 + staleness）
@@ -489,6 +497,11 @@ export default function EMDashboard({ rootPath, theme: tk, onStartCodeUnderstand
   // 進 dashboard 就載 CU 狀態（auto-popup + 狀態條用）
   useEffect(() => { if (rootPath) loadPersistedSteps(); }, [rootPath]);
   useEffect(() => { if (showCUModal) loadCuSkillBindings(); }, [showCUModal, loadCuSkillBindings]);
+  // 2026-12-01：開 CU 視窗時載入每日定時全量排程
+  useEffect(() => {
+    if (!showCUModal) return;
+    fetch(`${API_BASE}/api/coding-project/cu-schedule`).then(r => r.ok ? r.json() : null).then(d => { if (d) setCuSchedule(d); }).catch(() => {});
+  }, [showCUModal]);
 
   // 2026-09-06 Fleming：移除 auto-popup CU modal（ready/missing 自動彈）— 與 onboarding wizard 疊 modal
   // （没 .paaw 的專案進來：wizard 跳 + CU modal 也自動開 → 兩個 z-50 疊畫面全亂）
@@ -1548,6 +1561,42 @@ export default function EMDashboard({ rootPath, theme: tk, onStartCodeUnderstand
                 </div>
               </>);
             })()}
+          </div>
+          {/* 2026-12-01 Fleming：每日定時全量排程（時間預設 00:00；白天不自動跑，增量只在 import/開專案時） */}
+          <div className="px-5 py-2 border-t flex items-center gap-2.5 text-xs flex-wrap" style={{ borderColor: "#f0f0f0", backgroundColor: "#fafaf9" }}>
+            <span className="font-bold text-stone-600 shrink-0" title={t("cu.schedule.hint")}>🌙 {t("cu.schedule.title")}</span>
+            <input
+              type="time" value={cuSchedule?.time || "00:00"}
+              onChange={(e) => setCuSchedule(s => s ? { ...s, time: e.target.value } : { enabled: true, time: e.target.value })}
+              disabled={!cuSchedule || cuSchedule.enabled === false}
+              className="px-1.5 py-0.5 rounded border border-stone-300 text-xs"
+            />
+            <label className="flex items-center gap-1 text-stone-600 shrink-0 cursor-pointer">
+              <input type="checkbox" checked={cuSchedule ? cuSchedule.enabled !== false : true}
+                onChange={(e) => setCuSchedule(s => ({ enabled: e.target.checked, time: s?.time || "00:00", nextRun: s?.nextRun }))} />
+              {t("cu.schedule.enabled")}
+            </label>
+            {cuSchedule?.enabled !== false && cuSchedule?.nextRun && (
+              <span className="text-stone-400 truncate">{t("cu.schedule.next")} {new Date(cuSchedule.nextRun).toLocaleString()}</span>
+            )}
+            <button
+              onClick={async () => {
+                if (cuScheduleSaving) return;
+                setCuScheduleSaving(true);
+                try {
+                  const r = await fetch(`${API_BASE}/api/coding-project/cu-schedule`, {
+                    method: "POST", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ enabled: cuSchedule ? cuSchedule.enabled !== false : true, time: cuSchedule?.time || "00:00" }),
+                  });
+                  if (r.ok) {
+                    const d = await fetch(`${API_BASE}/api/coding-project/cu-schedule`).then(x => x.ok ? x.json() : null);
+                    if (d) setCuSchedule(d);
+                  }
+                } catch {} finally { setCuScheduleSaving(false); }
+              }}
+              disabled={cuScheduleSaving}
+              className="shrink-0 px-2 py-0.5 rounded bg-stone-800 text-white font-bold hover:bg-stone-900 disabled:opacity-50"
+            >{cuScheduleSaving ? "⏳" : t("cu.schedule.save")}</button>
           </div>
           {/* Footer */}
           <div className="px-5 py-3 border-t flex items-center justify-between" style={{ borderColor: "#f0f0f0" }}>
