@@ -177,9 +177,10 @@ export const MermaidBlock = memo(function MermaidBlock({ code }: { code: string 
  * 用途：coding agent 規劃階段直接貼 html mockup → Fleming 在 chat UI 當場看到畫面
  */
 export const HtmlPreviewBlock = memo(function HtmlPreviewBlock({ code }: { code: string }) {
-  // 2026-12-02 Fleming 定調（穩定優先）：預設顯示原始碼（跟原本 code block 完全一樣的外觀），
-  // 要看畫面才點「🖥️ 預覽」— 不管 agent 圍欄裡丢什麼，chat UI 都不會被弄壞。
-  const [showPreview, setShowPreview] = useState(false);
+  // 2026-12-02 Fleming 定調：直接顯示畫面（跟 mermaid 圖一樣）— bug 靠程式防：
+  // ① 非 HTML 内容（agent 包錯）→ 退回 code block，零預覽 UI ② 空内容 → code block
+  // ③ 預覽/原始碼切換跟 MermaidBlock 同款（右上有按鈕，平常不干擾）
+  const [showRaw, setShowRaw] = useState(false);
   const [height, setHeight] = useState(360);
   const idRef = useRef<string>(`htmlpv-${++uidCounter}`);
 
@@ -204,14 +205,16 @@ export const HtmlPreviewBlock = memo(function HtmlPreviewBlock({ code }: { code:
   return (
     <div className="my-2 rounded-lg border border-stone-200 bg-white overflow-hidden relative group">
       <div className="flex items-center justify-between px-2 py-1 border-b border-stone-100 bg-stone-50">
-        <span className="text-[10px] text-stone-400">HTML{showPreview ? " · 預覽中" : ""}</span>
+        <span className="text-[10px] text-stone-400">🖥️ UI 預覽（HTML）</span>
         <button
-          onClick={() => setShowPreview((v) => !v)}
+          onClick={() => setShowRaw((v) => !v)}
           className="text-[10px] px-1.5 py-0.5 rounded border border-stone-200 bg-white text-stone-400 hover:text-stone-600"
-          title={showPreview ? "收起預覽，顯示原始碼" : "在沙箱預覽畫面"}
-        >{showPreview ? "📄 碼" : "🖥️ 預覽"}</button>
+          title={showRaw ? "顯示畫面" : "顯示原始碼"}
+        >{showRaw ? "🖥️ 圖" : "📄 碼"}</button>
       </div>
-      {showPreview ? (
+      {showRaw ? (
+        <pre className="text-[11px] font-mono whitespace-pre-wrap text-stone-500 p-2">{code}</pre>
+      ) : (
         <iframe
           srcDoc={srcDoc}
           className="w-full border-0 bg-white"
@@ -219,8 +222,6 @@ export const HtmlPreviewBlock = memo(function HtmlPreviewBlock({ code }: { code:
           sandbox="allow-scripts"
           title="HTML preview"
         />
-      ) : (
-        <pre className="text-[11px] font-mono whitespace-pre-wrap text-stone-500 p-2">{code}</pre>
       )}
     </div>
   );
