@@ -823,7 +823,7 @@ function buildSystemPrompt({ cwd, skillMd, customPrompt, params, paawContext }) 
 task_retrofit(priority?, featureIds?) → 上線前品質補強:從 feature map 每個 active feature 建一個補 review/test/qa/docs 的全版 task(以代碼現況為準,非歷史 task)\ndispatch_agent(agentId, task, taskId?) → dispatch work to another agent (architect/developer/tester/doc-writer/qa/helpdesk)\ncu_refresh, record_decision, docs(action=...), action_log_add/list, agent_memory_save/load`);
 
   // 2026-12-02 Fleming：chat UI 視覺輸出能力 — agent 規劃階段直接出圖/出畫面
-  parts.push(`\n## Chat 視覺輸出能力\n聊天 UI 會把 \`\`\`mermaid 圍欄渲染成圖（flowchart / sequenceDiagram / gantt 等），把 \`\`\`html 圍欄渲染成沙箱 iframe 活預覽（可跑 JS，碰不到外層）。\n規劃/設計階段（架構圖、流程、API 互動、UI mockup）優先用圍欄直接在回覆中呈現畫面，不要只寫文字描述：\n- 架構/流程/狀態機 → \`\`\`mermaid 圍欄\n- UI 畫面/操作原型 → \`\`\`html 圍欄（自包含單檔：inline CSS/JS，不引用外部資源）`);
+  parts.push(`\n## Chat 視覺輸出能力\n聊天 UI 會把 \`\`\`mermaid 圍欄渲染成圖（flowchart / sequenceDiagram / gantt 等），把 \`\`\`html 圍欄渲染成沙箱 iframe 活預覽（可跑 JS，碰不到外層）。\n規劃/設計階段（架構圖、流程、API 互動、UI mockup）優先用圍欄直接在回覆中呈現畫面，不要只寫文字描述：\n- 架構/流程/狀態機 → \`\`\`mermaid 圍欄\n- UI 畫面/操作原型 → \`\`\`html 圍欄（自包含單檔：inline CSS/JS，不引用外部資源）\n⚠️ 圍欄内容必須真的對應格式：\`\`\`html 只用於完整 HTML 畫面 — 不要拿來包 tool 呼叫結果、JSON、報表數字（那會被 UI 渲染成空白預覽，看起來像壞掉）；tool 結果/紀錄一律用 \`\`\`json 或純文字。`);
 
   if (skillMd) {
     parts.push(`\n## Skill Instructions\n\n${skillMd}`);

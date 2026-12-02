@@ -181,6 +181,13 @@ export const HtmlPreviewBlock = memo(function HtmlPreviewBlock({ code }: { code:
   const [height, setHeight] = useState(360);
   const idRef = useRef<string>(`htmlpv-${++uidCounter}`);
 
+  // 2026-12-02 防呆：圍欄標了 html 但内容不是 HTML（agent 拿 ```html 包 tool 結果/JSON/空內容）
+  // → 一片空白 iframe 看起來像 UI 壞掉。退回一般 code block 顯示。
+  const trimmed = code.trim();
+  if (!trimmed || !/<[a-zA-Z!\/]/.test(trimmed)) {
+    return <pre className="my-1 text-[11px] font-mono whitespace-pre-wrap text-stone-500">{code}</pre>;
+  }
+
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       if (e.data?.type === "htmlpv-height" && e.data?.id === idRef.current && typeof e.data?.h === "number") {
