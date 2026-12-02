@@ -2211,5 +2211,8 @@
   "cu.schedule.hint": "每天到點對所有專案全量重跑 CU；白天不再自動跑，delta 只在 import / 開專案時觸發",
   "cu.schedule.enabled": "啟用",
   "cu.schedule.next": "下次：",
-  "cu.schedule.save": "儲存排程"
+  "cu.schedule.save": "儲存排程",
+  "vibe.apiBulkEdit": "✎ Bulk Edit",
+  "vibe.apiKeyValueEdit": "✎ Key-Value Edit",
+  "vibe.apiBulkHint": "每行一個 header：key:value；行首 // = 停用。切回 Key-Value Edit 即套用。"
 }

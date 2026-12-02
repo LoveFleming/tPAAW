@@ -2211,5 +2211,8 @@
   "cu.schedule.hint": "Full CU rerun for all projects daily at the set time (same as full rerun). No daytime auto runs; delta only triggers on import / project open",
   "cu.schedule.enabled": "Enabled",
   "cu.schedule.next": "Next:",
-  "cu.schedule.save": "Save schedule"
+  "cu.schedule.save": "Save schedule",
+  "vibe.apiBulkEdit": "✎ Bulk Edit",
+  "vibe.apiKeyValueEdit": "✎ Key-Value Edit",
+  "vibe.apiBulkHint": "One header per line: key:value; lines starting with // are disabled. Switch back to Key-Value Edit to apply."
 }

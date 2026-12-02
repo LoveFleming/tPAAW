@@ -2211,5 +2211,8 @@
   "cu.schedule.hint": "設定時刻に全プロジェクトの CU をフル再実行（フル再実行と同等）。昼間の自動実行はなし、差分は import / プロジェクトを開く時のみ",
   "cu.schedule.enabled": "有効",
   "cu.schedule.next": "次回：",
-  "cu.schedule.save": "保存"
+  "cu.schedule.save": "保存",
+  "vibe.apiBulkEdit": "✎ 一括編集",
+  "vibe.apiKeyValueEdit": "✎ キー/値編集",
+  "vibe.apiBulkHint": "1行に1ヘッダー：key:value。行頭の // は無効。キー/値編集に戻ると適用されます。"
 }

@@ -2211,5 +2211,8 @@
   "cu.schedule.hint": "每天到點對所有專案全量重跑 CU（等同「全量重跑」）；白天不再自動跑，增量只在 import / 開專案時觸發",
   "cu.schedule.enabled": "啟用",
   "cu.schedule.next": "下次：",
-  "cu.schedule.save": "儲存排程"
+  "cu.schedule.save": "儲存排程",
+  "vibe.apiBulkEdit": "✎ 批量編輯",
+  "vibe.apiKeyValueEdit": "✎ 鍵值編輯",
+  "vibe.apiBulkHint": "每行一個 header：key:value；行首 // 表示停用。切回「鍵值編輯」即套用。"
 }

@@ -42,6 +42,36 @@ export function tryFormatJson(str: string): string {
   try { return JSON.stringify(JSON.parse(str), null, 2); } catch { return str; }
 }
 
+// ── Postman 式 Bulk Edit：headers 序列化成多行 `key:value` / 解析回 rows ──
+export function headersToBulkText(headers: ApiHeader[]): string {
+  return headers
+    .filter(h => h.key || h.value)
+    .map(h => h.enabled ? `${h.key}:${h.value}` : `//${h.key}:${h.value}`)
+    .join("\n");
+}
+
+export function bulkTextToHeaders(text: string): ApiHeader[] {
+  const out: ApiHeader[] = [];
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    let enabled = true;
+    let content = line;
+    if (content.startsWith("//")) { enabled = false; content = content.slice(2).trim(); }
+    const idx = content.indexOf(":");
+    if (idx < 0) {
+      // 沒冒號 → 整行當 key，value 空（貼 "Bearer xxx" 之類也不炸）
+      out.push({ key: content, value: "", enabled });
+      continue;
+    }
+    const key = content.slice(0, idx).trim();
+    const value = content.slice(idx + 1).trim();
+    if (!key && !value) continue;
+    out.push({ key, value, enabled });
+  }
+  return out;
+}
+
 // ── Response body：JSON 自動 pretty / 樹狀檢視，非 JSON 原樣顯示 ──
 function ApiResponseBody({ body }: { body: string }) {
   const { t: tt } = useI18n();
@@ -130,6 +160,8 @@ const ApiRequestTabSheet = forwardRef<ApiRequestTabSheetHandle, Props>(function 
   const [tabs, setTabs] = useState<ApiTab[]>([emptyTab()]);
   const [activeTabId, setActiveTabId] = useState<string>(() => "");
   const [apiGroupCollapsed, setApiGroupCollapsed] = useState<Record<string, boolean>>({});
+  const [bulkEditMode, setBulkEditMode] = useState<Record<string, boolean>>({}); // per-tab bulk edit 開關
+  const [bulkTexts, setBulkTexts] = useState<Record<string, string>>({}); // per-tab bulk textarea 內容
   const abortRef = useRef<AbortController | null>(null);
 
   // 初始 active = 第一個 tab
@@ -282,6 +314,8 @@ const ApiRequestTabSheet = forwardRef<ApiRequestTabSheetHandle, Props>(function 
   const shortPath = (url: string): string => {
     try { return new URL(url).pathname; } catch { return url; }
   };
+
+  const bulkOn = !!bulkEditMode[active.id];
 
   return (
     <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -457,14 +491,46 @@ const ApiRequestTabSheet = forwardRef<ApiRequestTabSheetHandle, Props>(function 
           )}
         </div>
 
-        {/* Headers (collapsible) */}
+        {/* Headers (collapsible) — 支援 Postman 式 Bulk Edit 切換 */}
         <details open>
           <summary className="flex items-center gap-2 cursor-pointer select-none">
             <span className="text-xs font-bold text-stone-500">{tt('vibe.apiHeaders')}</span>
-            <button onClick={e => { e.stopPropagation(); updateTab(active.id, t => ({ headers: [...t.headers, { key: "", value: "", enabled: true }] })); }} className="text-xs text-blue-500 hover:text-blue-600">{tt("vibe.apiAddHeader")}</button>
+            {!bulkOn && (
+              <button onClick={e => { e.stopPropagation(); updateTab(active.id, t => ({ headers: [...t.headers, { key: "", value: "", enabled: true }] })); }} className="text-xs text-blue-500 hover:text-blue-600">{tt("vibe.apiAddHeader")}</button>
+            )}
             <span className="text-xs text-stone-400">{active.headers.filter(h => h.enabled).length}/{active.headers.length}</span>
+            <span className="flex-1" />
+            <button onClick={e => {
+              e.stopPropagation();
+              if (bulkOn) {
+                // 切回 key-value：解析 bulk 文字 → headers（Postman 行為：切換即套用）
+                updateTab(active.id, { headers: bulkTextToHeaders(bulkTexts[active.id] ?? "") });
+                setBulkEditMode(prev => ({ ...prev, [active.id]: false }));
+              } else {
+                // 開 bulk：目前 headers 序列化進 textarea
+                setBulkTexts(prev => ({ ...prev, [active.id]: headersToBulkText(active.headers) }));
+                setBulkEditMode(prev => ({ ...prev, [active.id]: true }));
+              }
+            }}
+              className={cn("text-xs px-2 py-0.5 rounded-full border transition-colors shrink-0",
+                bulkOn ? "bg-blue-600 text-white border-blue-600 hover:bg-blue-700" : "text-stone-400 border-stone-200 hover:bg-stone-50 hover:text-stone-600")}
+              title={bulkOn ? tt("vibe.apiKeyValueEdit") : tt("vibe.apiBulkEdit")}>
+              ✎ {bulkOn ? tt("vibe.apiKeyValueEdit") : tt("vibe.apiBulkEdit")}
+            </button>
           </summary>
-          {active.headers.map((h, i) => (
+          {bulkOn ? (
+            <div className="space-y-0.5">
+              <textarea value={bulkTexts[active.id] ?? ""}
+                onChange={e => setBulkTexts(prev => ({ ...prev, [active.id]: e.target.value }))}
+                placeholder={"Content-Type:application/json\nAuthorization:Bearer eyJhbGciOi...\n//Disabled-Header:value"}
+                rows={Math.max(4, (bulkTexts[active.id] || "").split("\n").length + 1)}
+                className="w-full text-xs font-mono px-2 py-1.5 border rounded-lg outline-none focus:border-blue-400 resize-y"
+                style={{ borderColor: "#ddd" }} />
+              <div className="text-[10px] text-stone-400">{tt("vibe.apiBulkHint")}</div>
+            </div>
+          ) : (
+            <>
+              {active.headers.map((h, i) => (
             <div key={i} className="flex items-center gap-1.5 mb-1">
               <input type="checkbox" checked={h.enabled} onChange={e => updateTab(active.id, t => ({ headers: t.headers.map((x, idx) => idx === i ? { ...x, enabled: e.target.checked } : x) }))} className="w-3 h-3" />
               <input value={h.key} onChange={e => updateTab(active.id, t => ({ headers: t.headers.map((x, idx) => idx === i ? { ...x, key: e.target.value } : x) }))} placeholder="Key"
@@ -474,6 +540,8 @@ const ApiRequestTabSheet = forwardRef<ApiRequestTabSheetHandle, Props>(function 
               <button onClick={() => updateTab(active.id, t => ({ headers: t.headers.filter((_, idx) => idx !== i) }))} className="text-stone-300 hover:text-red-500 text-xs">✕</button>
             </div>
           ))}
+            </>
+          )}
         </details>
 
         {/* Body */}
