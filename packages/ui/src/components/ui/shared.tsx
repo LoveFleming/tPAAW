@@ -1,8 +1,31 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { cn } from "../../utils";
 import Icon from "../Icon";
 
 export { cn };
+
+/**
+ * useAutoGrowTextarea — ChatGPT 式輸入框自動長高（2026-12-02 Fleming）
+ *
+ * 內容多高 input 就長多高（1 行起跳、maxPx 封頂後内部捲動）。
+ * 用法：const { ref, style } = useAutoGrowTextarea(value);
+ * 掛到 <textarea ref={ref} style={style} rows={1} ...>
+ * 已有自己的 ref（例如要 focus）→ useAutoGrowTextarea(value, { ref: myRef }) 直接借用，不用兩個 ref 綁。
+ * 只動 height（style 行内），不碰元件其他樣式 — 任何 chat input 都能接。
+ */
+export function useAutoGrowTextarea(value: string, opts?: { minPx?: number; maxPx?: number; ref?: React.MutableRefObject<HTMLTextAreaElement | null> }) {
+  const innerRef = useRef<HTMLTextAreaElement>(null);
+  const ref = (opts?.ref || innerRef) as React.MutableRefObject<HTMLTextAreaElement | null>;
+  const minPx = opts?.minPx ?? 40;  // ≈ 1 行 + padding（text-sm py-2）
+  const maxPx = opts?.maxPx ?? 200; // ≈ 10 行封頂，之後捲動
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto"; // 先歸零才能重新量 scrollHeight
+    el.style.height = `${Math.min(Math.max(el.scrollHeight, minPx), maxPx)}px`;
+  }, [value, minPx, maxPx, ref]);
+  return { ref, style: { height: minPx, overflowY: "auto" } as React.CSSProperties };
+}
 
 export function Card({
     title,

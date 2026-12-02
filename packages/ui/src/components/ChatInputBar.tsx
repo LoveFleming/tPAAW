@@ -10,6 +10,7 @@ import React, { useState, useRef, useCallback, forwardRef, useImperativeHandle }
 import { pasteMayContainImage, extractPasteFiles } from "../utils/pasteFiles";
 import { useI18n } from "../i18n";
 import { uiAlert, uiAlertError } from "./ui/uiFeedback";
+import { useAutoGrowTextarea } from "./ui/shared"; // 2026-12-02 Fleming：ChatGPT 式輸入框隨内容長高
 
 export interface PendingImage { id: string; dataUrl: string; }
 export interface PendingFile { id: string; name: string; size: number; text: string; }
@@ -42,6 +43,8 @@ const ChatInputBar = forwardRef<ChatInputBarHandle, Props>(function ChatInputBar
   const imageInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // 2026-12-02 Fleming：輸入框高度隨内容自動長（1 行起、~10 行封頂）— 沿用同一個 ref（外部 focus 照常）
+  const { style: autoGrowStyle } = useAutoGrowTextarea(input, { ref: textareaRef });
   const composingRef = useRef(false);
 
   const readAsText = useCallback((file: File): Promise<string> => new Promise((resolve, reject) => {
@@ -175,7 +178,8 @@ const ChatInputBar = forwardRef<ChatInputBarHandle, Props>(function ChatInputBar
             if (composingRef.current || e.nativeEvent.isComposing || e.keyCode === 229) return;
             if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); }
           }}
-          rows={2}
+          rows={1}
+          style={autoGrowStyle}
           placeholder={placeholder}
           className="flex-1 text-sm rounded-lg border border-stone-200 px-3 py-2 resize-none focus:outline-none focus:border-stone-400 bg-white"
         />

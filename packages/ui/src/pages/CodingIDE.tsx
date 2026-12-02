@@ -64,6 +64,7 @@ import ApiRequestTabSheet, { type ApiRequestTabSheetHandle } from "../components
 import AgentSideChat, { type AgentSideChatHandle } from "../components/AgentSideChat";
 import { useColResize, ColResizer } from "../components/ColResizer"; // 2026-10-09：side chat 左右 splitter
 import CrewManager from "../components/CrewManager";
+import { useAutoGrowTextarea } from "../components/ui/shared"; // 2026-12-02：輸入框隨内容長高
 // ReportsTab removed — merged into AutoDispatchPanel
 import SecurityTab from "../components/SecurityTab";
 import { pasteMayContainImage, extractPasteFiles } from "../utils/pasteFiles";
@@ -408,6 +409,8 @@ const setChatMessages = useCallback((fn: (prev: ChatMessage[]) => ChatMessage[])
   }, [activeCrew]);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const chatInputRef = useRef<HTMLTextAreaElement>(null);
+  // 2026-12-02 Fleming：crew chat 輸入框隨内容自動長高（跟 ChatInputBar 同一套 UX）
+  const crewInputAutoGrow = useAutoGrowTextarea(chatInput, { ref: chatInputRef });
   const composingRef = useRef(false); // IME composition guard
   const prevChatLenRef = useRef(0);
   const loadingFileRef = useRef(false);
@@ -3376,8 +3379,8 @@ const sendChat = useCallback(async () => {
                       onKeyDown={handleChatKeyDown}
                       placeholder={`問 ${crew?.title}...`}
                       className="flex-1 text-sm px-3 py-2 rounded-lg resize-none outline-none border focus:border-blue-400"
-                      style={{ borderColor: tk.borderInput, backgroundColor: "white" }}
-                      rows={2}
+                      style={{ borderColor: tk.borderInput, backgroundColor: "white", ...crewInputAutoGrow.style }}
+                      rows={1}
                     />
                     {chatLoading && (
                       <button

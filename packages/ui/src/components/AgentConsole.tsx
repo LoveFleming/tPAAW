@@ -3,6 +3,7 @@ import { cn } from "../utils";
 import API_BASE from "../api";
 import { useI18n } from "../i18n";
 import { ChatMessages, type ChatMessageItem, type ChatToolBadge } from "./ChatMessages";
+import { useAutoGrowTextarea } from "./ui/shared"; // 2026-12-02：輸入框隨内容長高
 import { uiAlert } from "./ui/uiFeedback";
 
 // ── Types ──
@@ -58,6 +59,8 @@ const AgentConsole = React.forwardRef<AgentConsoleHandle, AgentConsoleProps>(fun
   const wsRef = useRef<WebSocket | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // 2026-12-02 Fleming：輸入框隨内容自動長高（跟 ChatInputBar 同一套 UX）
+  const inputAutoGrow = useAutoGrowTextarea(chatInput, { ref: inputRef });
   const mountedRef = useRef(true);
   const initialSentRef = useRef(false);
   const busyRef = useRef(false);
@@ -492,9 +495,9 @@ const AgentConsole = React.forwardRef<AgentConsoleHandle, AgentConsoleProps>(fun
             onPaste={(e) => { const files = Array.from(e.clipboardData?.files || []); if (files.length > 0) { e.preventDefault(); addImages(files); } }}
             placeholder={busy ? "Agent 正在思考..." : "輸入訊息..."}
             disabled={!connected || !ready}
-            rows={2}
+            rows={1}
             className="flex-1 text-sm px-3 py-2 rounded-lg resize-none outline-none border focus:border-blue-400"
-            style={{ borderColor: "#d6d3d1", backgroundColor: "white" }}
+            style={{ borderColor: "#d6d3d1", backgroundColor: "white", ...inputAutoGrow.style }}
           />
           {busy && (
             <button
