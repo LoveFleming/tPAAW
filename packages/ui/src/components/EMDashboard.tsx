@@ -266,7 +266,6 @@ export default function EMDashboard({ rootPath, theme: tk, onStartCodeUnderstand
   const [emToolLog, setEmToolLog] = useState<{ name: string; args: string; result: string }[]>([]); // ⚡ tool call log
   const [showCUModal, setShowCUModal] = useState(false);
   // 2026-12-01 Fleming：CU 排程（每日定時全量）+ delta 觸發控制
-  const cuDeltaFiredRef = useRef<string | null>(null); // 每個 rootPath 只在第一次載入帶 auto=1
   const [cuSchedule, setCuSchedule] = useState<{ enabled: boolean; time: string; nextRun?: string | null } | null>(null);
   const [cuScheduleSaving, setCuScheduleSaving] = useState(false);
 
@@ -374,7 +373,7 @@ export default function EMDashboard({ rootPath, theme: tk, onStartCodeUnderstand
   const [cuSkillNames, setCuSkillNames] = useState<Record<string, string>>({});
   const [cuSkillPickerStep, setCuSkillPickerStep] = useState<string | null>(null);
   // CU lifecycle 原料（cu-status 擴充回傳）— phase 派生用
-  const [cuMeta, setCuMeta] = useState<{ hasPaaw: boolean; sourceFiles: number; doneCount: number; codeLastModified?: string | null; staleSteps?: Array<{ id: string; mechanical: boolean; manual?: boolean }>; staleCount?: number; mechanicalAutoRescan?: boolean } | null>(null);
+  const [cuMeta, setCuMeta] = useState<{ hasPaaw: boolean; sourceFiles: number; doneCount: number; codeLastModified?: string | null; staleSteps?: Array<{ id: string; mechanical: boolean; manual?: boolean }>; staleCount?: number } | null>(null);
   const [cuInitBusy, setCuInitBusy] = useState(false);
   const [cuRescanBusy, setCuRescanBusy] = useState(false);
   const [cuRescanMsg, setCuRescanMsg] = useState<string>(""); // "" | "fail" | ✅ 摘要文字
@@ -440,12 +439,10 @@ export default function EMDashboard({ rootPath, theme: tk, onStartCodeUnderstand
   const loadPersistedSteps = useCallback(async () => {
     if (!rootPath) return [];
     let steps: Array<{ id: string; name: string; status: string; size?: number; error?: string; progress?: string }> = [];
-    // 2026-12-01 Fleming：delta 自動重跑只在「重新進入 PAAW 開專案」那一次帶 auto=1
-    // （server 端 gating：純輪詢/重開視窗不觸發；每天定時全量另由 cu-schedule 排）
-    const firstEnter = cuDeltaFiredRef.current !== rootPath;
-    if (firstEnter) cuDeltaFiredRef.current = rootPath;
+    // 2026-12-02 Fleming：CU 一律不自動觸發 — 只跑每日定時全量（cu-schedule）+ 手動按鈕。
+    // 開專案/輪詢都純查狀態，不帶 auto。
     try {
-      const res = await fetch(`${API_BASE}/api/coding-project/cu-status?path=${encodeURIComponent(rootPath)}${firstEnter ? "&auto=1" : ""}`);
+      const res = await fetch(`${API_BASE}/api/coding-project/cu-status?path=${encodeURIComponent(rootPath)}`);
       if (res.ok) {
         const data = await res.json();
         // CU lifecycle 原料（phase 派生用 + staleness）

@@ -7,8 +7,8 @@
  * - 🌙 每日一次「定時全量」：時間可由 UI 設定（預設 00:00），內容 = 對所有已 import
  *   專案跑 `ai-initial?force=1` 全量重跑（等同 CU 視窗「🔄 全量重跑」按鈕）；
  *   從沒跑過 CU 的 RU 跑首次 ai-initial（非 force）。
- * - 🚀 增量（delta）只由「import 專案」或「重新進入 PAAW 開專案」觸發
- *   （cu-status?auto=1 — route 端 gating，見 coding.mjs）。
+ * - 🤖 增量（delta）一律不自動觸發（2026-12-02 Fleming：連 import/開專案也不要）
+ *   — CU 只跑每日定時全量 + 手動按鈕。
  * - 設定檔：`data/config/cu-schedule.json` = { "enabled": true, "time": "00:00" }
  *   UI 透過 /api/coding-project/cu-schedule 讀寫，改完即時 re-arm。
  *

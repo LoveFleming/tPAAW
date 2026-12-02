@@ -93,10 +93,7 @@ const STALE_TOLERANCE_MS = 2000; // 同步競態容差
 // 刷新全檔 mtime誤報（內容零變化也報「結構已變更」）。git repo 改看
 // watermark commit..HEAD 實際變更檔，只認 walker 同一套 source 規則（cu-source-scan 單一事實來源）；
 // 純 doc/圖/locale 變更不觸發。非 git / 無 watermark commit / git 失敗 → 逐步驟 fallback mtime。
-const _mechanicalRescanBusy = new Set(); // cu-status 觸發的背景機械層重掃（同 root 防重入）
-// 2026-11-08 Fleming：智慧層（LLM 步驟）也自動化 — 偵測 stale 就背景自呼 ai-initial 增量重跑，不再用 UI 訊息叫人按鈕
-const _smartRerunBusy = new Set();
-const _smartRerunLast = new Map(); // root → last trigger ms（失敗 cooldown 10 分鐘防重試風暴）
+// 2026-12-02 Fleming：cu-status 自動重掃/自動重跑已全拆 — CU 只跑每日定時（cu-background-watcher）+ 手動。
 // 2026-11-09 Fleming：CU bulk run 訂閱板 — 同 root 只允許一份 bulk 在跑（前景 or 背景智慧層自呼），
 // 後到請求改訂閱既有 run 的事件流，主 run 真正 done 才轉發 complete（修「CU 視窗還沒做完就關」）
 const _cuBulkRuns = new Map(); // root -> { subs: Set<{ write, res }> }
@@ -2231,51 +2228,9 @@ export default async function projectRoute(req, res) {
         const errorCount = Object.values(steps).filter(s => s?.status === "error").length;
         const { count: sourceFiles, lastModifiedMs } = countSourceFiles(root);
         const staleSteps = await computeCuStaleness(root, steps, lastModifiedMs);
-        // 2026-12-01 Fleming 改制：機械層/智慧層自動 delta 只在「帶 ?auto=1」的請求觸發
-        // （= import 專案 or 重新進 PAAW 開專案那次）— 純輪詢不觸發，每天整天跑改為每日定時全量
-        // （cu-background-watcher，時間由 UI cu-schedule 設定，預設 00:00）
-        const allowAutoDelta = q.auto === "1" || q.auto === "true";
-        // 機械層自動重掃（2026-10-31 Fleming）：純 fs 零 token — 偵測 stale 就背景掃，不勞人按鈕
-        const staleMechanical = staleSteps.filter(s => s.mechanical).length;
-        let mechanicalAutoRescan = false;
-        if (allowAutoDelta && staleMechanical > 0 && !_mechanicalRescanBusy.has(root)) {
-          mechanicalAutoRescan = true;
-          _mechanicalRescanBusy.add(root);
-          (async () => {
-            try {
-              const { rescanMechanicalLayer } = await import("../lib/cu-mechanical.mjs");
-              await rescanMechanicalLayer(root, PAAW_ROOT);
-              const { importCodingDb } = await import("../lib/coding-db/import.mjs");
-              importCodingDb(root);
-            } catch (e) {
-              console.warn(`[cu] auto mechanical rescan failed (${root}):`, e.message);
-            } finally { _mechanicalRescanBusy.delete(root); }
-          })();
-        }
-        // 智慧層自動增量重跑（2026-11-08 Fleming）：CU/code tree 過期不勞人 — 背景 localhost 自呼 ai-initial（增量：只重跑 stale 步驟）
-        const staleSmartNow = staleSteps.filter(s => !s.mechanical && !s.manual).length;
-        if (allowAutoDelta && staleSmartNow > 0 && !_smartRerunBusy.has(root) && Date.now() - (_smartRerunLast.get(root) || 0) > 10 * 60_000) {
-          _smartRerunBusy.add(root); _smartRerunLast.set(root, Date.now());
-          (async () => {
-            try {
-              // 2026-11-08 追修：背景重跑沿用該 RU 最後指定的 CU model（沒記錄才退 defaultModel）
-              let _bgModel = null;
-              try { _bgModel = JSON.parse(readSync(join(root, ".paaw", "cu-model.json"), "utf-8"))?.model || null; } catch {}
-              console.log(`[cu] 🧠 智慧層自動增量重跑（背景）：${root} stale=${staleSmartNow} model=${_bgModel || "(default)"}`);
-              const { Agent, fetch: uFetch } = await import("undici");
-              const dispatcher = new Agent({ headersTimeout: 0, bodyTimeout: 0 });
-              const r = await uFetch(`http://127.0.0.1:${PORT}/api/coding-project/ai-initial?path=${encodeURIComponent(root)}`, {
-                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: _bgModel || undefined }), dispatcher,
-              });
-              if (r.body) { const rd = r.body.getReader(); while (true) { const { done } = await rd.read(); if (done) break; } }
-              const { importCodingDb } = await import("../lib/coding-db/import.mjs");
-              importCodingDb(root);
-              console.log(`[cu] 🧠 智慧層自動重跑完成：${root}`);
-            } catch (e) {
-              console.warn(`[cu] smart auto rerun failed (${root}):`, e.message);
-            } finally { _smartRerunBusy.delete(root); }
-          })();
-        }
+        // 2026-12-02 Fleming 再改：CU 一律不自動觸發 — 只有每日定時全量（cu-background-watcher，
+        // 時間由 cu-schedule 設定）和手動按鈕（ai-initial / 機械層手動重掃）會跑。
+        // cu-status 純查狀態，auto 參數已廢（前端也不再送）。
         res.writeHead(200, { "Content-Type": "application/json" });
         // CU lifecycle 原料：前端據此算 phase（missing/no-code/ready/partial/done/stale）
         res.end(JSON.stringify({
@@ -2287,7 +2242,6 @@ export default async function projectRoute(req, res) {
           codeLastModified: lastModifiedMs > 0 ? new Date(lastModifiedMs).toISOString() : null,
           staleSteps,
           staleCount: staleSteps.length,
-          mechanicalAutoRescan,
         }));
       } catch (err) {
         res.writeHead(500, { "Content-Type": "application/json" });
