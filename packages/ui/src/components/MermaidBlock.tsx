@@ -177,16 +177,11 @@ export const MermaidBlock = memo(function MermaidBlock({ code }: { code: string 
  * 用途：coding agent 規劃階段直接貼 html mockup → Fleming 在 chat UI 當場看到畫面
  */
 export const HtmlPreviewBlock = memo(function HtmlPreviewBlock({ code }: { code: string }) {
-  const [showRaw, setShowRaw] = useState(false);
+  // 2026-12-02 Fleming 定調（穩定優先）：預設顯示原始碼（跟原本 code block 完全一樣的外觀），
+  // 要看畫面才點「🖥️ 預覽」— 不管 agent 圍欄裡丢什麼，chat UI 都不會被弄壞。
+  const [showPreview, setShowPreview] = useState(false);
   const [height, setHeight] = useState(360);
   const idRef = useRef<string>(`htmlpv-${++uidCounter}`);
-
-  // 2026-12-02 防呆：圍欄標了 html 但内容不是 HTML（agent 拿 ```html 包 tool 結果/JSON/空內容）
-  // → 一片空白 iframe 看起來像 UI 壞掉。退回一般 code block 顯示。
-  const trimmed = code.trim();
-  if (!trimmed || !/<[a-zA-Z!\/]/.test(trimmed)) {
-    return <pre className="my-1 text-[11px] font-mono whitespace-pre-wrap text-stone-500">{code}</pre>;
-  }
 
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
@@ -200,18 +195,23 @@ export const HtmlPreviewBlock = memo(function HtmlPreviewBlock({ code }: { code:
 
   const srcDoc = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:8px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;}</style></head><body>${code}<script>(function(){function r(){parent.postMessage({type:'htmlpv-height',id:'${idRef.current}',h:document.documentElement.scrollHeight},'*');}r();setTimeout(r,400);window.addEventListener('load',r);})();</script></body></html>`;
 
+  const trimmed = code.trim();
+  const isHtml = !!trimmed && /<[a-zA-Z!\/]/.test(trimmed); // 不是 HTML（agent 拿圍欄包 tool 結果/JSON）→ 純 code block，零預覽 UI
+  if (!isHtml) {
+    return <pre className="my-1 text-[11px] font-mono whitespace-pre-wrap text-stone-500">{code}</pre>;
+  }
+
   return (
     <div className="my-2 rounded-lg border border-stone-200 bg-white overflow-hidden relative group">
       <div className="flex items-center justify-between px-2 py-1 border-b border-stone-100 bg-stone-50">
-        <span className="text-[10px] text-stone-400">🖥️ UI 預覽（HTML）</span>
+        <span className="text-[10px] text-stone-400">HTML{showPreview ? " · 預覽中" : ""}</span>
         <button
-          onClick={() => setShowRaw((v) => !v)}
+          onClick={() => setShowPreview((v) => !v)}
           className="text-[10px] px-1.5 py-0.5 rounded border border-stone-200 bg-white text-stone-400 hover:text-stone-600"
-        >{showRaw ? "🖥️ 預覽" : "📄 碼"}</button>
+          title={showPreview ? "收起預覽，顯示原始碼" : "在沙箱預覽畫面"}
+        >{showPreview ? "📄 碼" : "🖥️ 預覽"}</button>
       </div>
-      {showRaw ? (
-        <pre className="text-[11px] font-mono whitespace-pre-wrap text-stone-500 p-2">{code}</pre>
-      ) : (
+      {showPreview ? (
         <iframe
           srcDoc={srcDoc}
           className="w-full border-0 bg-white"
@@ -219,6 +219,8 @@ export const HtmlPreviewBlock = memo(function HtmlPreviewBlock({ code }: { code:
           sandbox="allow-scripts"
           title="HTML preview"
         />
+      ) : (
+        <pre className="text-[11px] font-mono whitespace-pre-wrap text-stone-500 p-2">{code}</pre>
       )}
     </div>
   );
