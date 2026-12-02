@@ -822,6 +822,9 @@ function buildSystemPrompt({ cwd, skillMd, customPrompt, params, paawContext }) 
   parts.push(`\n## Tools Overview\nproject_info(cat=...) → context/features/feature_detail/runbook/test_map/recent_changes/issues/api_history/project_read\nproject_edit(action=...) → issue_create/update/delete, change_record, feature_update_docs/mapping/delete\nread_file, write_file, edit_file, glob, grep, diff, git, bash, ask_user\n🧹 暫存規則(鐵律):測試/驗證/debug 用的暫存腳本一律寫 $PAAW_TMP/ 目錄(env 已注入,session 結束自動清)- 不要寫專案根目錄;寫進專案的 test-*.mjs / debug-* / tmp-* / scratch-* 等 session 結束會被自動刪\nreference_read(action=list|read|search, source=workspace|knowledge) → browse/read/search reference files in workspace/ and knowledge/ (read-only, for finding existing code examples and docs)\ntask_list(id?, status?, type?, featureId?, priority?) → list tasks or get single task\ntask_create(title, type, description?, fileScope?, acceptanceCriteria?, source?) → create new task(feature-first,無 pipeline)\ntask_update(id, action=update|note|assign, ...) → 改 task 欄位/狀態、加 note、派工\ntask_decompose(parentId, subTasks) → split a large task into sub-tasks
 task_retrofit(priority?, featureIds?) → 上線前品質補強:從 feature map 每個 active feature 建一個補 review/test/qa/docs 的全版 task(以代碼現況為準,非歷史 task)\ndispatch_agent(agentId, task, taskId?) → dispatch work to another agent (architect/developer/tester/doc-writer/qa/helpdesk)\ncu_refresh, record_decision, docs(action=...), action_log_add/list, agent_memory_save/load`);
 
+  // 2026-12-02 Fleming：chat UI 視覺輸出能力 — agent 規劃階段直接出圖/出畫面
+  parts.push(`\n## Chat 視覺輸出能力\n聊天 UI 會把 \`\`\`mermaid 圍欄渲染成圖（flowchart / sequenceDiagram / gantt 等），把 \`\`\`html 圍欄渲染成沙箱 iframe 活預覽（可跑 JS，碰不到外層）。\n規劃/設計階段（架構圖、流程、API 互動、UI mockup）優先用圍欄直接在回覆中呈現畫面，不要只寫文字描述：\n- 架構/流程/狀態機 → \`\`\`mermaid 圍欄\n- UI 畫面/操作原型 → \`\`\`html 圍欄（自包含單檔：inline CSS/JS，不引用外部資源）`);
+
   if (skillMd) {
     parts.push(`\n## Skill Instructions\n\n${skillMd}`);
   }

@@ -168,8 +168,58 @@ export const MermaidBlock = memo(function MermaidBlock({ code }: { code: string 
 });
 
 /**
+ * HtmlPreviewBlock — 在 markdown 聊天裡渲染 ```html 圍欄為活的 UI 預覽（2026-12-02 Fleming）
+ *
+ * 設計原則（照抄 MermaidBlock 玩法）：
+ * - 只攔 language-html 的 code fence，其他行為不變
+ * - sandbox iframe（allow-scripts、無 allow-same-origin）— 裡面跑 JS 但碰不到外層 DOM/storage，防 XSS
+ * - 預覽/原始碼切換； iframe 依內容自動長高（postMessage 回報 scrollHeight）
+ * 用途：coding agent 規劃階段直接貼 html mockup → Fleming 在 chat UI 當場看到畫面
+ */
+export const HtmlPreviewBlock = memo(function HtmlPreviewBlock({ code }: { code: string }) {
+  const [showRaw, setShowRaw] = useState(false);
+  const [height, setHeight] = useState(360);
+  const idRef = useRef<string>(`htmlpv-${++uidCounter}`);
+
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      if (e.data?.type === "htmlpv-height" && e.data?.id === idRef.current && typeof e.data?.h === "number") {
+        setHeight(Math.min(Math.max(e.data.h, 120), 2000)); // 失4~2000px 夾住，防惡意灌爆
+      }
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, []);
+
+  const srcDoc = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:8px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;}</style></head><body>${code}<script>(function(){function r(){parent.postMessage({type:'htmlpv-height',id:'${idRef.current}',h:document.documentElement.scrollHeight},'*');}r();setTimeout(r,400);window.addEventListener('load',r);})();</script></body></html>`;
+
+  return (
+    <div className="my-2 rounded-lg border border-stone-200 bg-white overflow-hidden relative group">
+      <div className="flex items-center justify-between px-2 py-1 border-b border-stone-100 bg-stone-50">
+        <span className="text-[10px] text-stone-400">🖥️ UI 預覽（HTML）</span>
+        <button
+          onClick={() => setShowRaw((v) => !v)}
+          className="text-[10px] px-1.5 py-0.5 rounded border border-stone-200 bg-white text-stone-400 hover:text-stone-600"
+        >{showRaw ? "🖥️ 預覽" : "📄 碼"}</button>
+      </div>
+      {showRaw ? (
+        <pre className="text-[11px] font-mono whitespace-pre-wrap text-stone-500 p-2">{code}</pre>
+      ) : (
+        <iframe
+          srcDoc={srcDoc}
+          className="w-full border-0 bg-white"
+          style={{ height }}
+          sandbox="allow-scripts"
+          title="HTML preview"
+        />
+      )}
+    </div>
+  );
+});
+
+/**
  * 任何 <ReactMarkdown components={...}> 都可直接掛的 pre override：
- * ```mermaid fence → MermaidBlock；其他 → 原生 <pre>（行為完全不變）
+ * ```mermaid fence → MermaidBlock；```html fence → HtmlPreviewBlock；其他 → 原生 <pre>（行為完全不變）
  */
 export function mdPreWithMermaid({ children, ...props }: any) {
   const child: any = Array.isArray(children) ? children[0] : children;
@@ -177,6 +227,11 @@ export function mdPreWithMermaid({ children, ...props }: any) {
   if (/language-mermaid/.test(cls)) {
     const code = String(child?.props?.children ?? "").replace(/\n$/, "");
     return <MermaidBlock code={code} />;
+  }
+  // 2026-12-02 Fleming：```html 圍欄 → 活 UI 預覽（agent 規劃階段貼 mockup → chat 當場看畫面）
+  if (/language-html/.test(cls)) {
+    const code = String(child?.props?.children ?? "").replace(/\n$/, "");
+    return <HtmlPreviewBlock code={code} />;
   }
   return <pre {...props}>{children}</pre>;
 }
