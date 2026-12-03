@@ -232,6 +232,46 @@ function syncUpdatedGlobalCrews(projectDir, config) {
   } catch { /* 模板跟版失敗不擋讀取 */ }
 }
 
+/** 2026-12-03：全域模板「下架」跟版 — 專案副本若從未客製化（_source=global 且內容 hash == 種入模板 hash），
+ *  跟著全域一起消失；客製化過的保留（人的東西不動）。
+ *  背景：coding.spec（亞歷山大·維爾納）2026-11-15 上架、11-16 就 revert，但 add-only sync 讓公司專案
+ *  永遠留著那隻 agent。此後模板下架會自動清掉未客製化的專案副本。 */
+function syncRetiredGlobalCrews(projectDir, config) {
+  let globalIds;
+  try {
+    globalIds = new Set(listGlobalCrewIds());
+    globalIds.add(EM_CREW_ID);
+  } catch {
+    return config;
+  }
+  const kept = [];
+  const removed = [];
+  for (const crewId of config.globalCrewIds || []) {
+    if (globalIds.has(crewId)) { kept.push(crewId); continue; }
+    const projectPath = getAgentPath(projectDir, crewId);
+    const proj = existsSync(projectPath) ? readJson(projectPath, null) : null;
+    // 檔案不存在：直接從清單移除（沒有東西可顯示）
+    if (!proj) { removed.push(crewId); continue; }
+    // 客製化（不是從全域種入，或動過內容）→ 保留，變成事實上的自訂 agent
+    if (proj._source !== "global") { kept.push(crewId); continue; }
+    const curHash = hashObject(_cleanDeep(proj));
+    const untouched = !proj._templateHash || curHash === proj._templateHash;
+    if (!untouched) { kept.push(crewId); continue; }
+    try { rmSync(projectPath, { force: true }); } catch { kept.push(crewId); continue; }
+    removed.push(crewId);
+  }
+  if (removed.length === 0) return config;
+
+  config.globalCrewIds = kept;
+  for (const crewId of removed) {
+    if (config.models) delete config.models[crewId];
+    if (config.skillBindings) delete config.skillBindings[crewId];
+    if (config.contextOverrides) delete config.contextOverrides[crewId];
+  }
+  writeJson(getConfigPath(projectDir), config);
+  return config;
+}
+
 function syncNewGlobalCrews(projectDir, config) {
   let globalIds;
   try {
@@ -295,7 +335,7 @@ export function readProjectCrew(projectDir) {
     config = readJson(configPath, { ...DEFAULT_CONFIG });
   }
 
-  const updatedConfig = syncNewGlobalCrews(projectDir, config);
+  const updatedConfig = syncRetiredGlobalCrews(projectDir, syncNewGlobalCrews(projectDir, config));
   syncUpdatedGlobalCrews(projectDir, updatedConfig); // 2026-09-05：未客製化的專案副本自動跟全域模板新版
   const allIds = [...(updatedConfig.globalCrewIds || []), ...(updatedConfig.customAgents || [])];
 
