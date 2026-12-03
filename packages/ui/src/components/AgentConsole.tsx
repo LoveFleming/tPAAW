@@ -5,6 +5,7 @@ import { useI18n } from "../i18n";
 import { ChatMessages, type ChatMessageItem, type ChatToolBadge } from "./ChatMessages";
 import { useAutoGrowTextarea } from "./ui/shared"; // 2026-12-02：輸入框隨内容長高
 import { uiAlert } from "./ui/uiFeedback";
+import { uploadPendingImages } from "../utils/chatAttachments"; // 2026-12-03：附件上傳單一來源
 
 // ── Types ──
 
@@ -379,17 +380,8 @@ const AgentConsole = React.forwardRef<AgentConsoleHandle, AgentConsoleProps>(fun
 
   const handleChatSend = async () => {
     if ((!chatInput.trim() && pendingImages.length === 0) || busy) return;
-    let uploadedPaths: string[] = [];
-    if (pendingImages.length > 0) {
-      const results = await Promise.all(pendingImages.map(async (img) => {
-        try {
-          const r = await fetch(`${API_BASE}/api/uploads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dataUrl: img.dataUrl }) });
-          const d = await r.json();
-          return (d?.ok && d?.path) ? d.path as string : null;
-        } catch { return null; }
-      }));
-      uploadedPaths = results.filter(Boolean) as string[];
-    }
+    // 2026-12-03 Fleming：上傳走共用 util（不再每個 chat 面各複製一份）
+    const uploadedPaths = await uploadPendingImages(pendingImages);
     sendMessage(chatInput.trim(), uploadedPaths.length > 0 ? uploadedPaths : undefined);
     setChatInput("");
     setPendingImages([]);

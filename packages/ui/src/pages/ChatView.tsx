@@ -19,12 +19,14 @@ export function sendSeedToChat(msg: string) {
 
 import API_BASE from "../api";
 import { stableStringify, fmtChatTime } from "../utils";
+import { uploadPendingImages, buildUploadedFileBlocks, composeMessageText } from "../utils/chatAttachments"; // 2026-12-03：附件流程單一來源
 
 interface Message {
   role: "user" | "assistant";
   content: string;
   timestamp: string;
   images?: string[]; // 👁 Vision Phase 2：uploads/ 相對路徑引用（2026-08-30）
+  files?: { name: string; size: number }[]; // 📄 上傳文字檔 chip（2026-12-03 跟其他 chat 一致）
 }
 
 interface Chat {
@@ -161,6 +163,16 @@ const MessageRow = React.memo(function MessageRow({
                       <a key={j} href={`${API_BASE}/api/${p}`} target="_blank" rel="noreferrer">
                         <img src={`${API_BASE}/api/${p}`} alt="" className="max-w-[180px] max-h-[180px] rounded-lg border border-stone-200 object-cover hover:opacity-90 transition-opacity" />
                       </a>
+                    ))}
+                  </div>
+                )}
+                {msg.files && msg.files.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mb-1.5">
+                    {msg.files.map((f, fi) => (
+                      <span key={fi} className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white border border-stone-200 text-[10px] text-stone-600 max-w-[220px]">
+                        <span>📄</span><span className="truncate" title={f.name}>{f.name}</span>
+                        <span className="text-stone-400 shrink-0">{(f.size / 1024).toFixed(1)}KB</span>
+                      </span>
                     ))}
                   </div>
                 )}
@@ -474,41 +486,14 @@ export default function ChatView({ profile, embedded = false, onTitleChange, onD
     const sendingFiles = fts ?? [];
     if ((!text && sending.length === 0 && sendingFiles.length === 0) || !activeChatId || isLoading) return;
 
-    // 👁 有圖 → 先上傳拿路徑（uploads/xxx.jpg），失敗的跳過並提示
-    let uploadedPaths: string[] = [];
-    if (sending.length > 0) {
-      const results = await Promise.all(sending.map(async (img) => {
-        try {
-          const r = await fetch(`${API_BASE}/api/uploads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dataUrl: img.dataUrl }) });
-          const d = await r.json();
-          return d.ok ? d.path : null;
-        } catch { return null; }
-      }));
-      uploadedPaths = results.filter(Boolean) as string[];
-      if (uploadedPaths.length === 0 && !text && sendingFiles.length === 0) return;
-    }
-
-    // 📄 文字檔附件（跟 coding app agent chat 一致）：上傳取 path；小檔 inline 內容
-    const INLINE_LIMIT = 8000;
-    if (sendingFiles.length > 0) {
-      for (const f of sendingFiles) {
-        let ref: string | undefined;
-        try {
-          const r = await fetch(`${API_BASE}/api/uploads/text`, {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ content: f.text, filename: f.name }),
-          });
-          const j = await r.json();
-          if (j.ok) ref = j.rel || j.abs;
-        } catch {}
-        if (f.text.length <= INLINE_LIMIT) {
-          text += `\n\n[User uploaded file: ${f.name}]${ref ? `\npath: ${ref}（已存檔，可用 read_file 讀取）` : ""}\n\`\`\`\n${f.text}\n\`\`\``;
-        } else if (ref) {
-          text += `\n\n[User uploaded file: ${f.name} (${f.text.length} chars)]\npath: ${ref}\n(檔案較大未內嵌 — 請用 read_file 讀取完整內容)`;
-        }
-      }
-      if (!text) text = "（已上傳附件）";
-    }
+    // 2026-12-03 Fleming：附件流程改用共用 util（跟 coding app 全部 chat 同一份）
+    const uploadedPaths = await uploadPendingImages(sending);
+    if (uploadedPaths.length === 0 && !text && sendingFiles.length === 0) return;
+    const { fileBlocks, fileMeta } = await buildUploadedFileBlocks(sendingFiles);
+    text = composeMessageText(text, {
+      uploadedPaths, fileBlocks, fileMeta,
+      defaultFileMsg: tt("chat.fileDefaultMsg"),
+    });
 
     // Provider not ready — show message and prompt user to settings
     if (providerReady === false) {
@@ -521,7 +506,7 @@ export default function ChatView({ profile, embedded = false, onTitleChange, onD
       return;
     }
 
-    const userMsg: Message = { role: "user", content: text, timestamp: new Date().toISOString(), ...(uploadedPaths.length > 0 ? { images: uploadedPaths } : {}) };
+    const userMsg: Message = { role: "user", content: text, timestamp: new Date().toISOString(), ...(uploadedPaths.length > 0 ? { images: uploadedPaths } : {}), ...(fileMeta.length > 0 ? { files: fileMeta } : {}) };
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
     setIsLoading(true);

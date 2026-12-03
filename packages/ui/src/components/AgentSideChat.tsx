@@ -21,6 +21,7 @@ import MarkdownText from "./MarkdownText";
 import { LoadingIndicator, ToolBadges, type ChatToolBadge } from "./ChatMessages"; // 2026-10-09：side chat 與 agent chat UI 一致（Fleming 要求） // markdown 渲染（含 GFM table）
 import ModelSelector from "./ModelSelector";
 import ChatInputBar, { type ChatInputBarHandle, type PendingImage, type PendingFile } from "./ChatInputBar"; // 2026-10-09 Fleming：side chat 跟 crew chat 同款 model selector
+import { uploadPendingImages, buildUploadedFileBlocks, composeMessageText } from "../utils/chatAttachments"; // 2026-12-03：附件流程單一來源
 
 // fetch crew 大頭照（AI Crew 頁面同一張）+ 使用者偏好覆蓋（2026-10-09：頭像/顯示名/開場白偏好層）
 function useCrewAvatar(agentId: string, enabled: boolean) {
@@ -266,49 +267,14 @@ export default React.forwardRef<AgentSideChatHandle, AgentSideChatProps>(functio
     const msg = text.trim();
     if ((!msg && images.length === 0 && files.length === 0) || loading) return;
 
-    // 👁 先上傳 pending 圖 → 換 path（失敗跳過）
-    let uploadedPaths: string[] = [];
-    if (images.length > 0) {
-      const results = await Promise.all(images.map(async (img) => {
-        try {
-          const r = await fetch(`${API_BASE}/api/uploads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dataUrl: img.dataUrl }) });
-          const j = await r.json();
-          return j.ok ? j.path : null;
-        } catch { return null; }
-      }));
-      uploadedPaths = results.filter(Boolean) as string[];
-    }
-
-    // 📄 上傳 pending 文字檔 → path（失敗 fallback：小檔直接 inline，大檔提示失敗）
-    const INLINE_LIMIT = 8000;
-    let textPart = msg;
-    const fileMeta: { name: string; size: number }[] = [];
-    if (files.length > 0) {
-      for (const f of files) {
-        fileMeta.push({ name: f.name, size: f.size });
-        let uploaded: { abs?: string; rel?: string } | null = null;
-        try {
-          const r = await fetch(`${API_BASE}/api/uploads/text`, {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: stableStringify({ content: f.text, filename: f.name, ruRoot: cwd }),
-          });
-          const j = await r.json();
-          if (j.ok) uploaded = { abs: j.abs, rel: j.rel };
-        } catch { /* fallback inline */ }
-        const ref = uploaded?.rel || uploaded?.abs;
-        if (f.text.length <= INLINE_LIMIT) {
-          const pathNote = ref ? `\npath: ${ref}（已存檔，可用 read_file 讀取）` : "";
-          textPart += `\n\n[User uploaded file: ${f.name}]${pathNote}\n\`\`\`\n${f.text}\n\`\`\``;
-        } else if (ref) {
-          textPart += `\n\n[User uploaded file: ${f.name} (${f.text.length} chars)]\npath: ${ref}\n(檔案較大未內嵌 — 請用 read_file 讀取完整內容)`;
-        } else {
-          textPart += `\n\n[Upload failed for ${f.name} — 檔案過大且上傳失敗，請提醒使用者重試]`;
-        }
-      }
-    }
-    if (!textPart && uploadedPaths.length > 0 && fileMeta.length === 0) textPart = "請看這張圖"; // 圖-only 保留原行為
+    // 2026-12-03 Fleming：上傳/組訊息走共用 util（跟 EMDashboard / CodingIDE 同一份，不再各自複製）
+    const uploadedPaths = await uploadPendingImages(images);
+    const { fileBlocks, fileMeta } = await buildUploadedFileBlocks(files);
+    const textPart = composeMessageText(msg, {
+      uploadedPaths, fileBlocks, fileMeta,
+      defaultFileMsg: tt("chat.fileDefaultMsg"),
+    });
     if (!textPart) return;
-    if (!msg && fileMeta.length > 0) textPart = `${tt("chat.fileDefaultMsg")}${textPart}`;
 
     const userMsg: SideChatMessage = { role: "user", content: textPart, ts: new Date().toISOString(), ...(uploadedPaths.length > 0 ? { images: uploadedPaths } : {}), ...(fileMeta.length > 0 ? { files: fileMeta } : {}) };
     setMessages(prev => [...prev, userMsg]);

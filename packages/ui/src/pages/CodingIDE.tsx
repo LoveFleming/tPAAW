@@ -68,6 +68,7 @@ import { useAutoGrowTextarea } from "../components/ui/shared"; // 2026-12-02：�
 // ReportsTab removed — merged into AutoDispatchPanel
 import SecurityTab from "../components/SecurityTab";
 import { pasteMayContainImage, extractPasteFiles } from "../utils/pasteFiles";
+import { uploadPendingImages, buildUploadedFileBlocks, composeMessageText } from "../utils/chatAttachments"; // 2026-12-03：附件流程單一來源
 import FileViewer from "../pages/FileViewer";
 import { uiAlert, uiAlertError, uiConfirm } from "../components/ui/uiFeedback";
 // ┚ Tool Log 列（2026-10-24 Fleming：長指令摺疊、只顯示前後摘要 — heredoc 整段攤開看不到 agent 在幹嘛）
@@ -1596,51 +1597,15 @@ const sendChat = useCallback(async () => {
     // ── No auto-archive on send: user may want to continue a conversation ──
     // Archived conversations are still viewable in sidebar; new session via button only.
 
-    // 👁 貼圖：壓縮檔先上傳 → uploads/ 路徑（agent mode 進 a2a parts、domain mode 進 images）
-    let uploadedPaths: string[] = [];
-    if (pendingImages.length > 0) {
-      // ruRoot：coding app 對話圖進該 RU 的 .paaw/uploads/（資產，跟著 RU 生命週期 — 2026-09-06 Fleming 定調）
-      const results = await Promise.all(pendingImages.map(async (img) => {
-        try {
-          const r = await fetch(`${API_BASE}/api/uploads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dataUrl: img.dataUrl, ruRoot: rootPath || undefined }) });
-          const d = await r.json();
-          return (d?.ok && d?.path) ? d.path as string : null;
-        } catch { return null; }
-      }));
-      uploadedPaths = results.filter(Boolean) as string[];
-    }
-    // 📄 文字檔（2026-09-14）：上傳 → 小檔 inline / 大檔 path 引用（agent read_file 讀）
-    const INLINE_LIMIT = 8000;
-    let fileBlocks = "";
-    const fileMeta: { name: string; size: number }[] = [];
-    if (pendingChatFiles.length > 0) {
-      const files = pendingChatFiles;
-      setPendingChatFiles([]);
-      for (const f of files) {
-        fileMeta.push({ name: f.name, size: f.size });
-        let uploaded: { abs?: string; rel?: string } | null = null;
-        try {
-          const r = await fetch(`${API_BASE}/api/uploads/text`, {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: stableStringify({ content: f.text, filename: f.name, ruRoot: rootPath || undefined }),
-          });
-          const j = await r.json();
-          if (j.ok) uploaded = { abs: j.abs, rel: j.rel };
-        } catch { /* fallback inline */ }
-        const ref = uploaded?.rel || uploaded?.abs;
-        if (f.text.length <= INLINE_LIMIT) {
-          const pathNote = ref ? `\npath: ${ref}（已存檔，可用 read_file 讀取）` : "";
-          fileBlocks += `\n\n[User uploaded file: ${f.name}]${pathNote}\n\`\`\`\n${f.text}\n\`\`\``;
-        } else if (ref) {
-          fileBlocks += `\n\n[User uploaded file: ${f.name} (${f.text.length} chars)]\npath: ${ref}\n(檔案較大未內嵌 — 請用 read_file 讀取完整內容)`;
-        } else {
-          fileBlocks += `\n\n[Upload failed for ${f.name} — 檔案過大且上傳失敗，請提醒使用者重試]`;
-        }
-      }
-    }
-    const typedText = chatInput.trim() || (uploadedPaths.length > 0 ? "請看這張圖" : "");
-    let sendText = typedText + fileBlocks;
-    if (!typedText && fileMeta.length > 0) sendText = tt("chat.fileDefaultMsg") + fileBlocks; // 純檔案沒打字 → 預設提示詞
+    // 2026-12-03 Fleming：附件流程改用共用 util（跟 EMDashboard / AgentSideChat 同一份）
+    // 圖走 RU 資產目錄（ruRoot）：coding app 對話圖跟著 RU 生命週期，不 purge
+    const uploadedPaths = await uploadPendingImages(pendingImages, { ruRoot: rootPath || undefined });
+    if (pendingChatFiles.length > 0) setPendingChatFiles([]);
+    const { fileBlocks, fileMeta } = await buildUploadedFileBlocks(pendingChatFiles, { ruRoot: rootPath || undefined });
+    const sendText = composeMessageText(chatInput, {
+      uploadedPaths, fileBlocks, fileMeta,
+      defaultFileMsg: tt("chat.fileDefaultMsg"),
+    });
     if (!sendText) return;
 
     const userMsg: ChatMessage = { role: "user", content: sendText, ts: new Date().toISOString(), ...(uploadedPaths.length > 0 ? { images: uploadedPaths } : {}), ...(fileMeta.length > 0 ? { files: fileMeta } : {}) };

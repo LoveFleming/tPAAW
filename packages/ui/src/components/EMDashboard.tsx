@@ -17,6 +17,7 @@ import SkillPicker from "./SkillPicker";
 import { uiAlertError, uiConfirm } from "./ui/uiFeedback";
 // 2026-12-03 Fleming：EM 大總管 chat 輸入列跟其他 chat 完全一致（貼圖/上傳/自動長高）
 import ChatInputBar, { type ChatInputBarHandle, type PendingImage, type PendingFile } from "./ChatInputBar";
+import { uploadPendingImages, buildUploadedFileBlocks, composeMessageText } from "../utils/chatAttachments";
 
 // 2026-10-17: EM chat 訊息時間戳格式化（事件實際發生時間 → 本地 HH:MM:SS）
 const fmtChatTs = (ts?: string) => {
@@ -561,46 +562,13 @@ export default function EMDashboard({ rootPath, theme: tk, onStartCodeUnderstand
     if ((!msg && images.length === 0 && files.length === 0) || loading) return;
     if (adStatus?.status === "running") return; // 派工執行中 input 鎖定
 
-    // 👁 先上傳 pending 圖 → 換 path（a2a parts 只收 uploads/xxx）
-    let uploadedPaths: string[] = [];
-    if (images.length > 0) {
-      const results = await Promise.all(images.map(async (img) => {
-        try {
-          const r = await fetch(`${API_BASE}/api/uploads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dataUrl: img.dataUrl }) });
-          const j = await r.json();
-          return j.ok ? j.path : null;
-        } catch { return null; }
-      }));
-      uploadedPaths = results.filter(Boolean) as string[];
-    }
-
-    // 📄 上傳 pending 文字檔 → path（失敗 fallback：小檔直接 inline）
-    const INLINE_LIMIT = 8000;
-    let textPart = msg;
-    const fileMeta: { name: string; size: number }[] = [];
-    for (const f of files) {
-      fileMeta.push({ name: f.name, size: f.size });
-      let uploaded: { abs?: string; rel?: string } | null = null;
-      try {
-        const r = await fetch(`${API_BASE}/api/uploads/text`, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: stableStringify({ content: f.text, filename: f.name, ruRoot: rootPath }),
-        });
-        const j = await r.json();
-        if (j.ok) uploaded = { abs: j.abs, rel: j.rel };
-      } catch { /* fallback inline */ }
-      const ref = uploaded?.rel || uploaded?.abs;
-      if (f.text.length <= INLINE_LIMIT) {
-        const pathNote = ref ? `\npath: ${ref}（已存檔，可用 read_file 讀取）` : "";
-        textPart += `\n\n[User uploaded file: ${f.name}]${pathNote}\n\`\`\`\n${f.text}\n\`\`\``;
-      } else if (ref) {
-        textPart += `\n\n[User uploaded file: ${f.name} (${f.text.length} chars)]\npath: ${ref}\n(檔案較大未內嵌 — 請用 read_file 讀取完整內容)`;
-      } else {
-        textPart += `\n\n[Upload failed for ${f.name} — 檔案過大且上傳失敗，請提醒使用者重試]`;
-      }
-    }
-    if (!textPart && uploadedPaths.length > 0 && fileMeta.length === 0) textPart = "請看這張圖";
-    if (!textPart && fileMeta.length > 0) textPart = `${t("chat.fileDefaultMsg")}${textPart}`;
+    // 2026-12-03 Fleming：上傳/組訊息走共用 util（single source — 跟 AgentSideChat / CodingIDE 同一份）
+    const uploadedPaths = await uploadPendingImages(images);
+    const { fileBlocks, fileMeta } = await buildUploadedFileBlocks(files);
+    const textPart = composeMessageText(msg, {
+      uploadedPaths, fileBlocks, fileMeta,
+      defaultFileMsg: t("chat.fileDefaultMsg"),
+    });
     if (!textPart) return;
 
     const userMsg: ChatMessage = {
