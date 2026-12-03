@@ -42,35 +42,9 @@ export function tryFormatJson(str: string): string {
   try { return JSON.stringify(JSON.parse(str), null, 2); } catch { return str; }
 }
 
-// ── Postman 式 Bulk Edit：headers 序列化成多行 `key:value` / 解析回 rows ──
-export function headersToBulkText(headers: ApiHeader[]): string {
-  return headers
-    .filter(h => h.key || h.value)
-    .map(h => h.enabled ? `${h.key}:${h.value}` : `//${h.key}:${h.value}`)
-    .join("\n");
-}
-
-export function bulkTextToHeaders(text: string): ApiHeader[] {
-  const out: ApiHeader[] = [];
-  for (const rawLine of text.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line) continue;
-    let enabled = true;
-    let content = line;
-    if (content.startsWith("//")) { enabled = false; content = content.slice(2).trim(); }
-    const idx = content.indexOf(":");
-    if (idx < 0) {
-      // 沒冒號 → 整行當 key，value 空（貼 "Bearer xxx" 之類也不炸）
-      out.push({ key: content, value: "", enabled });
-      continue;
-    }
-    const key = content.slice(0, idx).trim();
-    const value = content.slice(idx + 1).trim();
-    if (!key && !value) continue;
-    out.push({ key, value, enabled });
-  }
-  return out;
-}
+// ── Postman 式 Bulk Edit（純函式在 utils/headerBulk.ts，這裡 re-export 保持相容）──
+import { headersToBulkText, bulkTextToHeaders } from "../utils/headerBulk";
+export { headersToBulkText, bulkTextToHeaders };
 
 // ── Response body：JSON 自動 pretty / 樹狀檢視，非 JSON 原樣顯示 ──
 function ApiResponseBody({ body }: { body: string }) {
@@ -522,7 +496,7 @@ const ApiRequestTabSheet = forwardRef<ApiRequestTabSheetHandle, Props>(function 
             <div className="space-y-0.5">
               <textarea value={bulkTexts[active.id] ?? ""}
                 onChange={e => setBulkTexts(prev => ({ ...prev, [active.id]: e.target.value }))}
-                placeholder={"Content-Type:application/json\nAuthorization:Bearer eyJhbGciOi...\n//Disabled-Header:value"}
+                placeholder={"Content-Type:application/json\nAuthorization:Bearer <token>\n//Disabled-Header:value"}
                 rows={Math.max(4, (bulkTexts[active.id] || "").split("\n").length + 1)}
                 className="w-full text-xs font-mono px-2 py-1.5 border rounded-lg outline-none focus:border-blue-400 resize-y"
                 style={{ borderColor: "#ddd" }} />
