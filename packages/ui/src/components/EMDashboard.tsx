@@ -15,6 +15,8 @@ import { useI18n } from "../i18n";
 import MarkdownText from "./MarkdownText";
 import SkillPicker from "./SkillPicker";
 import { uiAlertError, uiConfirm } from "./ui/uiFeedback";
+// 2026-12-03 Fleming：EM 大總管 chat 輸入列跟其他 chat 完全一致（貼圖/上傳/自動長高）
+import ChatInputBar, { type ChatInputBarHandle, type PendingImage, type PendingFile } from "./ChatInputBar";
 
 // 2026-10-17: EM chat 訊息時間戳格式化（事件實際發生時間 → 本地 HH:MM:SS）
 const fmtChatTs = (ts?: string) => {
@@ -34,6 +36,8 @@ interface ChatMessage {
   _emProgress?: boolean;
   // Rich EM actions — clickable links/buttons embedded in chat
   actions?: ChatAction[];
+  images?: string[]; // 使用者貼圖（上傳後 uploads/ 路徑）
+  files?: { name: string; size: number }[]; // 使用者上傳文字檔 chip
   reportRef?: string; // e.g. "security", "code-intelligence", "test-intelligence"
 }
 
@@ -101,15 +105,13 @@ export default function EMDashboard({ rootPath, theme: tk, onStartCodeUnderstand
   // 舊的一次性 flag 載入後永遠 true，換 RU 時不會重載（Fleming 回報：chat 不隨 RU 切換）
   const [loadedForRoot, setLoadedForRoot] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState("");
   // 2026-10-16：外部預填（補強 CTA 跳入時帶派工指令）— 值變了才套用，套用後聚焦輸入框
-  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const chatInputRef = useRef<ChatInputBarHandle | null>(null);
   const lastPrefillRef = useRef("");
   useEffect(() => {
     if (prefillMessage && prefillMessage !== lastPrefillRef.current) {
       lastPrefillRef.current = prefillMessage;
-      setInput(prefillMessage);
-      setTimeout(() => { inputRef.current?.focus(); }, 60);
+      setTimeout(() => { chatInputRef.current?.setText(prefillMessage); chatInputRef.current?.focus(); }, 60);
     }
   }, [prefillMessage]);
   const [loading, setLoading] = useState(false);
@@ -118,7 +120,6 @@ export default function EMDashboard({ rootPath, theme: tk, onStartCodeUnderstand
   const prevMsgLenRef = useRef(0);
   // 2026-08-29: tab 切換保留 scroll — 持續記錄 chat scroll 位置
   const chatScrollTopRef = useRef(0);
-  const composingRef = useRef(false);
   const { t } = useI18n();
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -554,13 +555,59 @@ export default function EMDashboard({ rootPath, theme: tk, onStartCodeUnderstand
   }, [messages]);
 
   // ── Send chat to EM via A2A ──
-  const sendMessage = async () => {
-    const text = input.trim();
-    if (!text || loading) return;
+  // 2026-12-03 Fleming：改吃 ChatInputBar payload（text + 貼圖 + 文字檔），跟其他 chat 一致
+  const sendMessage = async ({ text, images, files }: { text: string; images: PendingImage[]; files: PendingFile[] }) => {
+    const msg = text.trim();
+    if ((!msg && images.length === 0 && files.length === 0) || loading) return;
     if (adStatus?.status === "running") return; // 派工執行中 input 鎖定
-    setInput("");
 
-    const userMsg: ChatMessage = { role: "user", content: text, ts: new Date().toISOString() };
+    // 👁 先上傳 pending 圖 → 換 path（a2a parts 只收 uploads/xxx）
+    let uploadedPaths: string[] = [];
+    if (images.length > 0) {
+      const results = await Promise.all(images.map(async (img) => {
+        try {
+          const r = await fetch(`${API_BASE}/api/uploads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dataUrl: img.dataUrl }) });
+          const j = await r.json();
+          return j.ok ? j.path : null;
+        } catch { return null; }
+      }));
+      uploadedPaths = results.filter(Boolean) as string[];
+    }
+
+    // 📄 上傳 pending 文字檔 → path（失敗 fallback：小檔直接 inline）
+    const INLINE_LIMIT = 8000;
+    let textPart = msg;
+    const fileMeta: { name: string; size: number }[] = [];
+    for (const f of files) {
+      fileMeta.push({ name: f.name, size: f.size });
+      let uploaded: { abs?: string; rel?: string } | null = null;
+      try {
+        const r = await fetch(`${API_BASE}/api/uploads/text`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: stableStringify({ content: f.text, filename: f.name, ruRoot: rootPath }),
+        });
+        const j = await r.json();
+        if (j.ok) uploaded = { abs: j.abs, rel: j.rel };
+      } catch { /* fallback inline */ }
+      const ref = uploaded?.rel || uploaded?.abs;
+      if (f.text.length <= INLINE_LIMIT) {
+        const pathNote = ref ? `\npath: ${ref}（已存檔，可用 read_file 讀取）` : "";
+        textPart += `\n\n[User uploaded file: ${f.name}]${pathNote}\n\`\`\`\n${f.text}\n\`\`\``;
+      } else if (ref) {
+        textPart += `\n\n[User uploaded file: ${f.name} (${f.text.length} chars)]\npath: ${ref}\n(檔案較大未內嵌 — 請用 read_file 讀取完整內容)`;
+      } else {
+        textPart += `\n\n[Upload failed for ${f.name} — 檔案過大且上傳失敗，請提醒使用者重試]`;
+      }
+    }
+    if (!textPart && uploadedPaths.length > 0 && fileMeta.length === 0) textPart = "請看這張圖";
+    if (!textPart && fileMeta.length > 0) textPart = `${t("chat.fileDefaultMsg")}${textPart}`;
+    if (!textPart) return;
+
+    const userMsg: ChatMessage = {
+      role: "user", content: textPart, ts: new Date().toISOString(),
+      ...(uploadedPaths.length > 0 ? { images: uploadedPaths } : {}),
+      ...(fileMeta.length > 0 ? { files: fileMeta } : {}),
+    };
     setMessages(prev => [...prev, userMsg]);
     setLoading(true);
 
@@ -579,9 +626,9 @@ export default function EMDashboard({ rootPath, theme: tk, onStartCodeUnderstand
           jsonrpc: "2.0",
           method: "message/stream",
           params: {
-            message: { role: "user", parts: [{ type: "text", text }] },
+            message: { role: "user", parts: [{ type: "text", text: textPart }, ...uploadedPaths.map(p => ({ type: "image", path: p }))] },
             context: { cwd: rootPath },
-            conversationHistory: [...messages, { role: "user", content: text }].filter(m => !m._thinking),
+            conversationHistory: [...messages, { role: "user", content: textPart }].filter(m => !m._thinking),
             ...(model ? { metadata: { model } } : {}),
           },
           id: `em-chat-${Date.now()}`,
@@ -1314,7 +1361,31 @@ export default function EMDashboard({ rootPath, theme: tk, onStartCodeUnderstand
                   {fmtChatTs(msg.ts) && <span className="text-[10px] text-stone-400 tabular-nums">{fmtChatTs(msg.ts)}</span>}
                 </div>
                 {msg.role === "user" ? (
-                  <span className="inline-block px-3 py-1.5 rounded-2xl text-sm bg-stone-50 text-stone-700 max-w-[80%] whitespace-pre-wrap">{msg.content}</span>
+                  <>
+                    {/* 👁 使用者貼圖縮圖（2026-12-03：EM chat 支援貼圖）*/}
+                    {Array.isArray(msg.images) && msg.images.length > 0 && (
+                      <div className="flex flex-wrap gap-2 mb-1.5">
+                        {msg.images.map((img, ii) => {
+                          const src = img.startsWith("http") || img.startsWith("/") ? img : `${API_BASE}${img.startsWith("/") ? "" : "/api/"}${img}`;
+                          return (
+                            <img key={ii} src={src} alt="" className="w-28 h-28 object-cover rounded-xl border border-stone-200 cursor-pointer hover:opacity-80 transition-opacity"
+                              onClick={() => window.open(img.startsWith("http") || img.startsWith("/") ? img : `${API_BASE}/api/${img}`, "_blank")} />
+                          );
+                        })}
+                      </div>
+                    )}
+                    {Array.isArray(msg.files) && msg.files.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 mb-1.5">
+                        {msg.files.map((f, fi) => (
+                          <span key={fi} className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white border border-stone-200 text-[10px] text-stone-600 max-w-[220px]">
+                            <span>📄</span><span className="truncate" title={f.name}>{f.name}</span>
+                            <span className="text-stone-400 shrink-0">{(f.size / 1024).toFixed(1)}KB</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <span className="inline-block px-3 py-1.5 rounded-2xl text-sm bg-stone-50 text-stone-700 max-w-[80%] whitespace-pre-wrap">{msg.content}</span>
+                  </>
                 ) : (
                   <div className="px-4 py-2.5 rounded-2xl bg-white shadow-sm border border-stone-100 text-sm text-stone-700 leading-relaxed">
                   <MarkdownText>{msg.content}</MarkdownText>
@@ -1418,50 +1489,18 @@ export default function EMDashboard({ rootPath, theme: tk, onStartCodeUnderstand
           </div>
         )}
 
-        {/* Input */}
-        <div className="shrink-0 px-4 py-3 border-t" style={{ borderColor: tk.borderLight }}>
-          <div className="flex items-end gap-2">
-            <textarea
-              ref={inputRef}
-              value={input}
-              onChange={e => setInput(e.target.value)}
-              onCompositionStart={() => { composingRef.current = true; }}
-              onCompositionEnd={() => { composingRef.current = false; }}
-              onKeyDown={e => {
-                if (composingRef.current || e.nativeEvent.isComposing || e.keyCode === 229) return;
-                if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
-              }}
-              disabled={adStatus?.status === "running"}
-              placeholder={adStatus?.status === "running"
-                ? t("emDash.inputLocked")
-                : `跟 ${emProfile.codename || "EM 大總管"}對話，想派工就說一聲（例如「把 tasks 跑一輪」）...`}
-              rows={1}
-              className="flex-1 resize-none rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:opacity-60"
-              style={{ borderColor: tk.borderLight, backgroundColor: tk.bg }}
-            />
-            {adStatus?.status === "running" ? (
-              <button
-                onClick={stopDispatch}
-                disabled={stopAsked}
-                className={cn("px-4 py-2 rounded-lg text-sm font-bold transition-colors shrink-0",
-                  stopAsked ? "bg-stone-300 text-stone-500 cursor-not-allowed" : "bg-red-500 text-white hover:bg-red-600 animate-pulse")}
-              >
-                {stopAsked ? "⏳ 中斷中…" : `⏹ ${t("emDash.interruptBtn")}`}
-              </button>
-            ) : (
-              <button
-                onClick={loading ? stopAgent : sendMessage}
-                disabled={!loading && !input.trim()}
-                className={cn("px-4 py-2 rounded-lg text-sm font-bold transition-colors shrink-0",
-                  loading
-                    ? "bg-red-500 text-white hover:bg-red-600"
-                    : input.trim() ? "bg-amber-600 text-white hover:bg-amber-700" : "bg-stone-200 text-stone-400")}
-              >
-                {loading ? "中斷" : "送出"}
-              </button>
-            )}
-          </div>
-        </div>
+        {/* Input — 共用 ChatInputBar（🖼️ 貼圖 / 📄 上傳檔案 / 自動長高，跟其他 chat 一致）
+            2026-12-03 Fleming：EM 大總管原本自己一支 textarea，沒有貼圖/上傳、也還是固定 1 行 */}
+        <ChatInputBar
+          ref={chatInputRef}
+          accent={tk.accent}
+          loading={loading || adStatus?.status === "running"}
+          onSubmit={sendMessage}
+          onStop={adStatus?.status === "running" ? stopDispatch : stopAgent}
+          placeholder={adStatus?.status === "running"
+            ? t("emDash.inputLocked")
+            : `跟 ${emProfile.codename || "EM 大總管"}對話，想派工就說一聲（例如「把 tasks 跑一輪」）...`}
+        />
       </div>
 
       {/* Auto Dispatch panel removed (feature-first: reports in EM chat) */}
