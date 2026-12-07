@@ -21,7 +21,9 @@ import { useI18n } from "../i18n";
 import AgentSideChat, { type AgentSideChatHandle } from "./AgentSideChat";
 import { useColResize, ColResizer } from "./ColResizer"; // 2026-10-10 Fleming：跟 Handover 同款左右 splitter
 
-const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:4097";
+// 2026-12-07 fix：原本硬編 localhost:4097 — 非 4097 port / 遠端存取時打到別的服務（回 HTML → JSON.parse 爆 Unexpected token '<'）
+// 一律用共用 API_BASE（跟頁面同源自動判斷），與 CodingIDE 其餘 API 一致
+import API_BASE from "../api";
 
 // ── C4 Model（對外連線全景）2026-09-05 ──
 interface C4Model {

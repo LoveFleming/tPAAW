@@ -9,7 +9,9 @@
 
 import { useEffect, useState } from "react";
 
-const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:4097";
+// 2026-12-07 fix：原本硬編 localhost:4097 — 非 4097 port / 遠端存取時打到別的服務（回 HTML → JSON.parse 爆 Unexpected token '<'）
+// 一律用共用 API_BASE（跟頁面同源自動判斷），與 CodingIDE 其餘 API 一致
+import API_BASE from "../api";
 
 export interface RuFeatureLite {
   id: string;

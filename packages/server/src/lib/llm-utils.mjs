@@ -297,6 +297,53 @@ function isRetryableError(err, respStatus) {
   return false;
 }
 
+// ── 回應 body → JSON（含 HTML/錯誤頁偵測）──
+// 2026-12-07 Fleming 報案：CU api-map 出現 "Unexpected token '<' ... is not valid JSON"。
+// 根因：LLM 端點回 2xx 但 body 是 HTML（baseURL 指到網站首頁 / 被代理或防火牆攔截回錯誤頁），
+// 舊碼直接把 body 丟 resp.json() → 拋原生的 JSON.parse SyntaxError，訊息毫無可操作性，
+// 而且錯誤字串不符合 hard error 樣式 → fallback chain 完全不會啟動（整個步驟直接死）。
+// 這裡統一：HTML / 空 body / 壞 JSON 都轉成人看得懂、可行動的錯誤，並標記 code 供上層判斷。
+function _describeHtmlBody(text, resp, url = "") {
+  const ct = String(resp?.headers?.get?.("content-type") || "");
+  const trimmed = String(text || "").trimStart();
+  const title = (String(text || "").match(/<title[^>]*>([\s\S]{0,120}?)<\/title>/i) || [])[1];
+  const head = trimmed.slice(0, 200).replace(/\s+/g, " ");
+  const e = new Error(
+    `LLM API 回 HTML 而非 JSON（HTTP ${resp?.status ?? "?"}${ct ? `, content-type=${ct.split(";")[0]}` : ""}${title ? `, title="${title.trim()}"` : ""}）`
+    + ` — 這個網址不是 OpenAI 相容 API：通常是 providers.json 的 baseURL 設錯（要指到 .../v1 這類 API 根路徑，不是網站首頁），或請求被代理/防火牆攔截回錯誤頁。`
+    + ` 回應開頭：${head}`,
+  );
+  e.code = "HTML_RESPONSE";
+  e.isHtml = true;
+  e.apiUrl = url ? url.replace(/\/v[^/]*$/, "/...") : undefined;
+  return e;
+}
+
+/** 讀 LLM 回應 body 並解析 JSON（HTML/空/壞 JSON 都給可行動錯誤） */
+async function _readJsonBody(resp, url = "") {
+  const text = await resp.text().catch(() => "");
+  const ct = String(resp?.headers?.get?.("content-type") || "").toLowerCase();
+  const trimmed = String(text || "").trimStart();
+  if (ct.includes("text/html") || ct.includes("application/xhtml") || trimmed.startsWith("<")) {
+    throw _describeHtmlBody(text, resp, url);
+  }
+  if (!trimmed) {
+    const e = new Error(`LLM API 回應 body 為空（HTTP ${resp?.status ?? "?"}${ct ? `, content-type=${ct.split(";")[0]}` : ""}）`);
+    e.code = "EMPTY_BODY";
+    throw e;
+  }
+  try {
+    return JSON.parse(text);
+  } catch (parseErr) {
+    const e = new Error(
+      `LLM API 回應不是合法 JSON（HTTP ${resp?.status ?? "?"}${ct ? `, content-type=${ct.split(";")[0]}` : ""}）：${parseErr.message}`
+      + `；前 200 字：${trimmed.slice(0, 200).replace(/\s+/g, " ")}`,
+    );
+    e.code = "INVALID_JSON";
+    throw e;
+  }
+}
+
 // ── AbortController timeout ──
 
 function createTimeoutController(timeoutMs, externalSignal = null) {
@@ -398,9 +445,29 @@ export async function fetchWithRetry(url, options = {}, opts = {}) {
       // clearTimeout + bodyTimeout:0 → resp.json() 挂死永远（z.ai body 停滞时无任何 abort）
       if (opts.readBodyJson) {
         try {
-          const data = await resp.json();
+          let text = "";
+          try { text = await resp.text(); } catch (bodyErr) {
+            clearTimeout(timer);
+            if (userSignal?.aborted) { cleanup(); throw _userAbortError(); }
+            lastError = bodyErr.name === 'AbortError' ? Object.assign(new Error(`Request timeout after ${timeoutMs}ms (body)`), { code: 'TIMEOUT' }) : bodyErr;
+            if (attempt < maxRetries && isRetryableError(lastError)) {
+              const delay = calcBackoff(attempt, baseDelayMs, maxDelayMs);
+              console.warn(`[LLM-Utils] Retry ${attempt + 1}/${maxRetries} in ${delay}ms (body read: ${lastError.message})`);
+              await sleep(delay);
+              continue;
+            }
+            throw lastError;
+          }
           clearTimeout(timer);
-          return { status: resp.status, ok: resp.ok, headers: resp.headers, json: async () => data, text: async () => JSON.stringify(data) };
+          let data = null;
+          try { data = await _readJsonBody({ status: resp.status, headers: resp.headers, text: async () => text }, url); }
+          catch (parseErr) {
+            // 非 2xx 時保留原狀（讓上層產生 "LLM API error <status>: ..." 並可判 hard error → fallback）；
+            // 2xx 卻回 HTML/壞 JSON → 直接拋可行動錯誤（非 retryable，由 fallback 區塊接手）
+            if (resp.ok) throw parseErr;
+            return { status: resp.status, ok: false, headers: resp.headers, json: async () => { throw parseErr; }, text: async () => text };
+          }
+          return { status: resp.status, ok: resp.ok, headers: resp.headers, json: async () => data, text: async () => text };
         } catch (bodyErr) {
           clearTimeout(timer);
           if (userSignal?.aborted) { cleanup(); throw _userAbortError(); }
@@ -676,7 +743,10 @@ export async function callLLMWithRetry(apiUrl, headers, body, opts = {}) {
     const is429 = lastError.message && (lastError.message.includes("429") || lastError.message.includes("Limit Exhausted") || lastError.message.includes("rate"));
     // 2026-09-30 fix：同 agent loop — model 硬錯（400/401/403/404）與 5xx/408（公司 LLM service 常見 502）也進 fallback，不再只限 429
     const isHardErr = lastError.message && /LLM API error [45]\d\d/.test(lastError.message);
-    if (is429 || isHardErr) {
+    // 2026-12-07：HTML 錯誤頁 / 非 JSON body 也要走 fallback（否則 api-map 一個壞端點直接死整步）
+    const isNotJson = lastError.code === "HTML_RESPONSE" || lastError.code === "INVALID_JSON"
+      || (lastError.message && /回 HTML 而非 JSON|不是合法 JSON/.test(lastError.message));
+    if (is429 || isHardErr || isNotJson) {
       for (const fb of fallbacks) {
         console.log(`[callLLMWithRetry] Primary failed (${is429 ? "429 rate-limited" : "hard error"}), trying fallback: ${fb.model} via ${fb.apiUrl.replace(/\/v.*$/, "/...")}`);
         try {
@@ -697,8 +767,7 @@ export async function callLLMWithRetry(apiUrl, headers, body, opts = {}) {
             throw new Error(`LLM API error ${resp.status}: ${errText.slice(0, 500)}`);
           }
 
-          let data;
-          try { data = await resp.json(); } catch (jsonErr) { throw new Error(`Invalid JSON: ${jsonErr.message}`); }
+          const data = await _readJsonBody(resp, fb.apiUrl);
 
           const choice = data.choices?.[0];
           if (!choice) throw new Error('LLM API returned no choices');
