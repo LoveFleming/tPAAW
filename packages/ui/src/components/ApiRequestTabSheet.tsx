@@ -86,6 +86,12 @@ function ApiResponseBody({ body }: { body: string }) {
   );
 }
 
+// ── 收藏身分（Postman 式 Save / Save As）──
+// 2026-12-07 Fleming：存 collection 要跟 Postman 一樣 ——
+//   Save      = 已存過的 request 直接更新原那一筆（不問名稱）
+//   Save As   = 另存新一份（可換 collection / 改名）
+export interface ApiTabSaved { collection: string; payloadId: string; name: string }
+
 // ── 單一 request tab 的完整狀態（Postman 式：每 tab 獨立）──
 interface ApiTab {
   id: string;
@@ -93,20 +99,32 @@ interface ApiTab {
   response: ApiResponse | null; loading: boolean;
   streamContent: string;
   streamInfo: { status: number; statusText: string; contentType: string } | null;
+  /** 已存入 collection 的身分（null = 尚未存過） */
+  saved: ApiTabSaved | null;
+  /** 存檔當下的內容快照 — 用來算「有未存的修改」 */
+  baseline: string | null;
 }
 
 let _tabSeq = 0;
 const newTabId = () => `apitab-${Date.now()}-${++_tabSeq}`;
 
+/** 內容指紋：method + url + headers + body + streamMode（dirty 判斷用） */
+const tabFingerprint = (t: { method: string; url: string; headers: ApiHeader[]; body: string; streamMode: boolean }): string =>
+  JSON.stringify([t.method, t.url, (t.headers || []).map(h => [h.key, h.value, !!h.enabled]), t.body || "", !!t.streamMode]);
+
 const emptyTab = (): ApiTab => ({
   id: newTabId(), method: "GET", url: "",
   headers: [{ key: "Content-Type", value: "application/json", enabled: true }],
   body: "", streamMode: false, response: null, loading: false, streamContent: "", streamInfo: null,
+  saved: null, baseline: null,
 });
 
 /** 外部（左欄 onPick / onLoadPayload）開新 tab 的輸入 */
 export interface ApiTabInput {
   method?: string; url?: string; headers?: ApiHeader[] | any[]; body?: string; streamMode?: boolean;
+  /** 從 collection 載入時帶身分 → 之後按 Save 直接更新這一筆 */
+  saved?: ApiTabSaved | null;
+  name?: string;
 }
 
 export interface ApiRequestTabSheetHandle {
@@ -158,7 +176,9 @@ const ApiRequestTabSheet = forwardRef<ApiRequestTabSheetHandle, Props>(function 
           : [{ key: "Content-Type", value: "application/json", enabled: true }],
         body: input?.body ?? "",
         streamMode: !!input?.streamMode,
+        saved: input?.saved || null,
       };
+      tab.baseline = tab.saved ? tabFingerprint(tab) : null;
       setTabs(prev => [...prev, tab]);
       setActiveTabId(tab.id);
     },
@@ -188,10 +208,60 @@ const ApiRequestTabSheet = forwardRef<ApiRequestTabSheetHandle, Props>(function 
   const [savePayloadName, setSavePayloadName] = useState("");
   const saveColComposingRef = useRef(false); // IME 三層保護
 
-  const doSaveToCollection = async () => {
-    const col = saveColName.trim();
-    const pname = savePayloadName.trim();
-    if (!active || !col || !pname || !active.url) return;
+  const [saveMode, setSaveMode] = useState<"new" | "as">("new"); // save popover 模式
+  const [saveMenuOpen, setSaveMenuOpen] = useState(false);
+  const [colOptions, setColOptions] = useState<string[]>([]);
+  const lastColRef = useRef("");
+
+  /** 目前 tab 有沒有未存的修改（tab 有內容才算） */
+  const isDirty = (t: ApiTab) => {
+    if (!t.url.trim()) return false;
+    if (!t.saved) return true;
+    return t.baseline !== tabFingerprint(t);
+  };
+
+  /** 建議名稱：URL 最後一段 path（Postman 存新 request 的預設名） */
+  const suggestName = (t: ApiTab): string => {
+    try {
+      const u = new URL(t.url);
+      const seg = u.pathname.split("/").filter(Boolean).pop();
+      return seg || u.hostname || "request";
+    } catch { return "request"; }
+  };
+
+  const loadColOptions = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/api-tester/collections?path=${encodeURIComponent(rootPath)}`);
+      const data = await res.json();
+      const names = (data.collections || []).map((c: any) => c.name);
+      setColOptions(names);
+      // 對話框開著但 collection 欄還空 → 預設帶第一個既有 collection（Postman 預設最近用的）
+      if (names.length) setSaveColName(prev => prev.trim() ? prev : names[0]);
+    } catch { /* 靜默：只是 datalist 建議 */ }
+  };
+
+  /** 打開存檔 popover：new = 首次存 / as = 另存新檔 */
+  const openSaveDialog = (mode: "new" | "as") => {
+    if (!active) return;
+    setSaveMode(mode);
+    setSaveMenuOpen(false);
+    setSaveColOpen(true);
+    if (mode === "as" && active.saved) {
+      setSaveColName(active.saved.collection);
+      setSavePayloadName(`${active.saved.name} copy`);
+    } else {
+      setSaveColName(active.saved?.collection || lastColRef.current || colOptions[0] || "");
+      setSavePayloadName(active.saved?.name || suggestName(active));
+    }
+    loadColOptions();
+  };
+
+  /** 送存（id 有值 = 更新原那一筆；沒有 = 新增） */
+  const persistToCollection = async (opts: { collection: string; name: string; id?: string; silentOk?: boolean }): Promise<boolean> => {
+    const t = tabs.find(x => x.id === activeId);
+    const col = opts.collection.trim();
+    const pname = opts.name.trim();
+    if (!t || !col || !pname || !t.url) return false;
     try {
       const res = await fetch(`${API_BASE}/api/api-tester/collections`, {
         method: "POST",
@@ -199,12 +269,41 @@ const ApiRequestTabSheet = forwardRef<ApiRequestTabSheetHandle, Props>(function 
         body: JSON.stringify({
           collection: col,
           path: rootPath, // RU-scoped collections
-          payload: { name: pname, method: active.method, url: active.url, headers: active.headers, body: active.body, streamMode: active.streamMode },
+          payload: {
+            ...(opts.id ? { id: opts.id } : {}),
+            name: pname, method: t.method, url: t.url, headers: t.headers, body: t.body, streamMode: t.streamMode,
+          },
         }),
       });
-      if (res.ok) { setSaveColOpen(false); setSavePayloadName(""); uiAlert(tt("apiTester.saved")); onCollectionsSaved?.(); }
-      else uiAlertError(tt("apiTester.saveFailed"));
-    } catch { uiAlertError(tt("apiTester.saveFailed")); }
+      const data = await res.json().catch(() => ({} as any));
+      if (!res.ok || !data?.ok) {
+        uiAlertError(data?.error || tt("apiTester.saveFailed"));
+        return false;
+      }
+      const savedItem = (data.payloads || [])[0] || {};
+      const identity: ApiTabSaved = { collection: col, payloadId: savedItem.id || opts.id || "", name: pname };
+      updateTab(t.id, { saved: identity, baseline: tabFingerprint(t) });
+      lastColRef.current = col;
+      setSaveColOpen(false);
+      if (!opts.silentOk) uiAlert(savedItem.updated ? tt("apiTester.savedUpdated") : tt("apiTester.saved"));
+      else uiAlert(tt("apiTester.savedUpdated"));
+      onCollectionsSaved?.();
+      return true;
+    } catch { uiAlertError(tt("apiTester.saveFailed")); return false; }
+  };
+
+  /** Postman Save：已存過的直接更新，沒存過才開對話框 */
+  const doSave = () => {
+    if (!active || !active.url) return;
+    if (active.saved) void persistToCollection({ collection: active.saved.collection, name: active.saved.name, id: active.saved.payloadId, silentOk: true });
+    else openSaveDialog("new");
+  };
+
+  /** popover 裡的存檔（new / as 都由它送） */
+  const doSaveToCollection = async () => {
+    const id = saveMode === "as" ? undefined : (active?.saved && saveColName.trim() === active.saved.collection ? active.saved.payloadId : undefined);
+    const ok = await persistToCollection({ collection: saveColName, name: savePayloadName, id });
+    if (ok) setSavePayloadName("");
   };
 
   // ═══════════════════════════════════════════════
@@ -299,6 +398,8 @@ const ApiRequestTabSheet = forwardRef<ApiRequestTabSheetHandle, Props>(function 
           const isActive = t.id === active.id;
           const color = METHOD_COLORS[t.method] || "#78716c";
           const sp = shortPath(t.url) || "(empty)";
+          const label = t.saved?.name || sp;
+          const dirty = isDirty(t);
           return (
             <div key={t.id}
               onClick={() => setActiveTabId(t.id)}
@@ -306,7 +407,8 @@ const ApiRequestTabSheet = forwardRef<ApiRequestTabSheetHandle, Props>(function 
               style={{ borderColor: tk.borderLight, marginBottom: "-1px" }}
               data-testid="api-request-tab">
               <span className="text-[9px] font-bold px-1 py-0.5 rounded text-white shrink-0" style={{ backgroundColor: color }}>{t.method}</span>
-              <span className="font-mono text-stone-600 truncate" title={t.url || tt("apiTester.tabEmptyTitle")}>{sp.length > 18 ? `…${sp.slice(-17)}` : sp}</span>
+              <span className="font-mono text-stone-600 truncate" title={`${t.saved ? `📁 ${t.saved.collection} / ` : ""}${t.url || tt("apiTester.tabEmptyTitle")}`}>{label.length > 18 ? `…${label.slice(-17)}` : label}</span>
+              {dirty && <span className="text-amber-500 text-[10px] leading-none shrink-0" title={tt("apiTester.unsavedBadge")}>●</span>}
               {t.loading && <span className="text-[9px] animate-pulse shrink-0">⏳</span>}
               {tabs.length > 1 && (
                 <button onClick={e => { e.stopPropagation(); closeTab(t.id); }}
@@ -329,18 +431,40 @@ const ApiRequestTabSheet = forwardRef<ApiRequestTabSheetHandle, Props>(function 
         <div className="flex items-center gap-2">
           <span className="text-xs font-bold text-stone-500">🌐 API Tester</span>
           <span className="flex-1" />
-          <div className="relative">
-            <button onClick={() => setSaveColOpen(v => !v)} className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-600 hover:bg-amber-200 font-bold" title={tt("apiTester.saveToCollection")}>
-              💾+
+          <div className="relative flex items-center">
+            {/* Postman 式存檔：主鈕 Save（已存過直接更新） + ▾ 另存新檔 */}
+            <button onClick={doSave} disabled={!active.url.trim()}
+              className="text-xs pl-2 pr-1.5 py-0.5 rounded-l-full bg-amber-100 text-amber-700 hover:bg-amber-200 font-bold disabled:opacity-40"
+              title={tt("apiTester.saveHint")} data-testid="api-save-btn">
+              {isDirty(active) ? <span className="text-amber-600">●</span> : null} 💾 {tt("apiTester.save")}
             </button>
-            {/* 存入 Collection popover */}
+            <button onClick={() => setSaveMenuOpen(v => !v)} disabled={!active.url.trim()}
+              className="text-xs px-1.5 py-0.5 rounded-r-full bg-amber-100 text-amber-700 hover:bg-amber-200 font-bold disabled:opacity-40 border-l border-amber-200"
+              title={tt("apiTester.saveAs")} data-testid="api-save-menu">▾</button>
+            {saveMenuOpen && active.url.trim() && (
+              <div className="absolute right-0 top-full mt-1 w-44 bg-white rounded-lg shadow-xl border py-1 z-50" style={{ borderColor: tk.borderInput }}>
+                <button onClick={() => openSaveDialog("as")} className="w-full text-left text-xs px-3 py-1.5 hover:bg-amber-50 text-stone-600">
+                  💾+ {tt("apiTester.saveAs")}
+                </button>
+                {active.saved && (
+                  <div className="px-3 py-1 text-[10px] text-stone-400 border-t mt-1" style={{ borderColor: tk.borderLight }}>
+                    {tt("apiTester.currentSavedAt")}📁 {active.saved.collection} / {active.saved.name}
+                  </div>
+                )}
+              </div>
+            )}
+            {/* 存檔 popover（首次存 / 另存新檔共用） */}
             {saveColOpen && (
-              <div className="absolute right-0 top-full mt-1 w-64 bg-white rounded-lg shadow-xl border p-2 space-y-1.5 z-50" style={{ borderColor: tk.borderInput }}>
-                <div className="text-xs font-bold text-stone-500">{tt("apiTester.saveToCollection")}</div>
+              <div className="absolute right-0 top-full mt-1 w-64 bg-white rounded-lg shadow-xl border p-2 space-y-1.5 z-50" style={{ borderColor: tk.borderInput }} data-testid="api-save-popover">
+                <div className="text-xs font-bold text-stone-500">{saveMode === "as" ? tt("apiTester.saveAs") : tt("apiTester.saveToCollection")}</div>
                 <input value={saveColName} onChange={e => setSaveColName(e.target.value)}
+                  list="api-collection-options"
                   onCompositionStart={() => { saveColComposingRef.current = true; }}
                   onCompositionEnd={() => { saveColComposingRef.current = false; }}
                   placeholder={tt("apiTester.collectionNamePh")} className="w-full text-xs px-2 py-1 rounded border bg-transparent outline-none focus:border-amber-400" style={{ borderColor: tk.borderInput }} />
+                <datalist id="api-collection-options">
+                  {colOptions.map(c => <option key={c} value={c} />)}
+                </datalist>
                 <input value={savePayloadName} onChange={e => setSavePayloadName(e.target.value)}
                   onCompositionStart={() => { saveColComposingRef.current = true; }}
                   onCompositionEnd={() => { saveColComposingRef.current = false; }}
@@ -349,6 +473,7 @@ const ApiRequestTabSheet = forwardRef<ApiRequestTabSheetHandle, Props>(function 
                     if (e.key === "Enter") { e.preventDefault(); await doSaveToCollection(); }
                   }}
                   placeholder={tt("apiTester.payloadNamePh")} className="w-full text-xs px-2 py-1 rounded border bg-transparent outline-none focus:border-amber-400" style={{ borderColor: tk.borderInput }} />
+                <div className="text-[10px] leading-4 text-stone-400">{tt("apiTester.collectionHint")}</div>
                 <div className="flex gap-1.5">
                   <button onClick={doSaveToCollection} disabled={!saveColName.trim() || !savePayloadName.trim() || !active.url}
                     className="flex-1 text-xs px-2 py-1 rounded bg-amber-500 text-white font-bold hover:bg-amber-600 disabled:opacity-40">{tt("apiTester.save")}</button>

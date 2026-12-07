@@ -3002,6 +3002,8 @@ const sendChat = useCallback(async () => {
                         headers: Array.isArray(p.headers) && p.headers.length ? p.headers : [{ key: "Content-Type", value: "application/json", enabled: true }],
                         body: p.body ?? "",
                         streamMode: !!p.streamMode,
+                        saved: p.saved || null,
+                        name: p.name,
                       });
                     }}
                     apiHistory={apiHistory}

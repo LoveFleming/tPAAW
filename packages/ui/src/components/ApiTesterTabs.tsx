@@ -38,7 +38,7 @@ interface Props {
   onPick: (method: string, path: string) => void;
   onOpenFile: (absPath: string) => void;
   onAskAi: (prompt: string) => void;
-  onLoadPayload: (p: { method: string; url: string; headers?: any; body?: string; streamMode?: boolean }) => void;
+  onLoadPayload: (p: { method: string; url: string; headers?: any; body?: string; streamMode?: boolean; saved?: { collection: string; payloadId: string; name: string } | null; name?: string }) => void;
   apiHistory: ApiHistoryItem[];
   onClearHistory: () => void;
   refreshHistory: () => void;
@@ -101,6 +101,9 @@ export default function ApiTesterTabs({
         headers: Array.isArray(p.headers) ? p.headers : [],
         body: typeof p.body === "string" ? p.body : (p.body ? JSON.stringify(p.body, null, 2) : ""),
         streamMode: !!p.streamMode,
+        // 2026-12-07 Postman Save：載入收藏 → tab 帶著身分，按 Save 直接更新同一筆
+        saved: { collection: colName, payloadId: p.id, name: p.name || p.url },
+        name: p.name,
       });
     } catch { /* 靜默 */ }
   };

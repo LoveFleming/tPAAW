@@ -86,29 +86,39 @@ export default async function apiTesterRoute(req, res) {
     const data = _loadCollectionsFor(ru);
     if (!data[colName]) data[colName] = { name: colName, createdAt: new Date().toISOString(), payloads: [] };
     const col = data[colName];
-    const savedIds = [];
+    const savedItems = [];
+    const now = new Date().toISOString();
     for (const p of incoming) {
       const pname = String(p.name || "").trim();
       if (!pname || !p.url) continue; // name + url 必填
-      const normalized = {
-        id: `pl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      // 2026-12-07 Postman Save/Save As：帶 payload.id = 更新既有那筆（改名也保留同一個 id）；
+      // 沒帶 id = 新增（同名才退回舊的「同名覆蓋」行為，避免使用者以為存了新的一份卻被蓋掉）
+      const wantedId = String(p.id || "").trim();
+      let idx = -1;
+      if (wantedId) idx = col.payloads.findIndex(x => x.id === wantedId);
+      if (idx < 0 && !wantedId) idx = col.payloads.findIndex(x => x.name === pname);
+      const fields = {
         name: pname,
         method: String(p.method || "GET").toUpperCase(),
         url: String(p.url),
-        headers: p.headers || [],
+        headers: Array.isArray(p.headers) ? p.headers : [],
         body: p.body !== undefined && p.body !== null ? String(p.body) : "",
         streamMode: !!p.streamMode,
-        createdAt: new Date().toISOString(),
       };
-      const idx = col.payloads.findIndex(x => x.name === pname); // 同名覆蓋
-      if (idx >= 0) { normalized.id = col.payloads[idx].id; normalized.createdAt = col.payloads[idx].createdAt; col.payloads[idx] = normalized; }
-      else col.payloads.push(normalized);
-      savedIds.push(normalized.id);
+      if (idx >= 0) {
+        const prev = col.payloads[idx];
+        col.payloads[idx] = { ...prev, ...fields, updatedAt: now };
+        savedItems.push({ id: prev.id, name: pname, collection: colName, updated: true });
+      } else {
+        const item = { id: `pl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, ...fields, createdAt: now, updatedAt: now };
+        col.payloads.push(item);
+        savedItems.push({ id: item.id, name: pname, collection: colName, updated: false });
+      }
     }
-    col.updatedAt = new Date().toISOString();
+    col.updatedAt = now;
     _saveCollectionsFor(ru, data);
     res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ ok: true, collection: colName, saved: savedIds.length, ids: savedIds }));
+    res.end(JSON.stringify({ ok: true, collection: colName, saved: savedItems.length, ids: savedItems.map(s => s.id), payloads: savedItems }));
     return true;
   }
 
