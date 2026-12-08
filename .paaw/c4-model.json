@@ -1,91 +1,96 @@
 {
-  "scannedAt": "2026-11-28T01:41:07.186Z",
+  "scannedAt": "2026-12-06T16:15:15.429Z",
   "method": "llm-v1",
   "system": {
     "name": "PAAW",
-    "description": "自有程式碼的 Node 應用系統（142 個 source 檔，以 .mjs 為主、含部分 ts/tsx），包含 api/ws server、bridge 與（推測）Vite 前端，並透過 docker-compose 以多 container 形態部署。"
+    "description": "PAAW 是一個 monorepo 形式的自有應用系統（Node/ESM 為主、少量 TS），包含主應用 paaw（HTTP + WebSocket）與 bridge 服務，並透過 bridge 或 PAAW_ES_URL 對外連線。"
   },
   "containers": [
     {
-      "name": "paaw-server",
-      "type": "api",
-      "technology": "Node（ws ^8.20.0, npm）",
-      "description": "主要 api / WebSocket server，聽 port 4097（HTTP）與 4098（WS）。",
+      "name": "paaw",
+      "type": "app",
+      "technology": "Node.js（ESM，104 個 .mjs + 33 個 .ts；ws@^8.20.0）",
+      "description": "主要應用程式，提供 HTTP（port 4097）與 WebSocket（port 4098）服務，搭配 paaw-data 作為資料存放。",
       "evidence": [
-        "compose service paaw: ports 4097, 4098",
-        "Dockerfile EXPOSE 4097",
+        "compose service: paaw (ports 4097, 4098)",
+        "env: PAAW_PORT, PAAW_WS_PORT",
         "deps: ws@^8.20.0 (packages/server/package.json)",
-        "env: PAAW_PORT / PAAW_WS_PORT"
+        "exposedPorts: 4097"
       ]
     },
     {
       "name": "bridge",
-      "type": "worker",
-      "technology": "Node 22 (node:22-slim)",
-      "description": "bridge 服務，聽 port 4100，用 HTTP 與 paaw 內部通訊（host.docker.internal:4100）。",
+      "type": "api",
+      "technology": "node:22-slim (Docker image)",
+      "description": "以 node:22-slim 跑的 bridge 服務，監聽 port 4100，作為 paaw 的橋接端點。",
       "evidence": [
-        "compose service bridge: image node:22-slim, port 4100",
-        "docker-compose.yml:28 → http://host.docker.internal:4100",
+        "compose service: bridge (image node:22-slim, port 4100)",
         "env: BRIDGE_PORT",
-        "scripts: dev:bridge"
+        "uri: http://host.docker.internal:4100 (docker-compose.yml:28)"
       ]
     },
     {
       "name": "paaw-data",
-      "type": "other",
-      "technology": "資料 container（image/ports 未定義）",
-      "description": "compose 內的資料 container，無 port、無 image 定義，推測為共享 volume / 資料載體。",
+      "type": "storage",
+      "technology": "docker volume / data container",
+      "description": "paaw 的資料存放服務（compose 中定義的 paaw-data service，無對外 port）。",
       "evidence": [
-        "compose service paaw-data: image 空, ports 空"
+        "compose service: paaw-data (無 ports)"
       ]
     },
     {
       "name": "web-ui",
       "type": "frontend",
-      "technology": "Vite（推測）+ ts/tsx",
-      "description": "前端 UI（Vite 開發 server），port 由 VITE_PORT 控制；證據為間接（env key 與 scripts dev:ui、tsx 檔案）。",
+      "technology": "Vite（含 3 個 .tsx / React）",
+      "description": "前端 UI（dev 模式由 Vite 提供，scripts 有 dev:ui；具體 port 未在 compose 定義）。",
       "evidence": [
         "env: VITE_PORT",
         "scripts: dev:ui",
-        "srcFilesByExt: tsx=3, ts=32"
+        "srcFilesByExt: tsx=3"
       ]
     }
   ],
   "externalSystems": [
     {
       "name": "Elasticsearch (PAAW_ES_URL)",
-      "type": "db",
-      "technology": "Elasticsearch（由 KEY 命名推斷）",
-      "description": "由 env PAAW_ES_URL 指向的搜尋/儲存引擎；未在 repo 內 compose 定義，屬外部系統。",
+      "type": "other",
+      "technology": "Elasticsearch（依 env key 命名推斷）",
+      "description": "由 PAAW_ES_URL 指向的搜尋/儲存服務，不在 repo 內定義，屬外部系統。",
       "evidence": [
-        "env: PAAW_ES_URL (.env)"
+        "env: PAAW_ES_URL (.env, .env.example)"
       ]
     }
   ],
   "relationships": [
     {
-      "from": "paaw-server",
+      "from": "paaw",
       "to": "bridge",
       "protocol": "http",
-      "description": "server 經 host.docker.internal:4100 呼叫 bridge（docker-compose.yml:28）"
+      "description": "paaw 透過 host.docker.internal:4100 連線到 bridge"
     },
     {
-      "from": "paaw-server",
+      "from": "paaw",
+      "to": "paaw-data",
+      "protocol": "internal",
+      "description": "paaw 使用 paaw-data 存放資料"
+    },
+    {
+      "from": "paaw",
       "to": "Elasticsearch (PAAW_ES_URL)",
-      "protocol": "http/elasticsearch",
-      "description": "連線至 PAAW_ES_URL 指定的 Elasticsearch 例項（用途依 KEY 命名推斷）"
+      "protocol": "http/es",
+      "description": "paaw 連線到 ES_URL 指定的服務（scheme/host 由 env 值決定，值未入庫）"
     },
     {
       "from": "web-ui",
-      "to": "paaw-server",
+      "to": "paaw",
       "protocol": "http/ws",
-      "description": "前端連到 server 的 HTTP 與 WebSocket port（依 scripts dev:ui 與 PAAW_WS_PORT 推斷）"
+      "description": "前端 UI 連到 paaw 的 HTTP 與 WebSocket 服務"
     }
   ],
-  "notes": "僅收集到 ws 一個 manifest 依賴（可能只掃了 packages/server），實際依賴面可能更廣。paaw-data 無 image / port 定義，實際角色（volume 或 sidecar）需看 compose 完整定義。PAAW_ES_URL 只有 KEY 名，ES 是否真為 Elasticsearch 與其版本無法確認；URI host 只有一個（bridge），無外部 API / LLM / cache / queue 證據。web-ui 與 Elasticsearch 兩項為合理推斷而非直接證據。",
+  "notes": "① 依賴 manifest 只收集到 ws（WebSocket framework），未見 db/cache/queue 的外部依賴 — 系統內無正式 DB（PostgreSQL/Redis 等），資料以 compose 內的 paaw-data service 存放。② PAAW_ES_URL 的值未入庫，ES 為依命名推斷，實際 scheme/host 需人工確認。③ compose 中 paaw 未標明 image（可能用 build），且未見 volume 定義細節。④ monorepo 結構（packages/、tests/、migrate script），migrate 暗示某種資料遷移機制但對象不明。⑤ uri 僅有一筆：paaw → bridge (host.docker.internal:4100)，證明容器內程序跨容器連線走 host network。",
   "stats": {
     "containers": 4,
     "external": 1,
-    "relationships": 3
+    "relationships": 4
   }
 }

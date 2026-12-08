@@ -638,7 +638,7 @@
       "file": "tests/unit/em-foreman.test.mjs",
       "line": 0,
       "kind": "function",
-      "async": false
+      "async": true
     },
     {
       "id": "tests/unit/em-foreman.test.mjs:OK_AGENT",
@@ -1044,6 +1044,38 @@
       "id": "tests/unit/page-inventory.test.mjs:mk2",
       "name": "mk2",
       "file": "tests/unit/page-inventory.test.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": false
+    },
+    {
+      "id": "tests/unit/project-crew-retired.test.mjs:cleanDeep",
+      "name": "cleanDeep",
+      "file": "tests/unit/project-crew-retired.test.mjs",
+      "line": 0,
+      "kind": "arrow",
+      "async": false
+    },
+    {
+      "id": "tests/unit/project-crew-retired.test.mjs:readCfg",
+      "name": "readCfg",
+      "file": "tests/unit/project-crew-retired.test.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": false
+    },
+    {
+      "id": "tests/unit/project-crew-retired.test.mjs:writeCfg",
+      "name": "writeCfg",
+      "file": "tests/unit/project-crew-retired.test.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": false
+    },
+    {
+      "id": "tests/unit/project-crew-retired.test.mjs:seedRetired",
+      "name": "seedRetired",
+      "file": "tests/unit/project-crew-retired.test.mjs",
       "line": 0,
       "kind": "function",
       "async": false
@@ -1833,6 +1865,14 @@
       "async": false
     },
     {
+      "id": "tests/unit/ui-chat-attachments.test.ts:file",
+      "name": "file",
+      "file": "tests/unit/ui-chat-attachments.test.ts",
+      "line": 0,
+      "kind": "arrow",
+      "async": false
+    },
+    {
       "id": "tests/unit/usage-report-panel.test.mjs:newAgg",
       "name": "newAgg",
       "file": "tests/unit/usage-report-panel.test.mjs",
@@ -2284,6 +2324,46 @@
       "id": "packages/ui/src/theme.tsx:useTheme",
       "name": "useTheme",
       "file": "packages/ui/src/theme.tsx",
+      "line": 0,
+      "kind": "function",
+      "async": false
+    },
+    {
+      "id": "packages/ui/src/utils/chatAttachments.ts:uploadPendingImages",
+      "name": "uploadPendingImages",
+      "file": "packages/ui/src/utils/chatAttachments.ts",
+      "line": 0,
+      "kind": "function",
+      "async": true
+    },
+    {
+      "id": "packages/ui/src/utils/chatAttachments.ts:buildUploadedFileBlocks",
+      "name": "buildUploadedFileBlocks",
+      "file": "packages/ui/src/utils/chatAttachments.ts",
+      "line": 0,
+      "kind": "function",
+      "async": true
+    },
+    {
+      "id": "packages/ui/src/utils/chatAttachments.ts:composeMessageText",
+      "name": "composeMessageText",
+      "file": "packages/ui/src/utils/chatAttachments.ts",
+      "line": 0,
+      "kind": "function",
+      "async": false
+    },
+    {
+      "id": "packages/ui/src/utils/headerBulk.ts:headersToBulkText",
+      "name": "headersToBulkText",
+      "file": "packages/ui/src/utils/headerBulk.ts",
+      "line": 0,
+      "kind": "function",
+      "async": false
+    },
+    {
+      "id": "packages/ui/src/utils/headerBulk.ts:bulkTextToHeaders",
+      "name": "bulkTextToHeaders",
+      "file": "packages/ui/src/utils/headerBulk.ts",
       "line": 0,
       "kind": "function",
       "async": false
@@ -5481,6 +5561,14 @@
       "async": false
     },
     {
+      "id": "packages/ui/src/components/MermaidBlock.tsx:onMsg",
+      "name": "onMsg",
+      "file": "packages/ui/src/components/MermaidBlock.tsx",
+      "line": 0,
+      "kind": "arrow",
+      "async": false
+    },
+    {
       "id": "packages/ui/src/components/MermaidBlock.tsx:mdPreWithMermaid",
       "name": "mdPreWithMermaid",
       "file": "packages/ui/src/components/MermaidBlock.tsx",
@@ -6372,6 +6460,14 @@
       "id": "packages/ui/src/components/useRuModel.ts:featureNameMap",
       "name": "featureNameMap",
       "file": "packages/ui/src/components/useRuModel.ts",
+      "line": 0,
+      "kind": "function",
+      "async": false
+    },
+    {
+      "id": "packages/ui/src/components/ui/shared.tsx:useAutoGrowTextarea",
+      "name": "useAutoGrowTextarea",
+      "file": "packages/ui/src/components/ui/shared.tsx",
       "line": 0,
       "kind": "function",
       "async": false
@@ -13097,6 +13193,22 @@
       "async": true
     },
     {
+      "id": "packages/server/src/lib/cu-background-watcher.mjs:readCuSchedule",
+      "name": "readCuSchedule",
+      "file": "packages/server/src/lib/cu-background-watcher.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": false
+    },
+    {
+      "id": "packages/server/src/lib/cu-background-watcher.mjs:writeCuSchedule",
+      "name": "writeCuSchedule",
+      "file": "packages/server/src/lib/cu-background-watcher.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": false
+    },
+    {
       "id": "packages/server/src/lib/cu-background-watcher.mjs:_collectProjectRoots",
       "name": "_collectProjectRoots",
       "file": "packages/server/src/lib/cu-background-watcher.mjs",
@@ -13113,24 +13225,48 @@
       "async": false
     },
     {
-      "id": "packages/server/src/lib/cu-background-watcher.mjs:_runFirstCu",
-      "name": "_runFirstCu",
+      "id": "packages/server/src/lib/cu-background-watcher.mjs:_runAiInitial",
+      "name": "_runAiInitial",
       "file": "packages/server/src/lib/cu-background-watcher.mjs",
       "line": 0,
       "kind": "function",
       "async": true
     },
     {
-      "id": "packages/server/src/lib/cu-background-watcher.mjs:_runSweep",
-      "name": "_runSweep",
+      "id": "packages/server/src/lib/cu-background-watcher.mjs:_runDailyFullSweep",
+      "name": "_runDailyFullSweep",
       "file": "packages/server/src/lib/cu-background-watcher.mjs",
       "line": 0,
       "kind": "function",
       "async": true
+    },
+    {
+      "id": "packages/server/src/lib/cu-background-watcher.mjs:_msUntil",
+      "name": "_msUntil",
+      "file": "packages/server/src/lib/cu-background-watcher.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": false
+    },
+    {
+      "id": "packages/server/src/lib/cu-background-watcher.mjs:_arm",
+      "name": "_arm",
+      "file": "packages/server/src/lib/cu-background-watcher.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": false
     },
     {
       "id": "packages/server/src/lib/cu-background-watcher.mjs:startCuBackgroundWatcher",
       "name": "startCuBackgroundWatcher",
+      "file": "packages/server/src/lib/cu-background-watcher.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": false
+    },
+    {
+      "id": "packages/server/src/lib/cu-background-watcher.mjs:rearmCuBackgroundWatcher",
+      "name": "rearmCuBackgroundWatcher",
       "file": "packages/server/src/lib/cu-background-watcher.mjs",
       "line": 0,
       "kind": "function",
@@ -14038,7 +14174,7 @@
       "file": "packages/server/src/lib/em-orchestrator.mjs",
       "line": 0,
       "kind": "function",
-      "async": false
+      "async": true
     },
     {
       "id": "packages/server/src/lib/em-orchestrator.mjs:_stopRequested",
@@ -16009,6 +16145,30 @@
       "async": false
     },
     {
+      "id": "packages/server/src/lib/paaw-agent-exec.mjs:_norm",
+      "name": "_norm",
+      "file": "packages/server/src/lib/paaw-agent-exec.mjs",
+      "line": 0,
+      "kind": "arrow",
+      "async": false
+    },
+    {
+      "id": "packages/server/src/lib/paaw-agent-exec.mjs:miscRedirect",
+      "name": "miscRedirect",
+      "file": "packages/server/src/lib/paaw-agent-exec.mjs",
+      "line": 0,
+      "kind": "arrow",
+      "async": false
+    },
+    {
+      "id": "packages/server/src/lib/paaw-agent-exec.mjs:miscFallback",
+      "name": "miscFallback",
+      "file": "packages/server/src/lib/paaw-agent-exec.mjs",
+      "line": 0,
+      "kind": "arrow",
+      "async": false
+    },
+    {
       "id": "packages/server/src/lib/paaw-agent-exec.mjs:writeDenialReason",
       "name": "writeDenialReason",
       "file": "packages/server/src/lib/paaw-agent-exec.mjs",
@@ -17051,6 +17211,14 @@
     {
       "id": "packages/server/src/lib/project-crew.mjs:syncUpdatedGlobalCrews",
       "name": "syncUpdatedGlobalCrews",
+      "file": "packages/server/src/lib/project-crew.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": false
+    },
+    {
+      "id": "packages/server/src/lib/project-crew.mjs:syncRetiredGlobalCrews",
+      "name": "syncRetiredGlobalCrews",
       "file": "packages/server/src/lib/project-crew.mjs",
       "line": 0,
       "kind": "function",
@@ -19231,6 +19399,86 @@
       "line": 0,
       "kind": "function",
       "async": true
+    },
+    {
+      "id": "packages/server/src/lib/task-source.mjs:_ru",
+      "name": "_ru",
+      "file": "packages/server/src/lib/task-source.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": false
+    },
+    {
+      "id": "packages/server/src/lib/task-source.mjs:ensureTasksDbFirst",
+      "name": "ensureTasksDbFirst",
+      "file": "packages/server/src/lib/task-source.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": false
+    },
+    {
+      "id": "packages/server/src/lib/task-source.mjs:getTasksPayload",
+      "name": "getTasksPayload",
+      "file": "packages/server/src/lib/task-source.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": false
+    },
+    {
+      "id": "packages/server/src/lib/task-source.mjs:getTasksArray",
+      "name": "getTasksArray",
+      "file": "packages/server/src/lib/task-source.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": false
+    },
+    {
+      "id": "packages/server/src/lib/task-store.mjs:withTaskFileLock",
+      "name": "withTaskFileLock",
+      "file": "packages/server/src/lib/task-store.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": false
+    },
+    {
+      "id": "packages/server/src/lib/task-store.mjs:tasksFilePath",
+      "name": "tasksFilePath",
+      "file": "packages/server/src/lib/task-store.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": false
+    },
+    {
+      "id": "packages/server/src/lib/task-store.mjs:readTasksStrict",
+      "name": "readTasksStrict",
+      "file": "packages/server/src/lib/task-store.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": true
+    },
+    {
+      "id": "packages/server/src/lib/task-store.mjs:mutateTasks",
+      "name": "mutateTasks",
+      "file": "packages/server/src/lib/task-store.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": true
+    },
+    {
+      "id": "packages/server/src/lib/task-store.mjs:writeTasksSafe",
+      "name": "writeTasksSafe",
+      "file": "packages/server/src/lib/task-store.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": true
+    },
+    {
+      "id": "packages/server/src/lib/task-store.mjs:nextTaskId",
+      "name": "nextTaskId",
+      "file": "packages/server/src/lib/task-store.mjs",
+      "line": 0,
+      "kind": "function",
+      "async": false
     },
     {
       "id": "packages/server/src/lib/temp-janitor.mjs:matchesTempPattern",
@@ -22993,6 +23241,52 @@
       "type": "direct"
     },
     {
+      "caller": "tests/unit/project-crew-retired.test.mjs:cleanDeep",
+      "callee": "Array.isArray",
+      "type": "method",
+      "resolved": false
+    },
+    {
+      "caller": "tests/unit/project-crew-retired.test.mjs:cleanDeep",
+      "callee": "o.map",
+      "type": "method",
+      "resolved": false
+    },
+    {
+      "caller": "tests/unit/project-crew-retired.test.mjs:cleanDeep",
+      "callee": "Object.fromEntries",
+      "type": "method",
+      "resolved": false
+    },
+    {
+      "caller": "tests/unit/project-crew-retired.test.mjs:cleanDeep",
+      "callee": "Object.entries(o).filter(([k]) => !k.startsWith(\"_\")).map",
+      "type": "chained",
+      "resolved": false
+    },
+    {
+      "caller": "tests/unit/project-crew-retired.test.mjs:cleanDeep",
+      "callee": "Object.entries(o).filter",
+      "type": "chained",
+      "resolved": false
+    },
+    {
+      "caller": "tests/unit/project-crew-retired.test.mjs:cleanDeep",
+      "callee": "Object.entries",
+      "type": "method",
+      "resolved": false
+    },
+    {
+      "caller": "tests/unit/project-crew-retired.test.mjs:cleanDeep",
+      "callee": "packages/server/src/lib/paaw-agent-exec.mjs:startsWith",
+      "type": "method"
+    },
+    {
+      "caller": "tests/unit/project-crew-retired.test.mjs:cleanDeep",
+      "callee": "tests/unit/project-crew-retired.test.mjs:cleanDeep",
+      "type": "direct"
+    },
+    {
       "caller": "tests/unit/project-md-spec.test.mjs:fakeLLM",
       "callee": "messages[0].content.match",
       "type": "chained",
@@ -25413,56 +25707,26 @@
     },
     {
       "caller": "packages/ui/src/pages/ChatView.tsx:handleSend",
-      "callee": "Promise.all",
-      "type": "method",
-      "resolved": false
-    },
-    {
-      "caller": "packages/ui/src/pages/ChatView.tsx:handleSend",
-      "callee": "sending.map",
-      "type": "method",
-      "resolved": false
-    },
-    {
-      "caller": "packages/ui/src/pages/ChatView.tsx:handleSend",
-      "callee": "fetch",
+      "callee": "uploadPendingImages",
       "type": "direct",
       "resolved": false
     },
     {
       "caller": "packages/ui/src/pages/ChatView.tsx:handleSend",
-      "callee": "JSON.stringify",
-      "type": "method",
-      "resolved": false
-    },
-    {
-      "caller": "packages/ui/src/pages/ChatView.tsx:handleSend",
-      "callee": "r.json",
-      "type": "method",
-      "resolved": false
-    },
-    {
-      "caller": "packages/ui/src/pages/ChatView.tsx:handleSend",
-      "callee": "results.filter",
-      "type": "method",
-      "resolved": false
-    },
-    {
-      "caller": "packages/ui/src/pages/ChatView.tsx:handleSend",
-      "callee": "fetch",
+      "callee": "buildUploadedFileBlocks",
       "type": "direct",
       "resolved": false
     },
     {
       "caller": "packages/ui/src/pages/ChatView.tsx:handleSend",
-      "callee": "JSON.stringify",
-      "type": "method",
+      "callee": "composeMessageText",
+      "type": "direct",
       "resolved": false
     },
     {
       "caller": "packages/ui/src/pages/ChatView.tsx:handleSend",
-      "callee": "r.json",
-      "type": "method",
+      "callee": "tt",
+      "type": "direct",
       "resolved": false
     },
     {
@@ -30453,38 +30717,8 @@
     },
     {
       "caller": "packages/ui/src/components/AgentConsole.tsx:handleChatSend",
-      "callee": "Promise.all",
-      "type": "method",
-      "resolved": false
-    },
-    {
-      "caller": "packages/ui/src/components/AgentConsole.tsx:handleChatSend",
-      "callee": "pendingImages.map",
-      "type": "method",
-      "resolved": false
-    },
-    {
-      "caller": "packages/ui/src/components/AgentConsole.tsx:handleChatSend",
-      "callee": "fetch",
+      "callee": "uploadPendingImages",
       "type": "direct",
-      "resolved": false
-    },
-    {
-      "caller": "packages/ui/src/components/AgentConsole.tsx:handleChatSend",
-      "callee": "JSON.stringify",
-      "type": "method",
-      "resolved": false
-    },
-    {
-      "caller": "packages/ui/src/components/AgentConsole.tsx:handleChatSend",
-      "callee": "r.json",
-      "type": "method",
-      "resolved": false
-    },
-    {
-      "caller": "packages/ui/src/components/AgentConsole.tsx:handleChatSend",
-      "callee": "results.filter",
-      "type": "method",
       "resolved": false
     },
     {
@@ -32592,13 +32826,31 @@
     },
     {
       "caller": "packages/ui/src/components/EMDashboard.tsx:sendMessage",
-      "callee": "input.trim",
+      "callee": "text.trim",
       "type": "method",
       "resolved": false
     },
     {
       "caller": "packages/ui/src/components/EMDashboard.tsx:sendMessage",
-      "callee": "setInput",
+      "callee": "uploadPendingImages",
+      "type": "direct",
+      "resolved": false
+    },
+    {
+      "caller": "packages/ui/src/components/EMDashboard.tsx:sendMessage",
+      "callee": "buildUploadedFileBlocks",
+      "type": "direct",
+      "resolved": false
+    },
+    {
+      "caller": "packages/ui/src/components/EMDashboard.tsx:sendMessage",
+      "callee": "composeMessageText",
+      "type": "direct",
+      "resolved": false
+    },
+    {
+      "caller": "packages/ui/src/components/EMDashboard.tsx:sendMessage",
+      "callee": "t",
       "type": "direct",
       "resolved": false
     },
@@ -32646,7 +32898,13 @@
     },
     {
       "caller": "packages/ui/src/components/EMDashboard.tsx:sendMessage",
-      "callee": "[...messages, { role: \"user\", content: text }].filter",
+      "callee": "uploadedPaths.map",
+      "type": "method",
+      "resolved": false
+    },
+    {
+      "caller": "packages/ui/src/components/EMDashboard.tsx:sendMessage",
+      "callee": "[...messages, { role: \"user\", content: textPart }].filter",
       "type": "chained",
       "resolved": false
     },
@@ -33729,6 +33987,24 @@
     {
       "caller": "packages/ui/src/components/MermaidBlock.tsx:renameReserved",
       "callee": "SEQ_RESERVED.test",
+      "type": "method",
+      "resolved": false
+    },
+    {
+      "caller": "packages/ui/src/components/MermaidBlock.tsx:onMsg",
+      "callee": "setHeight",
+      "type": "direct",
+      "resolved": false
+    },
+    {
+      "caller": "packages/ui/src/components/MermaidBlock.tsx:onMsg",
+      "callee": "Math.min",
+      "type": "method",
+      "resolved": false
+    },
+    {
+      "caller": "packages/ui/src/components/MermaidBlock.tsx:onMsg",
+      "callee": "Math.max",
       "type": "method",
       "resolved": false
     },
@@ -41992,6 +42268,102 @@
       "type": "direct"
     },
     {
+      "caller": "packages/server/src/lib/paaw-agent-exec.mjs:_norm",
+      "callee": "String(p).replace",
+      "type": "method",
+      "resolved": false
+    },
+    {
+      "caller": "packages/server/src/lib/paaw-agent-exec.mjs:_norm",
+      "callee": "String",
+      "type": "direct",
+      "resolved": false
+    },
+    {
+      "caller": "packages/server/src/lib/paaw-agent-exec.mjs:miscRedirect",
+      "callee": "packages/server/src/lib/paaw-agent-exec.mjs:_norm",
+      "type": "direct"
+    },
+    {
+      "caller": "packages/server/src/lib/paaw-agent-exec.mjs:miscRedirect",
+      "callee": "packages/server/src/lib/paaw-agent-exec.mjs:_norm",
+      "type": "direct"
+    },
+    {
+      "caller": "packages/server/src/lib/paaw-agent-exec.mjs:miscRedirect",
+      "callee": "packages/server/src/lib/paaw-agent-exec.mjs:startsWith",
+      "type": "method"
+    },
+    {
+      "caller": "packages/server/src/lib/paaw-agent-exec.mjs:miscRedirect",
+      "callee": "norm.slice",
+      "type": "method",
+      "resolved": false
+    },
+    {
+      "caller": "packages/server/src/lib/paaw-agent-exec.mjs:miscRedirect",
+      "callee": "rel.includes",
+      "type": "method",
+      "resolved": false
+    },
+    {
+      "caller": "packages/server/src/lib/paaw-agent-exec.mjs:miscRedirect",
+      "callee": "packages/server/src/lib/paaw-agent-exec.mjs:startsWith",
+      "type": "method"
+    },
+    {
+      "caller": "packages/server/src/lib/paaw-agent-exec.mjs:miscRedirect",
+      "callee": "packages/server/src/routes/shared.mjs:existsSync",
+      "type": "direct"
+    },
+    {
+      "caller": "packages/server/src/lib/paaw-agent-exec.mjs:miscRedirect",
+      "callee": "packages/server/src/routes/shared.mjs:join",
+      "type": "direct"
+    },
+    {
+      "caller": "packages/server/src/lib/paaw-agent-exec.mjs:miscFallback",
+      "callee": "packages/server/src/lib/paaw-agent-exec.mjs:_norm",
+      "type": "direct"
+    },
+    {
+      "caller": "packages/server/src/lib/paaw-agent-exec.mjs:miscFallback",
+      "callee": "packages/server/src/lib/paaw-agent-exec.mjs:_norm",
+      "type": "direct"
+    },
+    {
+      "caller": "packages/server/src/lib/paaw-agent-exec.mjs:miscFallback",
+      "callee": "packages/server/src/lib/paaw-agent-exec.mjs:startsWith",
+      "type": "method"
+    },
+    {
+      "caller": "packages/server/src/lib/paaw-agent-exec.mjs:miscFallback",
+      "callee": "norm.slice",
+      "type": "method",
+      "resolved": false
+    },
+    {
+      "caller": "packages/server/src/lib/paaw-agent-exec.mjs:miscFallback",
+      "callee": "rel.includes",
+      "type": "method",
+      "resolved": false
+    },
+    {
+      "caller": "packages/server/src/lib/paaw-agent-exec.mjs:miscFallback",
+      "callee": "packages/server/src/routes/shared.mjs:join",
+      "type": "direct"
+    },
+    {
+      "caller": "packages/server/src/lib/paaw-agent-exec.mjs:miscFallback",
+      "callee": "packages/server/src/routes/shared.mjs:existsSync",
+      "type": "direct"
+    },
+    {
+      "caller": "packages/server/src/lib/paaw-agent-exec.mjs:miscFallback",
+      "callee": "packages/server/src/routes/shared.mjs:existsSync",
+      "type": "direct"
+    },
+    {
       "caller": "packages/server/src/lib/paaw-agent-exec.mjs:writeDenialReason",
       "callee": "s.replace",
       "type": "method",
@@ -45251,6 +45623,8 @@
       "packages/server/src/lib/evidence-by-api.mjs:tryMatch",
       "packages/server/src/lib/feature-map-v2.mjs:_topDirs",
       "packages/server/src/lib/feature-map-v2.mjs:partPath",
+      "packages/server/src/lib/paaw-agent-exec.mjs:miscRedirect",
+      "packages/server/src/lib/paaw-agent-exec.mjs:miscFallback",
       "packages/server/src/lib/paaw-agent-exec.mjs:searchDir",
       "packages/server/src/lib/paaw-agent-exec.mjs:fmt",
       "packages/server/src/lib/paaw-agent-exec.mjs:fmt",
@@ -45293,8 +45667,6 @@
       "packages/ui/src/pages/ChatView.tsx:createNewChat",
       "packages/ui/src/pages/ChatView.tsx:saveMessages",
       "packages/ui/src/pages/ChatView.tsx:handleSend",
-      "packages/ui/src/pages/ChatView.tsx:handleSend",
-      "packages/ui/src/pages/ChatView.tsx:handleSend",
       "packages/ui/src/pages/CodingIDE.tsx:saveRuInfo",
       "packages/ui/src/pages/CodingIDE.tsx:runAiAdjust",
       "packages/ui/src/pages/CodingIDE.tsx:poll",
@@ -45322,7 +45694,6 @@
       "packages/ui/src/pages/SkillsPage.tsx:handleSave",
       "packages/ui/src/pages/SkillsPage.tsx:handleImportSkill",
       "packages/ui/src/pages/StarterKitsSettings.tsx:upload",
-      "packages/ui/src/components/AgentConsole.tsx:handleChatSend",
       "packages/ui/src/components/AgentConsole.tsx:handleInterrupt",
       "packages/ui/src/components/ApiRequestTabSheet.tsx:doSaveToCollection",
       "packages/ui/src/components/ApiRequestTabSheet.tsx:sendApiRequest",
@@ -45653,6 +46024,7 @@
       "packages/server/src/lib/evidence-by-api.mjs:_normLower",
       "packages/server/src/lib/feature-map-v2.mjs:partPath",
       "packages/server/src/lib/feature-registry.mjs:_norm",
+      "packages/server/src/lib/paaw-agent-exec.mjs:_norm",
       "packages/server/src/lib/paaw-agent-exec.mjs:resolveInBases",
       "packages/server/src/lib/paaw-agent-exec.mjs:rel",
       "packages/server/src/lib/paaw-agent-exec.mjs:norm",
@@ -45712,6 +46084,105 @@
     "reset": [
       "tests/unit/nextjs-parallel-routes-template.test.mjs:errorComponent"
     ],
+    "Array.isArray": [
+      "tests/unit/project-crew-retired.test.mjs:cleanDeep",
+      "packages/ui/src/pages/CodingIDE.tsx:poll",
+      "packages/ui/src/pages/SettingsPage.tsx:loadAlwaysApprovals",
+      "packages/ui/src/components/ApiTesterTabs.tsx:loadPayloadDetail",
+      "packages/server/src/tools/index.mjs:_secOnEvent",
+      "packages/server/src/routes/coding-helpers.mjs:walk",
+      "packages/server/src/routes/coding-trouble.mjs:handle",
+      "packages/server/src/routes/coding-trouble.mjs:handle",
+      "packages/server/src/routes/coding-trouble.mjs:handle",
+      "packages/server/src/routes/release-unit.mjs:_loadRuRegistry",
+      "packages/server/src/routes/skills-api.mjs:scanSkillsDir",
+      "packages/server/src/routes/skills-api.mjs:scanSkillsDir",
+      "packages/server/src/routes/skills-api.mjs:scanSkillsDir",
+      "packages/server/src/lib/c4-model-scan.mjs:_evidence",
+      "packages/server/src/lib/cu-background-watcher.mjs:readList",
+      "packages/server/src/lib/feature-map-v2.mjs:_arr",
+      "packages/server/src/lib/paaw-agent-loop.mjs:_countImages",
+      "packages/server/src/lib/paaw-agent-loop.mjs:_previewMsg",
+      "packages/server/src/lib/project-crew.mjs:push"
+    ],
+    "o.map": [
+      "tests/unit/project-crew-retired.test.mjs:cleanDeep"
+    ],
+    "Object.fromEntries": [
+      "tests/unit/project-crew-retired.test.mjs:cleanDeep"
+    ],
+    "Object.entries(o).filter(([k]) => !k.startsWith(\"_\")).map": [
+      "tests/unit/project-crew-retired.test.mjs:cleanDeep"
+    ],
+    "Object.entries(o).filter": [
+      "tests/unit/project-crew-retired.test.mjs:cleanDeep"
+    ],
+    "Object.entries": [
+      "tests/unit/project-crew-retired.test.mjs:cleanDeep",
+      "tests/unit/server-actions-form-template.test.mjs:makeValidator",
+      "tests/unit/server-actions-form-template.test.mjs:makeFormData",
+      "packages/ui/src/pages/CronJobsPage.tsx:openEdit"
+    ],
+    "packages/server/src/lib/paaw-agent-exec.mjs:startsWith": [
+      "tests/unit/project-crew-retired.test.mjs:cleanDeep",
+      "scripts/check-sandbox.mjs:inside",
+      "scripts/check-sandbox.mjs:inside",
+      "scripts/pack.mjs:skipAsset",
+      "packages/ui/src/pages/ChatView.tsx:handleSend",
+      "packages/ui/src/pages/SettingsPage.tsx:sideLabel",
+      "packages/ui/src/pages/SettingsPage.tsx:sideLabel",
+      "packages/ui/src/pages/SkillBuilder.tsx:handleTest",
+      "packages/ui/src/pages/SkillsPage.tsx:updateInput",
+      "packages/ui/src/components/ChatMessages.tsx:markdownComponents",
+      "packages/ui/src/components/ChatMessages.tsx:markdownComponents",
+      "packages/ui/src/components/EMDashboard.tsx:sendMessage",
+      "packages/ui/src/components/EMDashboard.tsx:sendMessage",
+      "packages/ui/src/components/EMDashboard.tsx:readSSE",
+      "packages/ui/src/components/git/GitDiffView.tsx:isRu",
+      "packages/server/src/tools/index.mjs:isAbsPath",
+      "packages/server/src/routes/coding-releases.mjs:walk",
+      "packages/server/src/routes/coding-releases.mjs:build",
+      "packages/server/src/routes/coding-releases.mjs:walk",
+      "packages/server/src/routes/release-unit.mjs:withinDir",
+      "packages/server/src/lib/c4-model-scan.mjs:scanDirForEnv",
+      "packages/server/src/lib/c4-model-scan.mjs:scanDirForEnv",
+      "packages/server/src/lib/e2e-inventory.mjs:walk",
+      "packages/server/src/lib/evidence-by-api.mjs:build",
+      "packages/server/src/lib/evidence-by-api.mjs:walk",
+      "packages/server/src/lib/evidence-by-api.mjs:segPattern",
+      "packages/server/src/lib/evidence-by-api.mjs:tryMatch",
+      "packages/server/src/lib/paaw-agent-exec.mjs:resolvePath",
+      "packages/server/src/lib/paaw-agent-exec.mjs:miscRedirect",
+      "packages/server/src/lib/paaw-agent-exec.mjs:miscRedirect",
+      "packages/server/src/lib/paaw-agent-exec.mjs:miscFallback",
+      "packages/server/src/lib/paaw-agent-exec.mjs:writeDenialReason",
+      "packages/server/src/lib/paaw-agent-exec.mjs:writeDenialReason",
+      "packages/server/src/lib/paaw-agent-exec.mjs:writeDenialReason",
+      "packages/server/src/lib/paaw-agent-exec.mjs:writeDenialReason",
+      "packages/server/src/lib/paaw-agent-exec.mjs:writeDenialReason",
+      "packages/server/src/lib/paaw-agent-exec.mjs:isPathAllowed",
+      "packages/server/src/lib/paaw-agent-exec.mjs:isPathAllowed",
+      "packages/server/src/lib/paaw-agent-exec.mjs:isPathAllowed",
+      "packages/server/src/lib/paaw-agent-exec.mjs:isPathAllowed",
+      "packages/server/src/lib/paaw-agent-exec.mjs:rel",
+      "packages/server/src/lib/paaw-sandbox.mjs:inside",
+      "packages/server/src/lib/page-inventory.mjs:walk",
+      "packages/server/src/lib/page-inventory.mjs:walk",
+      "packages/server/src/lib/project-md.mjs:isTerm",
+      "packages/server/src/lib/project-md.mjs:isTerm",
+      "packages/server/src/lib/project-md.mjs:isTerm",
+      "packages/server/src/lib/project-md.mjs:isTerm",
+      "packages/server/src/lib/release-diff.mjs:_stripFence",
+      "packages/server/src/lib/release-evidence-snapshot.mjs:build",
+      "packages/server/src/lib/release-evidence-snapshot.mjs:walk",
+      "packages/server/src/lib/release-requests.mjs:notTraceable",
+      "packages/server/src/lib/skill-suggest.mjs:walk",
+      "packages/server/src/lib/temp-janitor.mjs:walk",
+      "packages/server/src/lib/test-runner.mjs:skip"
+    ],
+    "tests/unit/project-crew-retired.test.mjs:cleanDeep": [
+      "tests/unit/project-crew-retired.test.mjs:cleanDeep"
+    ],
     "messages[0].content.match": [
       "tests/unit/project-md-spec.test.mjs:fakeLLM",
       "tests/unit/project-md-spec.test.mjs:flaky"
@@ -45770,11 +46241,6 @@
     ],
     "rr.checklist.find": [
       "tests/unit/release-requests-delta.test.mjs:item"
-    ],
-    "Object.entries": [
-      "tests/unit/server-actions-form-template.test.mjs:makeValidator",
-      "tests/unit/server-actions-form-template.test.mjs:makeFormData",
-      "packages/ui/src/pages/CronJobsPage.tsx:openEdit"
     ],
     "check": [
       "tests/unit/server-actions-form-template.test.mjs:makeValidator"
@@ -45894,6 +46360,7 @@
       "packages/ui/src/components/ApiRequestTabSheet.tsx:closeTab",
       "packages/ui/src/components/ApiRequestTabSheet.tsx:onMove",
       "packages/ui/src/components/ColResizer.tsx:onMove",
+      "packages/ui/src/components/MermaidBlock.tsx:onMsg",
       "packages/ui/src/components/browser/BrowserPanel.tsx:hScrollToRatio",
       "packages/ui/src/components/browser/BrowserPanel.tsx:onHScrollbarTrack",
       "packages/ui/src/components/browser/BrowserPanel.tsx:onHScrollbarGrab",
@@ -45913,6 +46380,7 @@
       "packages/ui/src/pages/CodingIDE.tsx:onMove",
       "packages/ui/src/components/ApiRequestTabSheet.tsx:onMove",
       "packages/ui/src/components/ColResizer.tsx:onMove",
+      "packages/ui/src/components/MermaidBlock.tsx:onMsg",
       "packages/ui/src/components/UsageReportPanel.tsx:agentColor",
       "packages/ui/src/components/browser/BrowserPanel.tsx:scrollbarThumbSize",
       "packages/ui/src/components/browser/BrowserPanel.tsx:hScrollbarThumbSize",
@@ -45995,59 +46463,6 @@
       "scripts/check-sandbox.mjs:info",
       "packages/server/src/lib/browser-executor.mjs:step",
       "packages/server/src/lib/paaw-agent-exec.mjs:searchDir"
-    ],
-    "packages/server/src/lib/paaw-agent-exec.mjs:startsWith": [
-      "scripts/check-sandbox.mjs:inside",
-      "scripts/check-sandbox.mjs:inside",
-      "scripts/pack.mjs:skipAsset",
-      "packages/ui/src/pages/ChatView.tsx:handleSend",
-      "packages/ui/src/pages/SettingsPage.tsx:sideLabel",
-      "packages/ui/src/pages/SettingsPage.tsx:sideLabel",
-      "packages/ui/src/pages/SkillBuilder.tsx:handleTest",
-      "packages/ui/src/pages/SkillsPage.tsx:updateInput",
-      "packages/ui/src/components/ChatMessages.tsx:markdownComponents",
-      "packages/ui/src/components/ChatMessages.tsx:markdownComponents",
-      "packages/ui/src/components/EMDashboard.tsx:sendMessage",
-      "packages/ui/src/components/EMDashboard.tsx:sendMessage",
-      "packages/ui/src/components/EMDashboard.tsx:readSSE",
-      "packages/ui/src/components/git/GitDiffView.tsx:isRu",
-      "packages/server/src/tools/index.mjs:isAbsPath",
-      "packages/server/src/routes/coding-releases.mjs:walk",
-      "packages/server/src/routes/coding-releases.mjs:build",
-      "packages/server/src/routes/coding-releases.mjs:walk",
-      "packages/server/src/routes/release-unit.mjs:withinDir",
-      "packages/server/src/lib/c4-model-scan.mjs:scanDirForEnv",
-      "packages/server/src/lib/c4-model-scan.mjs:scanDirForEnv",
-      "packages/server/src/lib/e2e-inventory.mjs:walk",
-      "packages/server/src/lib/evidence-by-api.mjs:build",
-      "packages/server/src/lib/evidence-by-api.mjs:walk",
-      "packages/server/src/lib/evidence-by-api.mjs:segPattern",
-      "packages/server/src/lib/evidence-by-api.mjs:tryMatch",
-      "packages/server/src/lib/paaw-agent-exec.mjs:resolvePath",
-      "packages/server/src/lib/paaw-agent-exec.mjs:writeDenialReason",
-      "packages/server/src/lib/paaw-agent-exec.mjs:writeDenialReason",
-      "packages/server/src/lib/paaw-agent-exec.mjs:writeDenialReason",
-      "packages/server/src/lib/paaw-agent-exec.mjs:writeDenialReason",
-      "packages/server/src/lib/paaw-agent-exec.mjs:writeDenialReason",
-      "packages/server/src/lib/paaw-agent-exec.mjs:isPathAllowed",
-      "packages/server/src/lib/paaw-agent-exec.mjs:isPathAllowed",
-      "packages/server/src/lib/paaw-agent-exec.mjs:isPathAllowed",
-      "packages/server/src/lib/paaw-agent-exec.mjs:isPathAllowed",
-      "packages/server/src/lib/paaw-agent-exec.mjs:rel",
-      "packages/server/src/lib/paaw-sandbox.mjs:inside",
-      "packages/server/src/lib/page-inventory.mjs:walk",
-      "packages/server/src/lib/page-inventory.mjs:walk",
-      "packages/server/src/lib/project-md.mjs:isTerm",
-      "packages/server/src/lib/project-md.mjs:isTerm",
-      "packages/server/src/lib/project-md.mjs:isTerm",
-      "packages/server/src/lib/project-md.mjs:isTerm",
-      "packages/server/src/lib/release-diff.mjs:_stripFence",
-      "packages/server/src/lib/release-evidence-snapshot.mjs:build",
-      "packages/server/src/lib/release-evidence-snapshot.mjs:walk",
-      "packages/server/src/lib/release-requests.mjs:notTraceable",
-      "packages/server/src/lib/skill-suggest.mjs:walk",
-      "packages/server/src/lib/temp-janitor.mjs:walk",
-      "packages/server/src/lib/test-runner.mjs:skip"
     ],
     "execSandboxed": [
       "scripts/check-sandbox.mjs:run"
@@ -46354,8 +46769,6 @@
       "packages/ui/src/pages/ChatView.tsx:deleteChat",
       "packages/ui/src/pages/ChatView.tsx:saveMessages",
       "packages/ui/src/pages/ChatView.tsx:handleSend",
-      "packages/ui/src/pages/ChatView.tsx:handleSend",
-      "packages/ui/src/pages/ChatView.tsx:handleSend",
       "packages/ui/src/pages/CodingIDE.tsx:saveRuInfo",
       "packages/ui/src/pages/CodingIDE.tsx:runAiAdjust",
       "packages/ui/src/pages/CodingIDE.tsx:poll",
@@ -46404,7 +46817,6 @@
       "packages/ui/src/pages/StarterKitsSettings.tsx:upload",
       "packages/ui/src/pages/StarterKitsSettings.tsx:remove",
       "packages/ui/src/pages/StarterKitsSettings.tsx:toggleFiles",
-      "packages/ui/src/components/AgentConsole.tsx:handleChatSend",
       "packages/ui/src/components/ApiRequestTabSheet.tsx:doSaveToCollection",
       "packages/ui/src/components/ApiRequestTabSheet.tsx:sendApiRequest",
       "packages/ui/src/components/ApiRequestTabSheet.tsx:sendApiRequest",
@@ -46678,6 +47090,7 @@
       "packages/ui/src/pages/ChatView.tsx:handleSend",
       "packages/ui/src/pages/ChatView.tsx:handleSend",
       "packages/ui/src/pages/ChatView.tsx:handleSend",
+      "packages/ui/src/pages/ChatView.tsx:handleSend",
       "packages/ui/src/pages/OnboardingPage.tsx:handleFinish",
       "packages/ui/src/pages/ProjectBoard.tsx:deleteProject",
       "packages/ui/src/pages/ProjectBoard.tsx:deleteCategory",
@@ -46707,8 +47120,6 @@
       "packages/ui/src/pages/AppPool.tsx:loadApps",
       "packages/ui/src/pages/AppPool.tsx:handleUnpublish",
       "packages/ui/src/pages/AppPool.tsx:handleDelete",
-      "packages/ui/src/pages/ChatView.tsx:handleSend",
-      "packages/ui/src/pages/ChatView.tsx:handleSend",
       "packages/ui/src/pages/CronJobsPage.tsx:reload",
       "packages/ui/src/pages/CronJobsPage.tsx:reload",
       "packages/ui/src/pages/CronJobsPage.tsx:reload",
@@ -46718,7 +47129,6 @@
       "packages/ui/src/pages/SettingsPage.tsx:loadAlwaysApprovals",
       "packages/ui/src/pages/SettingsPage.tsx:revokeApproval",
       "packages/ui/src/pages/StarterKitsSettings.tsx:upload",
-      "packages/ui/src/components/AgentConsole.tsx:handleChatSend",
       "packages/ui/src/components/ConsoleLogView.tsx:poll",
       "packages/ui/src/components/EMDashboard.tsx:sendMessage",
       "packages/ui/src/components/EMDashboard.tsx:readSSE",
@@ -47201,18 +47611,18 @@
     "(overrideText ?? \"\").trim": [
       "packages/ui/src/pages/ChatView.tsx:handleSend"
     ],
-    "Promise.all": [
+    "uploadPendingImages": [
       "packages/ui/src/pages/ChatView.tsx:handleSend",
       "packages/ui/src/components/AgentConsole.tsx:handleChatSend",
-      "packages/ui/src/components/ReleaseManagerPanel.tsx:refreshReleaseInfo",
-      "packages/server/src/routes/coding-trouble.mjs:handle"
+      "packages/ui/src/components/EMDashboard.tsx:sendMessage"
     ],
-    "sending.map": [
-      "packages/ui/src/pages/ChatView.tsx:handleSend"
-    ],
-    "results.filter": [
+    "buildUploadedFileBlocks": [
       "packages/ui/src/pages/ChatView.tsx:handleSend",
-      "packages/ui/src/components/AgentConsole.tsx:handleChatSend"
+      "packages/ui/src/components/EMDashboard.tsx:sendMessage"
+    ],
+    "composeMessageText": [
+      "packages/ui/src/pages/ChatView.tsx:handleSend",
+      "packages/ui/src/components/EMDashboard.tsx:sendMessage"
     ],
     "packages/ui/src/pages/ChatView.tsx:saveMessages": [
       "packages/ui/src/pages/ChatView.tsx:handleSend",
@@ -47451,26 +47861,6 @@
     ],
     "String(st.error).slice": [
       "packages/ui/src/pages/CodingIDE.tsx:poll"
-    ],
-    "Array.isArray": [
-      "packages/ui/src/pages/CodingIDE.tsx:poll",
-      "packages/ui/src/pages/SettingsPage.tsx:loadAlwaysApprovals",
-      "packages/ui/src/components/ApiTesterTabs.tsx:loadPayloadDetail",
-      "packages/server/src/tools/index.mjs:_secOnEvent",
-      "packages/server/src/routes/coding-helpers.mjs:walk",
-      "packages/server/src/routes/coding-trouble.mjs:handle",
-      "packages/server/src/routes/coding-trouble.mjs:handle",
-      "packages/server/src/routes/coding-trouble.mjs:handle",
-      "packages/server/src/routes/release-unit.mjs:_loadRuRegistry",
-      "packages/server/src/routes/skills-api.mjs:scanSkillsDir",
-      "packages/server/src/routes/skills-api.mjs:scanSkillsDir",
-      "packages/server/src/routes/skills-api.mjs:scanSkillsDir",
-      "packages/server/src/lib/c4-model-scan.mjs:_evidence",
-      "packages/server/src/lib/cu-background-watcher.mjs:readList",
-      "packages/server/src/lib/feature-map-v2.mjs:_arr",
-      "packages/server/src/lib/paaw-agent-loop.mjs:_countImages",
-      "packages/server/src/lib/paaw-agent-loop.mjs:_previewMsg",
-      "packages/server/src/lib/project-crew.mjs:push"
     ],
     "_reModels.map": [
       "packages/ui/src/pages/CodingIDE.tsx:poll"
@@ -47933,6 +48323,7 @@
       "packages/ui/src/components/CodeReviewBoardPanel.tsx:decisionBadge",
       "packages/ui/src/components/CodeReviewBoardPanel.tsx:meetingCard",
       "packages/ui/src/components/DispatchReports.tsx:handleDelete",
+      "packages/ui/src/components/EMDashboard.tsx:sendMessage",
       "packages/ui/src/components/EMDashboard.tsx:confirmEMPlan",
       "packages/ui/src/components/EMDashboard.tsx:stopDispatch",
       "packages/ui/src/components/HandoverPanel.tsx:docSection",
@@ -48576,9 +48967,6 @@
       "packages/ui/src/components/AgentConsole.tsx:handleChatSend",
       "packages/ui/src/components/AgentConsole.tsx:handleChatSend"
     ],
-    "pendingImages.map": [
-      "packages/ui/src/components/AgentConsole.tsx:handleChatSend"
-    ],
     "packages/ui/src/components/EMDashboard.tsx:sendMessage": [
       "packages/ui/src/components/AgentConsole.tsx:handleChatSend"
     ],
@@ -49014,10 +49402,7 @@
       "packages/ui/src/components/EMDashboard.tsx:saveEmConfig",
       "packages/ui/src/components/EMDashboard.tsx:resetEmConfig"
     ],
-    "input.trim": [
-      "packages/ui/src/components/EMDashboard.tsx:sendMessage"
-    ],
-    "setInput": [
+    "text.trim": [
       "packages/ui/src/components/EMDashboard.tsx:sendMessage"
     ],
     "setEmToolLog": [
@@ -49034,7 +49419,10 @@
       "packages/ui/src/components/EMDashboard.tsx:sendMessage",
       "packages/ui/src/components/EMDashboard.tsx:sendMessage"
     ],
-    "[...messages, { role: \"user\", content: text }].filter": [
+    "uploadedPaths.map": [
+      "packages/ui/src/components/EMDashboard.tsx:sendMessage"
+    ],
+    "[...messages, { role: \"user\", content: textPart }].filter": [
       "packages/ui/src/components/EMDashboard.tsx:sendMessage"
     ],
     "line.slice(7).trim": [
@@ -49221,6 +49609,9 @@
     "SEQ_RESERVED.test": [
       "packages/ui/src/components/MermaidBlock.tsx:renameReserved"
     ],
+    "setHeight": [
+      "packages/ui/src/components/MermaidBlock.tsx:onMsg"
+    ],
     "packages/ui/src/components/ModelSelector.tsx:ensurePrefsLoaded": [
       "packages/ui/src/components/ModelSelector.tsx:load"
     ],
@@ -49359,6 +49750,10 @@
     "setRiRefreshing": [
       "packages/ui/src/components/ReleaseManagerPanel.tsx:refreshReleaseInfo",
       "packages/ui/src/components/ReleaseManagerPanel.tsx:refreshReleaseInfo"
+    ],
+    "Promise.all": [
+      "packages/ui/src/components/ReleaseManagerPanel.tsx:refreshReleaseInfo",
+      "packages/server/src/routes/coding-trouble.mjs:handle"
     ],
     "fetchRrOptions": [
       "packages/ui/src/components/ReleaseManagerPanel.tsx:refreshReleaseInfo",
@@ -50271,6 +50666,9 @@
       "packages/server/src/routes/coding.mjs:loadProjectPrompt",
       "packages/server/src/routes/coding.mjs:loadProjectPrompt",
       "packages/server/src/lib/code-intelligence.mjs:loadJson",
+      "packages/server/src/lib/paaw-agent-exec.mjs:miscRedirect",
+      "packages/server/src/lib/paaw-agent-exec.mjs:miscFallback",
+      "packages/server/src/lib/paaw-agent-exec.mjs:miscFallback",
       "packages/server/src/lib/paaw-agent-exec.mjs:_checkBoundary",
       "packages/server/src/lib/paaw-agent-exec.mjs:resolveInBases",
       "packages/server/src/lib/paaw-agent-exec.mjs:readDoc",
@@ -50817,6 +51215,7 @@
     "String(p).replace": [
       "packages/server/src/lib/code-graph.mjs:isBarrel",
       "packages/server/src/lib/crosscut-concepts.mjs:norm",
+      "packages/server/src/lib/paaw-agent-exec.mjs:_norm",
       "packages/server/src/lib/paaw-agent-exec.mjs:resolveInBases"
     ],
     "edges.get": [
@@ -51199,6 +51598,21 @@
     "/^[A-Za-z]:[\\\\/]/.test": [
       "packages/server/src/lib/paaw-agent-exec.mjs:resolvePath"
     ],
+    "packages/server/src/lib/paaw-agent-exec.mjs:_norm": [
+      "packages/server/src/lib/paaw-agent-exec.mjs:miscRedirect",
+      "packages/server/src/lib/paaw-agent-exec.mjs:miscRedirect",
+      "packages/server/src/lib/paaw-agent-exec.mjs:miscFallback",
+      "packages/server/src/lib/paaw-agent-exec.mjs:miscFallback"
+    ],
+    "norm.slice": [
+      "packages/server/src/lib/paaw-agent-exec.mjs:miscRedirect",
+      "packages/server/src/lib/paaw-agent-exec.mjs:miscFallback",
+      "packages/server/src/lib/paaw-agent-exec.mjs:resolveInBases"
+    ],
+    "rel.includes": [
+      "packages/server/src/lib/paaw-agent-exec.mjs:miscRedirect",
+      "packages/server/src/lib/paaw-agent-exec.mjs:miscFallback"
+    ],
     "packages/server/src/lib/paaw-agent-exec.mjs:norm": [
       "packages/server/src/lib/paaw-agent-exec.mjs:writeDenialReason",
       "packages/server/src/lib/paaw-agent-exec.mjs:writeDenialReason",
@@ -51304,9 +51718,6 @@
       "packages/server/src/lib/paaw-agent-exec.mjs:resolveInBases"
     ],
     "norm.slice(firstSeg.length).replace": [
-      "packages/server/src/lib/paaw-agent-exec.mjs:resolveInBases"
-    ],
-    "norm.slice": [
       "packages/server/src/lib/paaw-agent-exec.mjs:resolveInBases"
     ],
     "stat.isDirectory": [
@@ -52097,6 +52508,16 @@
       "packages/server/src/routes/shared.mjs:join",
       "packages/server/src/routes/shared.mjs:writeFileSync"
     ],
+    "tests/unit/project-crew-retired.test.mjs:cleanDeep": [
+      "Array.isArray",
+      "o.map",
+      "Object.fromEntries",
+      "Object.entries(o).filter(([k]) => !k.startsWith(\"_\")).map",
+      "Object.entries(o).filter",
+      "Object.entries",
+      "packages/server/src/lib/paaw-agent-exec.mjs:startsWith",
+      "tests/unit/project-crew-retired.test.mjs:cleanDeep"
+    ],
     "tests/unit/project-md-spec.test.mjs:fakeLLM": [
       "messages[0].content.match"
     ],
@@ -52685,15 +53106,10 @@
     ],
     "packages/ui/src/pages/ChatView.tsx:handleSend": [
       "(overrideText ?? \"\").trim",
-      "Promise.all",
-      "sending.map",
-      "fetch",
-      "JSON.stringify",
-      "r.json",
-      "results.filter",
-      "fetch",
-      "JSON.stringify",
-      "r.json",
+      "uploadPendingImages",
+      "buildUploadedFileBlocks",
+      "composeMessageText",
+      "tt",
       "new Date().toISOString",
       "tt",
       "new Date().toISOString",
@@ -53736,12 +54152,7 @@
     ],
     "packages/ui/src/components/AgentConsole.tsx:handleChatSend": [
       "chatInput.trim",
-      "Promise.all",
-      "pendingImages.map",
-      "fetch",
-      "JSON.stringify",
-      "r.json",
-      "results.filter",
+      "uploadPendingImages",
       "packages/ui/src/components/EMDashboard.tsx:sendMessage",
       "chatInput.trim",
       "setChatInput",
@@ -54208,8 +54619,11 @@
       "uiAlertError"
     ],
     "packages/ui/src/components/EMDashboard.tsx:sendMessage": [
-      "input.trim",
-      "setInput",
+      "text.trim",
+      "uploadPendingImages",
+      "buildUploadedFileBlocks",
+      "composeMessageText",
+      "t",
       "new Date().toISOString",
       "setMessages",
       "setLoading",
@@ -54217,7 +54631,8 @@
       "setEmAction",
       "fetch",
       "stableStringify",
-      "[...messages, { role: \"user\", content: text }].filter",
+      "uploadedPaths.map",
+      "[...messages, { role: \"user\", content: textPart }].filter",
       "Date.now",
       "res.body.getReader",
       "reader.read",
@@ -54448,6 +54863,11 @@
     ],
     "packages/ui/src/components/MermaidBlock.tsx:renameReserved": [
       "SEQ_RESERVED.test"
+    ],
+    "packages/ui/src/components/MermaidBlock.tsx:onMsg": [
+      "setHeight",
+      "Math.min",
+      "Math.max"
     ],
     "packages/ui/src/components/ModelSelector.tsx:load": [
       "packages/ui/src/components/ModelSelector.tsx:ensurePrefsLoaded",
@@ -56350,6 +56770,30 @@
       "/^[A-Za-z]:[\\\\/]/.test",
       "packages/server/src/routes/shared.mjs:resolve"
     ],
+    "packages/server/src/lib/paaw-agent-exec.mjs:_norm": [
+      "String(p).replace",
+      "String"
+    ],
+    "packages/server/src/lib/paaw-agent-exec.mjs:miscRedirect": [
+      "packages/server/src/lib/paaw-agent-exec.mjs:_norm",
+      "packages/server/src/lib/paaw-agent-exec.mjs:_norm",
+      "packages/server/src/lib/paaw-agent-exec.mjs:startsWith",
+      "norm.slice",
+      "rel.includes",
+      "packages/server/src/lib/paaw-agent-exec.mjs:startsWith",
+      "packages/server/src/routes/shared.mjs:existsSync",
+      "packages/server/src/routes/shared.mjs:join"
+    ],
+    "packages/server/src/lib/paaw-agent-exec.mjs:miscFallback": [
+      "packages/server/src/lib/paaw-agent-exec.mjs:_norm",
+      "packages/server/src/lib/paaw-agent-exec.mjs:_norm",
+      "packages/server/src/lib/paaw-agent-exec.mjs:startsWith",
+      "norm.slice",
+      "rel.includes",
+      "packages/server/src/routes/shared.mjs:join",
+      "packages/server/src/routes/shared.mjs:existsSync",
+      "packages/server/src/routes/shared.mjs:existsSync"
+    ],
     "packages/server/src/lib/paaw-agent-exec.mjs:writeDenialReason": [
       "s.replace",
       "packages/server/src/lib/paaw-agent-exec.mjs:norm",
@@ -57132,9 +57576,9 @@
     ]
   },
   "stats": {
-    "totalFunctions": 2838,
-    "totalCalls": 3856,
-    "resolvedCalls": 664,
-    "unresolvedCalls": 3192
+    "totalFunctions": 2869,
+    "totalCalls": 3879,
+    "resolvedCalls": 678,
+    "unresolvedCalls": 3201
   }
 }

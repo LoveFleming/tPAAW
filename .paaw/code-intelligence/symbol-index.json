@@ -845,7 +845,7 @@
       "name": "seedTask",
       "file": "tests/unit/em-foreman.test.mjs",
       "kind": "function",
-      "async": false,
+      "async": true,
       "params": "(root, overrides = {})",
       "callCount": 0
     },
@@ -1357,6 +1357,42 @@
       "kind": "function",
       "async": false,
       "params": "(root, p, c)",
+      "callCount": 0
+    },
+    {
+      "type": "function",
+      "name": "cleanDeep",
+      "file": "tests/unit/project-crew-retired.test.mjs",
+      "kind": "arrow",
+      "async": false,
+      "params": "(o)",
+      "callCount": 8
+    },
+    {
+      "type": "function",
+      "name": "readCfg",
+      "file": "tests/unit/project-crew-retired.test.mjs",
+      "kind": "function",
+      "async": false,
+      "params": "(dir)",
+      "callCount": 0
+    },
+    {
+      "type": "function",
+      "name": "writeCfg",
+      "file": "tests/unit/project-crew-retired.test.mjs",
+      "kind": "function",
+      "async": false,
+      "params": "(dir, cfg)",
+      "callCount": 0
+    },
+    {
+      "type": "function",
+      "name": "seedRetired",
+      "file": "tests/unit/project-crew-retired.test.mjs",
+      "kind": "function",
+      "async": false,
+      "params": "(id, { customized = false } = {})",
       "callCount": 0
     },
     {
@@ -2267,6 +2303,15 @@
     },
     {
       "type": "function",
+      "name": "file",
+      "file": "tests/unit/ui-chat-attachments.test.ts",
+      "kind": "arrow",
+      "async": false,
+      "params": "(text: string, name = \"a.txt\")",
+      "callCount": 0
+    },
+    {
+      "type": "function",
       "name": "newAgg",
       "file": "tests/unit/usage-report-panel.test.mjs",
       "kind": "arrow",
@@ -3147,6 +3192,107 @@
     },
     {
       "type": "function",
+      "name": "uploadPendingImages",
+      "file": "packages/ui/src/utils/chatAttachments.ts",
+      "kind": "function",
+      "async": true,
+      "params": "(images: PendingImage[], opts?: ChatUploadOptions)",
+      "callCount": 0
+    },
+    {
+      "type": "function",
+      "name": "buildUploadedFileBlocks",
+      "file": "packages/ui/src/utils/chatAttachments.ts",
+      "kind": "function",
+      "async": true,
+      "params": "(\n  files: PendingFile[],\n  opts?: ChatUploadOptions,\n)",
+      "callCount": 0
+    },
+    {
+      "type": "function",
+      "name": "composeMessageText",
+      "file": "packages/ui/src/utils/chatAttachments.ts",
+      "kind": "function",
+      "async": false,
+      "params": "(\n  typed: string,\n  { uploadedPaths, fileBlocks, fileMeta, defaultFileMsg }: {\n    uploadedPaths: string[];\n    fileBlocks: string;\n    fileMeta: { name: string; size: number }[];\n    defaultFileMsg: string;\n  },\n)",
+      "callCount": 0
+    },
+    {
+      "type": "export",
+      "name": "INLINE_FILE_LIMIT",
+      "file": "packages/ui/src/utils/chatAttachments.ts",
+      "kind": "variable",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "ChatUploadOptions",
+      "file": "packages/ui/src/utils/chatAttachments.ts",
+      "kind": "type",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "uploadPendingImages",
+      "file": "packages/ui/src/utils/chatAttachments.ts",
+      "kind": "function",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "buildUploadedFileBlocks",
+      "file": "packages/ui/src/utils/chatAttachments.ts",
+      "kind": "function",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "composeMessageText",
+      "file": "packages/ui/src/utils/chatAttachments.ts",
+      "kind": "function",
+      "isDefault": false
+    },
+    {
+      "type": "function",
+      "name": "headersToBulkText",
+      "file": "packages/ui/src/utils/headerBulk.ts",
+      "kind": "function",
+      "async": false,
+      "params": "(headers: BulkHeader[])",
+      "callCount": 0
+    },
+    {
+      "type": "function",
+      "name": "bulkTextToHeaders",
+      "file": "packages/ui/src/utils/headerBulk.ts",
+      "kind": "function",
+      "async": false,
+      "params": "(text: string)",
+      "callCount": 0
+    },
+    {
+      "type": "export",
+      "name": "BulkHeader",
+      "file": "packages/ui/src/utils/headerBulk.ts",
+      "kind": "type",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "headersToBulkText",
+      "file": "packages/ui/src/utils/headerBulk.ts",
+      "kind": "function",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "bulkTextToHeaders",
+      "file": "packages/ui/src/utils/headerBulk.ts",
+      "kind": "function",
+      "isDefault": false
+    },
+    {
+      "type": "function",
       "name": "fmtTime",
       "file": "packages/ui/src/utils/index.ts",
       "kind": "function",
@@ -3981,7 +4127,7 @@
       "kind": "arrow",
       "async": true,
       "params": "(overrideText?: string, imgs?: PendingImage[], fts?: PendingFile[])",
-      "callCount": 95
+      "callCount": 90
     },
     {
       "type": "function",
@@ -6079,7 +6225,7 @@
       "kind": "arrow",
       "async": true,
       "params": "()",
-      "callCount": 11
+      "callCount": 6
     },
     {
       "type": "function",
@@ -6472,6 +6618,20 @@
       "name": "tryFormatJson",
       "file": "packages/ui/src/components/ApiRequestTabSheet.tsx",
       "kind": "function",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "headersToBulkText",
+      "file": "packages/ui/src/components/ApiRequestTabSheet.tsx",
+      "kind": "named",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "bulkTextToHeaders",
+      "file": "packages/ui/src/components/ApiRequestTabSheet.tsx",
+      "kind": "named",
       "isDefault": false
     },
     {
@@ -7607,8 +7767,8 @@
       "file": "packages/ui/src/components/EMDashboard.tsx",
       "kind": "arrow",
       "async": true,
-      "params": "()",
-      "callCount": 56
+      "params": "({ text, images, files }: { text: string; images: PendingImage[]; files: PendingFile[] })",
+      "callCount": 60
     },
     {
       "type": "function",
@@ -8390,6 +8550,15 @@
     },
     {
       "type": "function",
+      "name": "onMsg",
+      "file": "packages/ui/src/components/MermaidBlock.tsx",
+      "kind": "arrow",
+      "async": false,
+      "params": "(e: MessageEvent)",
+      "callCount": 3
+    },
+    {
+      "type": "function",
       "name": "mdPreWithMermaid",
       "file": "packages/ui/src/components/MermaidBlock.tsx",
       "kind": "function",
@@ -8400,6 +8569,13 @@
     {
       "type": "export",
       "name": "MermaidBlock",
+      "file": "packages/ui/src/components/MermaidBlock.tsx",
+      "kind": "variable",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "HtmlPreviewBlock",
       "file": "packages/ui/src/components/MermaidBlock.tsx",
       "kind": "variable",
       "isDefault": false
@@ -9762,6 +9938,15 @@
     },
     {
       "type": "function",
+      "name": "useAutoGrowTextarea",
+      "file": "packages/ui/src/components/ui/shared.tsx",
+      "kind": "function",
+      "async": false,
+      "params": "(value: string, opts?: { minPx?: number; maxPx?: number; ref?: React.MutableRefObject<HTMLTextAreaElement | null> })",
+      "callCount": 0
+    },
+    {
+      "type": "function",
       "name": "Card",
       "file": "packages/ui/src/components/ui/shared.tsx",
       "kind": "function",
@@ -9801,6 +9986,13 @@
       "name": "cn",
       "file": "packages/ui/src/components/ui/shared.tsx",
       "kind": "named",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "useAutoGrowTextarea",
+      "file": "packages/ui/src/components/ui/shared.tsx",
+      "kind": "function",
       "isDefault": false
     },
     {
@@ -23059,6 +23251,24 @@
     },
     {
       "type": "function",
+      "name": "readCuSchedule",
+      "file": "packages/server/src/lib/cu-background-watcher.mjs",
+      "kind": "function",
+      "async": false,
+      "params": "()",
+      "callCount": 0
+    },
+    {
+      "type": "function",
+      "name": "writeCuSchedule",
+      "file": "packages/server/src/lib/cu-background-watcher.mjs",
+      "kind": "function",
+      "async": false,
+      "params": "(cfg)",
+      "callCount": 0
+    },
+    {
+      "type": "function",
       "name": "_collectProjectRoots",
       "file": "packages/server/src/lib/cu-background-watcher.mjs",
       "kind": "function",
@@ -23077,19 +23287,37 @@
     },
     {
       "type": "function",
-      "name": "_runFirstCu",
+      "name": "_runAiInitial",
       "file": "packages/server/src/lib/cu-background-watcher.mjs",
       "kind": "function",
       "async": true,
-      "params": "(root)",
+      "params": "(root, force)",
       "callCount": 0
     },
     {
       "type": "function",
-      "name": "_runSweep",
+      "name": "_runDailyFullSweep",
       "file": "packages/server/src/lib/cu-background-watcher.mjs",
       "kind": "function",
       "async": true,
+      "params": "()",
+      "callCount": 0
+    },
+    {
+      "type": "function",
+      "name": "_msUntil",
+      "file": "packages/server/src/lib/cu-background-watcher.mjs",
+      "kind": "function",
+      "async": false,
+      "params": "(hhmm)",
+      "callCount": 0
+    },
+    {
+      "type": "function",
+      "name": "_arm",
+      "file": "packages/server/src/lib/cu-background-watcher.mjs",
+      "kind": "function",
+      "async": false,
       "params": "()",
       "callCount": 0
     },
@@ -23103,8 +23331,38 @@
       "callCount": 0
     },
     {
+      "type": "function",
+      "name": "rearmCuBackgroundWatcher",
+      "file": "packages/server/src/lib/cu-background-watcher.mjs",
+      "kind": "function",
+      "async": false,
+      "params": "()",
+      "callCount": 0
+    },
+    {
+      "type": "export",
+      "name": "readCuSchedule",
+      "file": "packages/server/src/lib/cu-background-watcher.mjs",
+      "kind": "function",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "writeCuSchedule",
+      "file": "packages/server/src/lib/cu-background-watcher.mjs",
+      "kind": "function",
+      "isDefault": false
+    },
+    {
       "type": "export",
       "name": "startCuBackgroundWatcher",
+      "file": "packages/server/src/lib/cu-background-watcher.mjs",
+      "kind": "function",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "rearmCuBackgroundWatcher",
       "file": "packages/server/src/lib/cu-background-watcher.mjs",
       "kind": "function",
       "isDefault": false
@@ -24598,7 +24856,7 @@
       "name": "updateTaskOrchestration",
       "file": "packages/server/src/lib/em-orchestrator.mjs",
       "kind": "function",
-      "async": false,
+      "async": true,
       "params": "(rootDir, taskId, patch, note)",
       "callCount": 0
     },
@@ -27746,6 +28004,33 @@
     },
     {
       "type": "function",
+      "name": "_norm",
+      "file": "packages/server/src/lib/paaw-agent-exec.mjs",
+      "kind": "arrow",
+      "async": false,
+      "params": "(p)",
+      "callCount": 2
+    },
+    {
+      "type": "function",
+      "name": "miscRedirect",
+      "file": "packages/server/src/lib/paaw-agent-exec.mjs",
+      "kind": "arrow",
+      "async": false,
+      "params": "(filePath)",
+      "callCount": 8
+    },
+    {
+      "type": "function",
+      "name": "miscFallback",
+      "file": "packages/server/src/lib/paaw-agent-exec.mjs",
+      "kind": "arrow",
+      "async": false,
+      "params": "(filePath)",
+      "callCount": 8
+    },
+    {
+      "type": "function",
       "name": "writeDenialReason",
       "file": "packages/server/src/lib/paaw-agent-exec.mjs",
       "kind": "arrow",
@@ -29463,6 +29748,15 @@
     {
       "type": "function",
       "name": "syncUpdatedGlobalCrews",
+      "file": "packages/server/src/lib/project-crew.mjs",
+      "kind": "function",
+      "async": false,
+      "params": "(projectDir, config)",
+      "callCount": 0
+    },
+    {
+      "type": "function",
+      "name": "syncRetiredGlobalCrews",
       "file": "packages/server/src/lib/project-crew.mjs",
       "kind": "function",
       "async": false,
@@ -33015,6 +33309,159 @@
       "type": "export",
       "name": "runTaskRetrofit",
       "file": "packages/server/src/lib/task-retrofit.mjs",
+      "kind": "function",
+      "isDefault": false
+    },
+    {
+      "type": "function",
+      "name": "_ru",
+      "file": "packages/server/src/lib/task-source.mjs",
+      "kind": "function",
+      "async": false,
+      "params": "(projectPath)",
+      "callCount": 0
+    },
+    {
+      "type": "function",
+      "name": "ensureTasksDbFirst",
+      "file": "packages/server/src/lib/task-source.mjs",
+      "kind": "function",
+      "async": false,
+      "params": "(projectPath)",
+      "callCount": 0
+    },
+    {
+      "type": "function",
+      "name": "getTasksPayload",
+      "file": "packages/server/src/lib/task-source.mjs",
+      "kind": "function",
+      "async": false,
+      "params": "(projectPath)",
+      "callCount": 0
+    },
+    {
+      "type": "function",
+      "name": "getTasksArray",
+      "file": "packages/server/src/lib/task-source.mjs",
+      "kind": "function",
+      "async": false,
+      "params": "(projectPath)",
+      "callCount": 0
+    },
+    {
+      "type": "export",
+      "name": "ensureTasksDbFirst",
+      "file": "packages/server/src/lib/task-source.mjs",
+      "kind": "function",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "getTasksPayload",
+      "file": "packages/server/src/lib/task-source.mjs",
+      "kind": "function",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "getTasksArray",
+      "file": "packages/server/src/lib/task-source.mjs",
+      "kind": "function",
+      "isDefault": false
+    },
+    {
+      "type": "function",
+      "name": "withTaskFileLock",
+      "file": "packages/server/src/lib/task-store.mjs",
+      "kind": "function",
+      "async": false,
+      "params": "(projectPath, fn)",
+      "callCount": 0
+    },
+    {
+      "type": "function",
+      "name": "tasksFilePath",
+      "file": "packages/server/src/lib/task-store.mjs",
+      "kind": "function",
+      "async": false,
+      "params": "(projectPath)",
+      "callCount": 0
+    },
+    {
+      "type": "function",
+      "name": "readTasksStrict",
+      "file": "packages/server/src/lib/task-store.mjs",
+      "kind": "function",
+      "async": true,
+      "params": "(projectPath)",
+      "callCount": 0
+    },
+    {
+      "type": "function",
+      "name": "mutateTasks",
+      "file": "packages/server/src/lib/task-store.mjs",
+      "kind": "function",
+      "async": true,
+      "params": "(projectPath, mutate)",
+      "callCount": 0
+    },
+    {
+      "type": "function",
+      "name": "writeTasksSafe",
+      "file": "packages/server/src/lib/task-store.mjs",
+      "kind": "function",
+      "async": true,
+      "params": "(projectPath, tasks, config)",
+      "callCount": 0
+    },
+    {
+      "type": "function",
+      "name": "nextTaskId",
+      "file": "packages/server/src/lib/task-store.mjs",
+      "kind": "function",
+      "async": false,
+      "params": "(tasks)",
+      "callCount": 0
+    },
+    {
+      "type": "export",
+      "name": "withTaskFileLock",
+      "file": "packages/server/src/lib/task-store.mjs",
+      "kind": "function",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "tasksFilePath",
+      "file": "packages/server/src/lib/task-store.mjs",
+      "kind": "function",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "readTasksStrict",
+      "file": "packages/server/src/lib/task-store.mjs",
+      "kind": "function",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "mutateTasks",
+      "file": "packages/server/src/lib/task-store.mjs",
+      "kind": "function",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "writeTasksSafe",
+      "file": "packages/server/src/lib/task-store.mjs",
+      "kind": "function",
+      "isDefault": false
+    },
+    {
+      "type": "export",
+      "name": "nextTaskId",
+      "file": "packages/server/src/lib/task-store.mjs",
       "kind": "function",
       "isDefault": false
     },
@@ -41573,7 +42020,7 @@
         "name": "seedTask",
         "file": "tests/unit/em-foreman.test.mjs",
         "kind": "function",
-        "async": false,
+        "async": true,
         "params": "(root, overrides = {})",
         "callCount": 0
       }
@@ -42187,6 +42634,50 @@
         "kind": "function",
         "async": false,
         "params": "(root, p, c)",
+        "callCount": 0
+      }
+    ],
+    "cleanDeep": [
+      {
+        "type": "function",
+        "name": "cleanDeep",
+        "file": "tests/unit/project-crew-retired.test.mjs",
+        "kind": "arrow",
+        "async": false,
+        "params": "(o)",
+        "callCount": 8
+      }
+    ],
+    "readCfg": [
+      {
+        "type": "function",
+        "name": "readCfg",
+        "file": "tests/unit/project-crew-retired.test.mjs",
+        "kind": "function",
+        "async": false,
+        "params": "(dir)",
+        "callCount": 0
+      }
+    ],
+    "writeCfg": [
+      {
+        "type": "function",
+        "name": "writeCfg",
+        "file": "tests/unit/project-crew-retired.test.mjs",
+        "kind": "function",
+        "async": false,
+        "params": "(dir, cfg)",
+        "callCount": 0
+      }
+    ],
+    "seedRetired": [
+      {
+        "type": "function",
+        "name": "seedRetired",
+        "file": "tests/unit/project-crew-retired.test.mjs",
+        "kind": "function",
+        "async": false,
+        "params": "(id, { customized = false } = {})",
         "callCount": 0
       }
     ],
@@ -43266,6 +43757,17 @@
         "async": false,
         "params": "()",
         "callCount": 1
+      }
+    ],
+    "file": [
+      {
+        "type": "function",
+        "name": "file",
+        "file": "tests/unit/ui-chat-attachments.test.ts",
+        "kind": "arrow",
+        "async": false,
+        "params": "(text: string, name = \"a.txt\")",
+        "callCount": 0
       }
     ],
     "newAgg": [
@@ -44890,6 +45392,137 @@
         "isDefault": false
       }
     ],
+    "uploadPendingImages": [
+      {
+        "type": "function",
+        "name": "uploadPendingImages",
+        "file": "packages/ui/src/utils/chatAttachments.ts",
+        "kind": "function",
+        "async": true,
+        "params": "(images: PendingImage[], opts?: ChatUploadOptions)",
+        "callCount": 0
+      },
+      {
+        "type": "export",
+        "name": "uploadPendingImages",
+        "file": "packages/ui/src/utils/chatAttachments.ts",
+        "kind": "function",
+        "isDefault": false
+      }
+    ],
+    "buildUploadedFileBlocks": [
+      {
+        "type": "function",
+        "name": "buildUploadedFileBlocks",
+        "file": "packages/ui/src/utils/chatAttachments.ts",
+        "kind": "function",
+        "async": true,
+        "params": "(\n  files: PendingFile[],\n  opts?: ChatUploadOptions,\n)",
+        "callCount": 0
+      },
+      {
+        "type": "export",
+        "name": "buildUploadedFileBlocks",
+        "file": "packages/ui/src/utils/chatAttachments.ts",
+        "kind": "function",
+        "isDefault": false
+      }
+    ],
+    "composeMessageText": [
+      {
+        "type": "function",
+        "name": "composeMessageText",
+        "file": "packages/ui/src/utils/chatAttachments.ts",
+        "kind": "function",
+        "async": false,
+        "params": "(\n  typed: string,\n  { uploadedPaths, fileBlocks, fileMeta, defaultFileMsg }: {\n    uploadedPaths: string[];\n    fileBlocks: string;\n    fileMeta: { name: string; size: number }[];\n    defaultFileMsg: string;\n  },\n)",
+        "callCount": 0
+      },
+      {
+        "type": "export",
+        "name": "composeMessageText",
+        "file": "packages/ui/src/utils/chatAttachments.ts",
+        "kind": "function",
+        "isDefault": false
+      }
+    ],
+    "INLINE_FILE_LIMIT": [
+      {
+        "type": "export",
+        "name": "INLINE_FILE_LIMIT",
+        "file": "packages/ui/src/utils/chatAttachments.ts",
+        "kind": "variable",
+        "isDefault": false
+      }
+    ],
+    "ChatUploadOptions": [
+      {
+        "type": "export",
+        "name": "ChatUploadOptions",
+        "file": "packages/ui/src/utils/chatAttachments.ts",
+        "kind": "type",
+        "isDefault": false
+      }
+    ],
+    "headersToBulkText": [
+      {
+        "type": "function",
+        "name": "headersToBulkText",
+        "file": "packages/ui/src/utils/headerBulk.ts",
+        "kind": "function",
+        "async": false,
+        "params": "(headers: BulkHeader[])",
+        "callCount": 0
+      },
+      {
+        "type": "export",
+        "name": "headersToBulkText",
+        "file": "packages/ui/src/utils/headerBulk.ts",
+        "kind": "function",
+        "isDefault": false
+      },
+      {
+        "type": "export",
+        "name": "headersToBulkText",
+        "file": "packages/ui/src/components/ApiRequestTabSheet.tsx",
+        "kind": "named",
+        "isDefault": false
+      }
+    ],
+    "bulkTextToHeaders": [
+      {
+        "type": "function",
+        "name": "bulkTextToHeaders",
+        "file": "packages/ui/src/utils/headerBulk.ts",
+        "kind": "function",
+        "async": false,
+        "params": "(text: string)",
+        "callCount": 0
+      },
+      {
+        "type": "export",
+        "name": "bulkTextToHeaders",
+        "file": "packages/ui/src/utils/headerBulk.ts",
+        "kind": "function",
+        "isDefault": false
+      },
+      {
+        "type": "export",
+        "name": "bulkTextToHeaders",
+        "file": "packages/ui/src/components/ApiRequestTabSheet.tsx",
+        "kind": "named",
+        "isDefault": false
+      }
+    ],
+    "BulkHeader": [
+      {
+        "type": "export",
+        "name": "BulkHeader",
+        "file": "packages/ui/src/utils/headerBulk.ts",
+        "kind": "type",
+        "isDefault": false
+      }
+    ],
     "fmtTime": [
       {
         "type": "function",
@@ -46352,7 +46985,7 @@
         "kind": "arrow",
         "async": true,
         "params": "(overrideText?: string, imgs?: PendingImage[], fts?: PendingFile[])",
-        "callCount": 95
+        "callCount": 90
       }
     ],
     "handleStop": [
@@ -48753,7 +49386,7 @@
         "kind": "arrow",
         "async": true,
         "params": "()",
-        "callCount": 11
+        "callCount": 6
       }
     ],
     "handleInterrupt": [
@@ -50445,8 +51078,8 @@
         "file": "packages/ui/src/components/EMDashboard.tsx",
         "kind": "arrow",
         "async": true,
-        "params": "()",
-        "callCount": 56
+        "params": "({ text, images, files }: { text: string; images: PendingImage[]; files: PendingFile[] })",
+        "callCount": 60
       }
     ],
     "stopAgent": [
@@ -51290,6 +51923,17 @@
         "callCount": 1
       }
     ],
+    "onMsg": [
+      {
+        "type": "function",
+        "name": "onMsg",
+        "file": "packages/ui/src/components/MermaidBlock.tsx",
+        "kind": "arrow",
+        "async": false,
+        "params": "(e: MessageEvent)",
+        "callCount": 3
+      }
+    ],
     "mdPreWithMermaid": [
       {
         "type": "function",
@@ -51312,6 +51956,15 @@
       {
         "type": "export",
         "name": "MermaidBlock",
+        "file": "packages/ui/src/components/MermaidBlock.tsx",
+        "kind": "variable",
+        "isDefault": false
+      }
+    ],
+    "HtmlPreviewBlock": [
+      {
+        "type": "export",
+        "name": "HtmlPreviewBlock",
         "file": "packages/ui/src/components/MermaidBlock.tsx",
         "kind": "variable",
         "isDefault": false
@@ -52653,6 +53306,24 @@
         "name": "RuModelLite",
         "file": "packages/ui/src/components/useRuModel.ts",
         "kind": "type",
+        "isDefault": false
+      }
+    ],
+    "useAutoGrowTextarea": [
+      {
+        "type": "function",
+        "name": "useAutoGrowTextarea",
+        "file": "packages/ui/src/components/ui/shared.tsx",
+        "kind": "function",
+        "async": false,
+        "params": "(value: string, opts?: { minPx?: number; maxPx?: number; ref?: React.MutableRefObject<HTMLTextAreaElement | null> })",
+        "callCount": 0
+      },
+      {
+        "type": "export",
+        "name": "useAutoGrowTextarea",
+        "file": "packages/ui/src/components/ui/shared.tsx",
+        "kind": "function",
         "isDefault": false
       }
     ],
@@ -68310,6 +68981,42 @@
         "isDefault": false
       }
     ],
+    "readCuSchedule": [
+      {
+        "type": "function",
+        "name": "readCuSchedule",
+        "file": "packages/server/src/lib/cu-background-watcher.mjs",
+        "kind": "function",
+        "async": false,
+        "params": "()",
+        "callCount": 0
+      },
+      {
+        "type": "export",
+        "name": "readCuSchedule",
+        "file": "packages/server/src/lib/cu-background-watcher.mjs",
+        "kind": "function",
+        "isDefault": false
+      }
+    ],
+    "writeCuSchedule": [
+      {
+        "type": "function",
+        "name": "writeCuSchedule",
+        "file": "packages/server/src/lib/cu-background-watcher.mjs",
+        "kind": "function",
+        "async": false,
+        "params": "(cfg)",
+        "callCount": 0
+      },
+      {
+        "type": "export",
+        "name": "writeCuSchedule",
+        "file": "packages/server/src/lib/cu-background-watcher.mjs",
+        "kind": "function",
+        "isDefault": false
+      }
+    ],
     "_collectProjectRoots": [
       {
         "type": "function",
@@ -68332,24 +69039,46 @@
         "callCount": 5
       }
     ],
-    "_runFirstCu": [
+    "_runAiInitial": [
       {
         "type": "function",
-        "name": "_runFirstCu",
+        "name": "_runAiInitial",
         "file": "packages/server/src/lib/cu-background-watcher.mjs",
         "kind": "function",
         "async": true,
-        "params": "(root)",
+        "params": "(root, force)",
         "callCount": 0
       }
     ],
-    "_runSweep": [
+    "_runDailyFullSweep": [
       {
         "type": "function",
-        "name": "_runSweep",
+        "name": "_runDailyFullSweep",
         "file": "packages/server/src/lib/cu-background-watcher.mjs",
         "kind": "function",
         "async": true,
+        "params": "()",
+        "callCount": 0
+      }
+    ],
+    "_msUntil": [
+      {
+        "type": "function",
+        "name": "_msUntil",
+        "file": "packages/server/src/lib/cu-background-watcher.mjs",
+        "kind": "function",
+        "async": false,
+        "params": "(hhmm)",
+        "callCount": 0
+      }
+    ],
+    "_arm": [
+      {
+        "type": "function",
+        "name": "_arm",
+        "file": "packages/server/src/lib/cu-background-watcher.mjs",
+        "kind": "function",
+        "async": false,
         "params": "()",
         "callCount": 0
       }
@@ -68367,6 +69096,24 @@
       {
         "type": "export",
         "name": "startCuBackgroundWatcher",
+        "file": "packages/server/src/lib/cu-background-watcher.mjs",
+        "kind": "function",
+        "isDefault": false
+      }
+    ],
+    "rearmCuBackgroundWatcher": [
+      {
+        "type": "function",
+        "name": "rearmCuBackgroundWatcher",
+        "file": "packages/server/src/lib/cu-background-watcher.mjs",
+        "kind": "function",
+        "async": false,
+        "params": "()",
+        "callCount": 0
+      },
+      {
+        "type": "export",
+        "name": "rearmCuBackgroundWatcher",
         "file": "packages/server/src/lib/cu-background-watcher.mjs",
         "kind": "function",
         "isDefault": false
@@ -70136,7 +70883,7 @@
         "name": "updateTaskOrchestration",
         "file": "packages/server/src/lib/em-orchestrator.mjs",
         "kind": "function",
-        "async": false,
+        "async": true,
         "params": "(rootDir, taskId, patch, note)",
         "callCount": 0
       },
@@ -70312,6 +71059,22 @@
         "type": "export",
         "name": "tasksFilePath",
         "file": "packages/server/src/lib/em-task-store.mjs",
+        "kind": "function",
+        "isDefault": false
+      },
+      {
+        "type": "function",
+        "name": "tasksFilePath",
+        "file": "packages/server/src/lib/task-store.mjs",
+        "kind": "function",
+        "async": false,
+        "params": "(projectPath)",
+        "callCount": 0
+      },
+      {
+        "type": "export",
+        "name": "tasksFilePath",
+        "file": "packages/server/src/lib/task-store.mjs",
         "kind": "function",
         "isDefault": false
       }
@@ -72172,6 +72935,15 @@
       {
         "type": "function",
         "name": "_norm",
+        "file": "packages/server/src/lib/paaw-agent-exec.mjs",
+        "kind": "arrow",
+        "async": false,
+        "params": "(p)",
+        "callCount": 2
+      },
+      {
+        "type": "function",
+        "name": "_norm",
         "file": "packages/server/src/lib/release-unit/cost.mjs",
         "kind": "function",
         "async": false,
@@ -73726,6 +74498,28 @@
         "async": false,
         "params": "(p)",
         "callCount": 3
+      }
+    ],
+    "miscRedirect": [
+      {
+        "type": "function",
+        "name": "miscRedirect",
+        "file": "packages/server/src/lib/paaw-agent-exec.mjs",
+        "kind": "arrow",
+        "async": false,
+        "params": "(filePath)",
+        "callCount": 8
+      }
+    ],
+    "miscFallback": [
+      {
+        "type": "function",
+        "name": "miscFallback",
+        "file": "packages/server/src/lib/paaw-agent-exec.mjs",
+        "kind": "arrow",
+        "async": false,
+        "params": "(filePath)",
+        "callCount": 8
       }
     ],
     "writeDenialReason": [
@@ -75399,6 +76193,17 @@
       {
         "type": "function",
         "name": "syncUpdatedGlobalCrews",
+        "file": "packages/server/src/lib/project-crew.mjs",
+        "kind": "function",
+        "async": false,
+        "params": "(projectDir, config)",
+        "callCount": 0
+      }
+    ],
+    "syncRetiredGlobalCrews": [
+      {
+        "type": "function",
+        "name": "syncRetiredGlobalCrews",
         "file": "packages/server/src/lib/project-crew.mjs",
         "kind": "function",
         "async": false,
@@ -79205,6 +80010,188 @@
         "isDefault": false
       }
     ],
+    "_ru": [
+      {
+        "type": "function",
+        "name": "_ru",
+        "file": "packages/server/src/lib/task-source.mjs",
+        "kind": "function",
+        "async": false,
+        "params": "(projectPath)",
+        "callCount": 0
+      },
+      {
+        "type": "function",
+        "name": "_ru",
+        "file": "packages/server/src/lib/coding-db/docs.repo.mjs",
+        "kind": "arrow",
+        "async": false,
+        "params": "(ruRoot)",
+        "callCount": 2
+      },
+      {
+        "type": "function",
+        "name": "_ru",
+        "file": "packages/server/src/lib/coding-db/reads.mjs",
+        "kind": "arrow",
+        "async": false,
+        "params": "(ruRoot)",
+        "callCount": 2
+      },
+      {
+        "type": "function",
+        "name": "_ru",
+        "file": "packages/server/src/lib/coding-db/stores.repo.mjs",
+        "kind": "arrow",
+        "async": false,
+        "params": "(ruRoot)",
+        "callCount": 2
+      }
+    ],
+    "ensureTasksDbFirst": [
+      {
+        "type": "function",
+        "name": "ensureTasksDbFirst",
+        "file": "packages/server/src/lib/task-source.mjs",
+        "kind": "function",
+        "async": false,
+        "params": "(projectPath)",
+        "callCount": 0
+      },
+      {
+        "type": "export",
+        "name": "ensureTasksDbFirst",
+        "file": "packages/server/src/lib/task-source.mjs",
+        "kind": "function",
+        "isDefault": false
+      }
+    ],
+    "getTasksPayload": [
+      {
+        "type": "function",
+        "name": "getTasksPayload",
+        "file": "packages/server/src/lib/task-source.mjs",
+        "kind": "function",
+        "async": false,
+        "params": "(projectPath)",
+        "callCount": 0
+      },
+      {
+        "type": "export",
+        "name": "getTasksPayload",
+        "file": "packages/server/src/lib/task-source.mjs",
+        "kind": "function",
+        "isDefault": false
+      }
+    ],
+    "getTasksArray": [
+      {
+        "type": "function",
+        "name": "getTasksArray",
+        "file": "packages/server/src/lib/task-source.mjs",
+        "kind": "function",
+        "async": false,
+        "params": "(projectPath)",
+        "callCount": 0
+      },
+      {
+        "type": "export",
+        "name": "getTasksArray",
+        "file": "packages/server/src/lib/task-source.mjs",
+        "kind": "function",
+        "isDefault": false
+      }
+    ],
+    "withTaskFileLock": [
+      {
+        "type": "function",
+        "name": "withTaskFileLock",
+        "file": "packages/server/src/lib/task-store.mjs",
+        "kind": "function",
+        "async": false,
+        "params": "(projectPath, fn)",
+        "callCount": 0
+      },
+      {
+        "type": "export",
+        "name": "withTaskFileLock",
+        "file": "packages/server/src/lib/task-store.mjs",
+        "kind": "function",
+        "isDefault": false
+      }
+    ],
+    "readTasksStrict": [
+      {
+        "type": "function",
+        "name": "readTasksStrict",
+        "file": "packages/server/src/lib/task-store.mjs",
+        "kind": "function",
+        "async": true,
+        "params": "(projectPath)",
+        "callCount": 0
+      },
+      {
+        "type": "export",
+        "name": "readTasksStrict",
+        "file": "packages/server/src/lib/task-store.mjs",
+        "kind": "function",
+        "isDefault": false
+      }
+    ],
+    "mutateTasks": [
+      {
+        "type": "function",
+        "name": "mutateTasks",
+        "file": "packages/server/src/lib/task-store.mjs",
+        "kind": "function",
+        "async": true,
+        "params": "(projectPath, mutate)",
+        "callCount": 0
+      },
+      {
+        "type": "export",
+        "name": "mutateTasks",
+        "file": "packages/server/src/lib/task-store.mjs",
+        "kind": "function",
+        "isDefault": false
+      }
+    ],
+    "writeTasksSafe": [
+      {
+        "type": "function",
+        "name": "writeTasksSafe",
+        "file": "packages/server/src/lib/task-store.mjs",
+        "kind": "function",
+        "async": true,
+        "params": "(projectPath, tasks, config)",
+        "callCount": 0
+      },
+      {
+        "type": "export",
+        "name": "writeTasksSafe",
+        "file": "packages/server/src/lib/task-store.mjs",
+        "kind": "function",
+        "isDefault": false
+      }
+    ],
+    "nextTaskId": [
+      {
+        "type": "function",
+        "name": "nextTaskId",
+        "file": "packages/server/src/lib/task-store.mjs",
+        "kind": "function",
+        "async": false,
+        "params": "(tasks)",
+        "callCount": 0
+      },
+      {
+        "type": "export",
+        "name": "nextTaskId",
+        "file": "packages/server/src/lib/task-store.mjs",
+        "kind": "function",
+        "isDefault": false
+      }
+    ],
     "matchesTempPattern": [
       {
         "type": "function",
@@ -82424,35 +83411,6 @@
         "async": false,
         "params": "(db)",
         "callCount": 0
-      }
-    ],
-    "_ru": [
-      {
-        "type": "function",
-        "name": "_ru",
-        "file": "packages/server/src/lib/coding-db/docs.repo.mjs",
-        "kind": "arrow",
-        "async": false,
-        "params": "(ruRoot)",
-        "callCount": 2
-      },
-      {
-        "type": "function",
-        "name": "_ru",
-        "file": "packages/server/src/lib/coding-db/reads.mjs",
-        "kind": "arrow",
-        "async": false,
-        "params": "(ruRoot)",
-        "callCount": 2
-      },
-      {
-        "type": "function",
-        "name": "_ru",
-        "file": "packages/server/src/lib/coding-db/stores.repo.mjs",
-        "kind": "arrow",
-        "async": false,
-        "params": "(ruRoot)",
-        "callCount": 2
       }
     ],
     "_docPath": [
@@ -86844,10 +87802,10 @@
     ]
   },
   "stats": {
-    "total": 4932,
-    "functions": 2888,
+    "total": 4987,
+    "functions": 2919,
     "classes": 33,
-    "exports": 1401,
+    "exports": 1425,
     "routes": 402,
     "components": 208
   }

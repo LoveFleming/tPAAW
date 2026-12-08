@@ -2220,5 +2220,11 @@
   "cu.schedule.save": "Save schedule",
   "vibe.apiBulkEdit": "✎ Bulk Edit",
   "vibe.apiKeyValueEdit": "✎ Key-Value Edit",
-  "vibe.apiBulkHint": "One header per line: key:value; lines starting with // are disabled. Switch back to Key-Value Edit to apply."
+  "vibe.apiBulkHint": "One header per line: key:value; lines starting with // are disabled. Switch back to Key-Value Edit to apply.",
+  "cu.apiMapBatch.running": "API Map batch rerun in progress...",
+  "cu.apiMapBatch.label": "Batches",
+  "cu.apiMapBatch.rerunOne": "Click to rerun this batch",
+  "cu.apiMapBatch.rerunFailed": "Rerun failed batches",
+  "cu.apiMapBatch.rerunAll": "Rerun all batches",
+  "cu.apiMapBatch.timeout": "Timeout/batch (min)"
 }

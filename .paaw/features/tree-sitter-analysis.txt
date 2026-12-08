@@ -1,6 +1,6 @@
 # Project Source Analysis (Tree-sitter)
-Parsed 457 of 463 source files
-Languages: typescript(57), javascript(310), tsx(96)
+Parsed 463 of 469 source files
+Languages: typescript(60), javascript(313), tsx(96)
 
 ## playwright.config.ts [typescript]
   Imports:
@@ -407,7 +407,7 @@ Languages: typescript(57), javascript(310), tsx(96)
     * ← ../../packages/server/src/lib/em-task-store.mjs
   Functions:
     async function makeFixture()
-    function seedTask(root, overrides = {})
+    async function seedTask(root, overrides = {})
     async arrow OK_AGENT()
     function seqDecisions(list)
     async arrow spyAgent(_b, agent, prompt)
@@ -628,6 +628,20 @@ Languages: typescript(57), javascript(310), tsx(96)
   Imports:
     * ← vitest
     * ← ../../packages/server/src/lib/llm-utils.mjs
+
+## tests/unit/project-crew-retired.test.mjs [javascript]
+  Imports:
+    * ← vitest
+    * ← fs
+    * ← os
+    * ← path
+    * ← @server/lib/project-crew.mjs
+    * ← @server/lib/stable-hash.mjs
+  Functions:
+    arrow cleanDeep(o)
+    function readCfg(dir)
+    function writeCfg(dir, cfg)
+    function seedRetired(id, { customized = false } = {})
 
 ## tests/unit/project-md-spec.test.mjs [javascript]
   Imports:
@@ -1015,6 +1029,14 @@ Languages: typescript(57), javascript(310), tsx(96)
     async function loadTools()
     arrow toolNames()
 
+## tests/unit/ui-chat-attachments.test.ts [typescript]
+  Imports:
+    * ← vitest
+    * ← ../../packages/ui/src/utils/headerBulk
+    * ← ../../packages/ui/src/utils/chatAttachments
+  Functions:
+    arrow file(text: string, name = "a.txt")
+
 ## tests/unit/ui-features.test.mjs [javascript]
   Imports:
     * ← vitest
@@ -1313,6 +1335,42 @@ Languages: typescript(57), javascript(310), tsx(96)
   React Components:
     function: ThemeProvider
 
+## packages/ui/src/utils/chatAttachments.ts [typescript]
+  Imports:
+    * ← ../api
+    * ← ../utils
+    * ← ../components/ChatInputBar
+  Exports:
+    variable: INLINE_FILE_LIMIT
+    type: ChatUploadOptions
+    function: uploadPendingImages
+    function: buildUploadedFileBlocks
+    function: composeMessageText
+  Functions:
+    async function uploadPendingImages(images: PendingImage[], opts?: ChatUploadOptions)
+    async function buildUploadedFileBlocks(
+  files: PendingFile[],
+  opts?: ChatUploadOptions,
+)
+    function composeMessageText(
+  typed: string,
+  { uploadedPaths, fileBlocks, fileMeta, defaultFileMsg }: {
+    uploadedPaths: string[];
+    fileBlocks: string;
+    fileMeta: { name: string; size: number }[];
+    defaultFileMsg: string;
+  },
+)
+
+## packages/ui/src/utils/headerBulk.ts [typescript]
+  Exports:
+    type: BulkHeader
+    function: headersToBulkText
+    function: bulkTextToHeaders
+  Functions:
+    function headersToBulkText(headers: BulkHeader[])
+    function bulkTextToHeaders(text: string)
+
 ## packages/ui/src/utils/index.ts [typescript]
   Imports:
     * ← ../types
@@ -1517,6 +1575,7 @@ Languages: typescript(57), javascript(310), tsx(96)
     * ← ../components/ChatInputBar
     * ← ../api
     * ← ../utils
+    * ← ../utils/chatAttachments
   Exports:
     function: sendSeedToChat
     default function: ChatView
@@ -1586,8 +1645,10 @@ Languages: typescript(57), javascript(310), tsx(96)
     * ← ../components/AgentSideChat
     * ← ../components/ColResizer
     * ← ../components/CrewManager
+    * ← ../components/ui/shared
     * ← ../components/SecurityTab
     * ← ../utils/pasteFiles
+    * ← ../utils/chatAttachments
     * ← ../pages/FileViewer
     * ← ../components/ui/uiFeedback
     * ← ./coding-ide-helpers
@@ -2117,7 +2178,9 @@ Languages: typescript(57), javascript(310), tsx(96)
     * ← ../api
     * ← ../i18n
     * ← ./ChatMessages
+    * ← ./ui/shared
     * ← ./ui/uiFeedback
+    * ← ../utils/chatAttachments
   Exports:
     type: AgentConsoleHandle
     default value: AgentConsole
@@ -2152,6 +2215,7 @@ Languages: typescript(57), javascript(310), tsx(96)
     * ← ./ChatMessages
     * ← ./ModelSelector
     * ← ./ChatInputBar
+    * ← ../utils/chatAttachments
   Exports:
     type: SideChatMessage
     type: AgentSideChatHandle
@@ -2216,11 +2280,14 @@ Languages: typescript(57), javascript(310), tsx(96)
     * ← ./ui/uiFeedback
     * ← ./JsonViewer
     * ← ../api
+    * ← ../utils/headerBulk
   Exports:
     type: ApiHeader
     type: ApiResponse
     type: ApiHistoryItemLike
     function: tryFormatJson
+    named: headersToBulkText
+    named: bulkTextToHeaders
     type: ApiTabInput
     type: ApiRequestTabSheetHandle
     default value: ApiRequestTabSheet
@@ -2306,6 +2373,7 @@ Languages: typescript(57), javascript(310), tsx(96)
     * ← ../utils/pasteFiles
     * ← ../i18n
     * ← ./ui/uiFeedback
+    * ← ./ui/shared
   Exports:
     type: PendingImage
     type: PendingFile
@@ -2588,6 +2656,8 @@ Languages: typescript(57), javascript(310), tsx(96)
     * ← ./MarkdownText
     * ← ./SkillPicker
     * ← ./ui/uiFeedback
+    * ← ./ChatInputBar
+    * ← ../utils/chatAttachments
   Exports:
     default function: EMDashboard
   Functions:
@@ -2599,7 +2669,7 @@ Languages: typescript(57), javascript(310), tsx(96)
     async arrow saveEmConfig()
     async arrow resetEmConfig()
     arrow fmt(label: string, x?: { added: number; removed: number; modified: number })
-    async arrow sendMessage()
+    async arrow sendMessage({ text, images, files }: { text: string; images: PendingImage[]; files: PendingFile[] })
     arrow stopAgent()
     arrow update(content: string)
     async arrow readSSE(r: Response, onEvent: (d: any) => boolean | void)
@@ -2820,6 +2890,7 @@ Languages: typescript(57), javascript(310), tsx(96)
     * ← react
   Exports:
     variable: MermaidBlock
+    variable: HtmlPreviewBlock
     function: mdPreWithMermaid
   Functions:
     function loadMermaid()
@@ -2827,6 +2898,7 @@ Languages: typescript(57), javascript(310), tsx(96)
     function mermaidQuoteFixup(code: string)
     arrow esc(s: string)
     arrow renameReserved(w: string)
+    arrow onMsg(e: MessageEvent)
     function mdPreWithMermaid({ children, ...props }: any)
 
 ## packages/ui/src/components/ModelSelector.tsx [tsx]
@@ -3221,10 +3293,12 @@ Languages: typescript(57), javascript(310), tsx(96)
     * ← ../Icon
   Exports:
     named: cn
+    function: useAutoGrowTextarea
     function: Card
     function: SidebarSection
     function: NavItem
   Functions:
+    function useAutoGrowTextarea(value: string, opts?: { minPx?: number; maxPx?: number; ref?: React.MutableRefObject<HTMLTextAreaElement | null> })
     function Card({
     title,
     children,
@@ -4430,6 +4504,7 @@ Languages: typescript(57), javascript(310), tsx(96)
 ## packages/server/src/routes/coding-evidence.mjs [javascript]
   Imports:
     * ← fs/promises
+    * ← ../lib/task-source.mjs
     * ← fs
     * ← path
     * ← child_process
@@ -4502,6 +4577,7 @@ Languages: typescript(57), javascript(310), tsx(96)
 ## packages/server/src/routes/coding-handover.mjs [javascript]
   Imports:
     * ← fs/promises
+    * ← ../lib/task-source.mjs
     * ← fs
     * ← path
     * ← child_process
@@ -4707,6 +4783,7 @@ Languages: typescript(57), javascript(310), tsx(96)
 ## packages/server/src/routes/coding-releases.mjs [javascript]
   Imports:
     * ← fs/promises
+    * ← ../lib/task-source.mjs
     * ← ../lib/release-evidence-snapshot.mjs
     * ← ../lib/release-evidence.mjs
     * ← fs
@@ -4894,6 +4971,7 @@ Languages: typescript(57), javascript(310), tsx(96)
 ## packages/server/src/routes/coding-trouble.mjs [javascript]
   Imports:
     * ← node:fs/promises
+    * ← ../lib/task-source.mjs
     * ← node:fs
     * ← node:path
     * ← node:child_process
@@ -5353,6 +5431,7 @@ Languages: typescript(57), javascript(310), tsx(96)
 ## packages/server/src/routes/release-unit.mjs [javascript]
   Imports:
     * ← fs/promises
+    * ← ../lib/task-source.mjs
     * ← fs
     * ← path
     * ← url
@@ -5802,6 +5881,7 @@ Languages: typescript(57), javascript(310), tsx(96)
 ## packages/server/src/lib/auto-dispatch-shared.mjs [javascript]
   Imports:
     * ← child_process
+    * ← ./task-source.mjs
     * ← ./shell-exec.mjs
     * ← child_process
     * ← fs
@@ -6163,6 +6243,8 @@ Languages: typescript(57), javascript(310), tsx(96)
 ## packages/server/src/lib/coding-task-cost.mjs [javascript]
   Imports:
     * ← node:fs
+    * ← ./task-source.mjs
+    * ← ./coding-db/tasks.repo.mjs
     * ← node:path
   Exports:
     function: addCostAttribution
@@ -6254,13 +6336,21 @@ Languages: typescript(57), javascript(310), tsx(96)
     * ← ../data-home.mjs
     * ← ../routes/shared.mjs
   Exports:
+    function: readCuSchedule
+    function: writeCuSchedule
     function: startCuBackgroundWatcher
+    function: rearmCuBackgroundWatcher
   Functions:
+    function readCuSchedule()
+    function writeCuSchedule(cfg)
     function _collectProjectRoots()
     arrow readList(p, pick)
-    async function _runFirstCu(root)
-    async function _runSweep()
+    async function _runAiInitial(root, force)
+    async function _runDailyFullSweep()
+    function _msUntil(hhmm)
+    function _arm()
     function startCuBackgroundWatcher()
+    function rearmCuBackgroundWatcher()
 
 ## packages/server/src/lib/cu-mechanical.mjs [javascript]
   Imports:
@@ -6451,6 +6541,7 @@ Languages: typescript(57), javascript(310), tsx(96)
 ## packages/server/src/lib/doc-evidence.mjs [javascript]
   Imports:
     * ← node:fs
+    * ← ./task-source.mjs
     * ← node:path
   Exports:
     function: collectDocEvidence
@@ -6569,6 +6660,7 @@ Languages: typescript(57), javascript(310), tsx(96)
 ## packages/server/src/lib/em-orchestrator.mjs [javascript]
   Imports:
     * ← fs
+    * ← ./task-source.mjs
     * ← path
     * ← ./em-task-store.mjs
     * ← ./shell-exec.mjs
@@ -6582,7 +6674,7 @@ Languages: typescript(57), javascript(310), tsx(96)
   Functions:
     function buildAgentChain(spec = {}, type = "dev")
     function readTask(rootDir, taskId)
-    function updateTaskOrchestration(rootDir, taskId, patch, note)
+    async function updateTaskOrchestration(rootDir, taskId, patch, note)
     function _stopRequested(rootDir)
     function _shortAgentId(id)
     function _extractDecision(text)
@@ -6609,6 +6701,7 @@ Languages: typescript(57), javascript(310), tsx(96)
     * ← ./feature-registry.mjs
     * ← ./coding-db/docs.repo.mjs
     * ← ./coding-db/reads.mjs
+    * ← ./task-source.mjs
   Exports:
     function: tasksFilePath
     function: loadTasksFile
@@ -7135,6 +7228,7 @@ Languages: typescript(57), javascript(310), tsx(96)
 ## packages/server/src/lib/paaw-agent-exec.mjs [javascript]
   Imports:
     * ← ./paaw-agent-loop.mjs
+    * ← ./task-source.mjs
     * ← fs/promises
     * ← ./temp-janitor.mjs
     * ← fs
@@ -7200,6 +7294,9 @@ Languages: typescript(57), javascript(310), tsx(96)
     async function runShell(command, cwd, timeoutMs = 30_000, opts = {})
     async function executeTool(call, cwd, rootDir, onEvent, agentId, featureBoundary = null)
     arrow resolvePath(p)
+    arrow _norm(p)
+    arrow miscRedirect(filePath)
+    arrow miscFallback(filePath)
     arrow writeDenialReason(p)
     arrow norm(s)
     arrow startsWith(target, prefix)
@@ -7532,6 +7629,7 @@ Languages: typescript(57), javascript(310), tsx(96)
     function initProjectCrew(projectDir, opts = {})
     function _cleanDeep(obj)
     function syncUpdatedGlobalCrews(projectDir, config)
+    function syncRetiredGlobalCrews(projectDir, config)
     function syncNewGlobalCrews(projectDir, config)
     function readProjectCrew(projectDir)
     function readProjectAgent(projectDir, agentId)
@@ -8175,6 +8273,41 @@ Languages: typescript(57), javascript(310), tsx(96)
     async function qualityDebtSummary(cwd)
     async function runTaskRetrofit(cwd, opts = {})
 
+## packages/server/src/lib/task-source.mjs [javascript]
+  Imports:
+    * ← path
+    * ← fs
+    * ← ./coding-db/connection.mjs
+    * ← ./coding-db/tasks.repo.mjs
+    * ← ./coding-db/reads.mjs
+  Exports:
+    function: ensureTasksDbFirst
+    function: getTasksPayload
+    function: getTasksArray
+  Functions:
+    function _ru(projectPath)
+    function ensureTasksDbFirst(projectPath)
+    function getTasksPayload(projectPath)
+    function getTasksArray(projectPath)
+
+## packages/server/src/lib/task-store.mjs [javascript]
+  Imports:
+    * ← path
+  Exports:
+    function: withTaskFileLock
+    function: tasksFilePath
+    function: readTasksStrict
+    function: mutateTasks
+    function: writeTasksSafe
+    function: nextTaskId
+  Functions:
+    function withTaskFileLock(projectPath, fn)
+    function tasksFilePath(projectPath)
+    async function readTasksStrict(projectPath)
+    async function mutateTasks(projectPath, mutate)
+    async function writeTasksSafe(projectPath, tasks, config)
+    function nextTaskId(tasks)
+
 ## packages/server/src/lib/temp-janitor.mjs [javascript]
   Imports:
     * ← fs
@@ -8580,6 +8713,7 @@ Languages: typescript(57), javascript(310), tsx(96)
     * ← ../ru-resolver.mjs
     * ← ../feature-registry.mjs
     * ← ../coding-db/docs.repo.mjs
+    * ← ../task-source.mjs
   Exports:
     function: buildCostReport
     named: ROLE_LABELS
@@ -8649,6 +8783,7 @@ Languages: typescript(57), javascript(310), tsx(96)
 ## packages/server/src/lib/release-unit/handover-state.mjs [javascript]
   Imports:
     * ← node:fs
+    * ← ../task-source.mjs
     * ← node:path
     * ← ../shell-exec.mjs
   Exports:
@@ -8733,6 +8868,7 @@ Languages: typescript(57), javascript(310), tsx(96)
 ## packages/server/src/lib/release-unit/qa.mjs [javascript]
   Imports:
     * ← node:fs
+    * ← ../task-source.mjs
     * ← node:path
     * ← ../shell-exec.mjs
     * ← ./model.mjs
@@ -8912,6 +9048,7 @@ Languages: typescript(57), javascript(310), tsx(96)
 ## packages/server/src/lib/coding-db/reads.mjs [javascript]
   Imports:
     * ← path
+    * ← ../task-source.mjs
     * ← fs
     * ← ./connection.mjs
   Exports:

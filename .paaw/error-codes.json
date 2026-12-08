@@ -1,142 +1,22 @@
 {
-  "scannedAt": "2026-11-28T01:40:54.589Z",
+  "scannedAt": "2026-12-05T16:15:43.060Z",
   "method": "llm-v2",
-  "conventions": "none",
-  "conventionNote": "絕大多數 throw 點為 inline 字串訊息（`throw new Error(\"…\")`），僅靠 HTTP status 或裸 exception 區分錯誤。僅有兩處例外接近結構化：execution-plan.mjs 的 PlanError 攜帶 'NOT_FOUND'/'VALIDATION' 內部 code、coding-security.mjs 以 err.code='PATH_TRAVERSAL' 搭配 sendPathTraversalError；release-requests.mjs 則手工掛 e.status。整體涵蓋率極低（<5% throw 點），判讀為幾乎 none。",
+  "conventions": "mixed",
+  "conventionNote": "codebase 絕大多數 error 處理是 throw new Error(\"inline 字串\")（中英混雜），沒有系統性 error code 常數表。唯一的例外是 execution-plan.mjs 定義了 PlanError class（帶 NOT_FOUND/VALIDATION 分類 + httpStatus 404/400），以及 coding-security.mjs 有約定性的 err.code === \"PATH_TRAVERSAL\" 檢查與 sendPathTraversalError helper；routes 層另有零散的 res.status(400/404/409).json({ error })。UI 層（packages/ui）幾乎全部是 throw new Error 或 setError 字串。教材範本（data/skills/nextjs-*）只靠 HTTP status。整體屬於 inline 字串為主、極少數區域有局部結構 — 判讀為 mixed（偏向 none）。",
   "recommendation": {
     "suggest": true,
-    "plan": "導入 Error Code Rules v1（{CODE_CLASS}_{AREA}_{FAMILY}_{DETAIL}，全大寫蛇底；SYS=系統/5xx、BIZ=業務/4xx、EXT=外部依賴/502）。第一批 area 依照現有分層：A2A、DISPATCH、PLAN、RELEASE、LLM、SEC、DB、BROWSER。先建立 packages/server/src/lib/error-registry.mjs 集中定義 code→{httpStatus, message template}，並提供 AppError class（code/message/httpStatus），throw 點逐步改為 `throw appErr('BIZ_…', ctx)`，HTTP 層統一攔截 AppError 序列化為 {error, code}。Seed codes（由現有訊息轉寫）：BIZ_A2A_WEBHOOK_URL_INVALID（Invalid webhook URL）、EXT_LLM_RESPONSE_EMPTY（LLM 空回應）、BIZ_RELEASE_STATUS_LOCKED（已 ${status}，不可修改）、BIZ_PLAN_STATUS_INVALID（Cannot start a ${status} plan）、SYS_SEC_PATH_TRAVERSAL_BLOCKED（Path traversal blocked）。優先改造高頻熱點：llm-utils.mjs、a2a.mjs、release-requests.mjs、execution-plan.mjs、engine runner。"
+    "plan": "以 Error Code Rules v1 導入 registry：建 packages/server/src/lib/error-registry.mjs（單一常數表：code / message / httpStatus），定義 AppError class（{ code, message, httpStatus }），throw 點改為 throw appError(BIZ_…)。第一批 area 照 codebase 分層：(1) A2A webhook 驗證、(2) LLM 呼叫（llm-utils / provider config）、(3) Coding DB / repo 層、(4) 執行計畫（沿用 PlanError 的 NOT_FOUND/VALIDATION 語意）、(5) Coding Security path safety。Seed codes 從現有訊息轉寫：BIZ_A2A_WEBHOOK_URL_INVALID（'Invalid webhook URL'）、BIZ_A2A_WEBHOOK_HOST_BLOCKED（'loopback/link-local blocked'）、EXT_LLM_PROVIDER_CONFIG_MISSING（\"No provider config found\"）、EXT_LLM_RESPONSE_INVALID_JSON（'LLM API returned invalid JSON'）、BIZ_CODE_DB_DOC_NOT_FOUND（'unknown doc_key'）、SYS_SECURITY_PATH_TRAVERSAL_BLOCKED（'Path traversal blocked'）、BIZ_RELEASE_REQUEST_STATUS_INVALID（'已 ${status}，不可修改'）。落地順序：先 registry + AppError → 在 routes 統一 error middleware 把 AppError 映射到 HTTP status + 回應 { code, message } → 逐 feature 替換 throw 點（先從 release-requests / execution-plan / coding-security 這些已有 status 語意的區域開始）。PlanError 可遷移為 registry 的薄包裝以保 backward compat。"
   },
   "stats": {
-    "total": 224,
-    "uniqueCodes": 184,
-    "featureCount": 44
+    "total": 202,
+    "uniqueCodes": 164,
+    "featureCount": 34
   },
   "byFeature": [
     {
-      "featureId": "F20261107-011",
-      "featureName": "Next.js 16 後端最佳實務範本技能",
-      "summary": "範本素材（非實際 runtime）：throw inline 訊息 + HTTP status（400/401/404/429/500/502）搭配 { error } body，無穩定 code。",
-      "codes": [
-        {
-          "code": null,
-          "message": "Failed to load analytics: ${res.status}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/parallel-routes-with-default.tsx",
-          "line": 175
-        },
-        {
-          "code": null,
-          "message": "Failed to load reviews: ${res.status}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/parallel-routes-with-default.tsx",
-          "line": 259
-        },
-        {
-          "code": null,
-          "message": "Failed to load profile: ${res.status}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/parallel-routes-with-default.tsx",
-          "line": 336
-        },
-        {
-          "code": null,
-          "message": "Upstream API responded ${r.status}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
-          "line": 434
-        },
-        {
-          "code": null,
-          "message": "Failed to create post (HTTP ${res.status})",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/server-actions-form.tsx",
-          "line": 60
-        },
-        {
-          "code": null,
-          "message": "Failed to like post (HTTP ${res.status})",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/server-actions-form.tsx",
-          "line": 257
-        },
-        {
-          "code": null,
-          "message": "Upstream API error",
-          "kind": "http",
-          "httpStatus": 502,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
-          "line": 33
-        },
-        {
-          "code": null,
-          "message": "(400 回應)",
-          "kind": "http",
-          "httpStatus": 400,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
-          "line": 46
-        },
-        {
-          "code": null,
-          "message": "Failed to create post",
-          "kind": "http",
-          "httpStatus": 502,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
-          "line": 56
-        },
-        {
-          "code": null,
-          "message": "(404 回應)",
-          "kind": "http",
-          "httpStatus": 404,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
-          "line": 81
-        },
-        {
-          "code": null,
-          "message": "Invalid JSON body",
-          "kind": "http",
-          "httpStatus": 400,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
-          "line": 97
-        },
-        {
-          "code": null,
-          "message": "Failed to update post",
-          "kind": "http",
-          "httpStatus": 502,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
-          "line": 106
-        },
-        {
-          "code": null,
-          "message": "Failed to delete post",
-          "kind": "http",
-          "httpStatus": 502,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
-          "line": 124
-        },
-        {
-          "code": null,
-          "message": "(429 回應)",
-          "kind": "http",
-          "httpStatus": 429,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/proxy-migration.ts",
-          "line": 155
-        }
-      ],
-      "uniqueCount": 14
-    },
-    {
       "featureId": "F20261107-001",
-      "featureName": "A2A 協定入口與 Coding 專案智能路由層",
-      "summary": "全為 inline 字串 throw（webhook URL 驗證、provider key 缺失、AI 回應解析失敗），無任何 error code。",
+      "featureName": "AI 原生開發工作區後端路由層（專案知識 + A2A + Crew 協作）",
+      "summary": "全部是 throw new Error(inline 字串)，涵蓋 webhook URL 驗證、provider key 缺失、AI 回應解析失敗等，無任何 error code，HTTP 層也看不出對應 status。",
       "codes": [
         {
           "code": null,
@@ -200,7 +80,7 @@
           "kind": "throw",
           "httpStatus": null,
           "file": "packages/server/src/routes/coding-handover.mjs",
-          "line": 465
+          "line": 464
         },
         {
           "code": null,
@@ -208,7 +88,7 @@
           "kind": "throw",
           "httpStatus": null,
           "file": "packages/server/src/routes/coding.mjs",
-          "line": 1273
+          "line": 1304
         },
         {
           "code": null,
@@ -216,7 +96,7 @@
           "kind": "throw",
           "httpStatus": null,
           "file": "packages/server/src/routes/coding.mjs",
-          "line": 1275
+          "line": 1306
         },
         {
           "code": null,
@@ -224,7 +104,7 @@
           "kind": "throw",
           "httpStatus": null,
           "file": "packages/server/src/routes/coding.mjs",
-          "line": 1301
+          "line": 1332
         },
         {
           "code": null,
@@ -232,7 +112,7 @@
           "kind": "throw",
           "httpStatus": null,
           "file": "packages/server/src/routes/coding.mjs",
-          "line": 1318
+          "line": 1349
         },
         {
           "code": null,
@@ -240,7 +120,7 @@
           "kind": "throw",
           "httpStatus": null,
           "file": "packages/server/src/routes/coding.mjs",
-          "line": 1333
+          "line": 1364
         },
         {
           "code": null,
@@ -248,129 +128,119 @@
           "kind": "throw",
           "httpStatus": null,
           "file": "packages/server/src/routes/coding.mjs",
-          "line": 1361
+          "line": 1392
         }
       ],
       "uniqueCount": 13
     },
     {
-      "featureId": "F20261107-002",
-      "featureName": "個人工作區後端工具箱與自動派工執行治理",
-      "summary": "execution-plan.mjs 透過 _validation/_notFound helper 產生帶 NOT_FOUND/VALIDATION code 與 404/400 的 PlanError（全 codebase 少數結構化之處），backup 路由仍是 inline 字串。",
+      "featureId": "F20261107-011",
+      "featureName": "Next.js 16 後端最佳實務技能範本庫",
+      "summary": "教材範本有自己的慣例：throw 字串 + HTTP status 分類（400/401/404/413/415/429/500/502），route-handler-api.ts 有 error message 對 status 的穩定對應，但無 error code 常數。",
       "codes": [
         {
-          "code": "NOT_FOUND",
-          "message": "Plan not found: ${planId}",
-          "kind": "error-call",
-          "httpStatus": 404,
-          "file": "packages/server/src/lib/execution-plan.mjs",
-          "line": 47,
-          "note": "new PlanError(message,'NOT_FOUND',404)"
-        },
-        {
-          "code": "VALIDATION",
-          "message": "(validation)",
-          "kind": "error-call",
-          "httpStatus": 400,
-          "file": "packages/server/src/lib/execution-plan.mjs",
-          "line": 51,
-          "note": "new PlanError(message,'VALIDATION',400)"
-        },
-        {
           "code": null,
-          "message": "projectPath required",
+          "message": "Failed to load analytics: ${res.status}",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/lib/execution-plan.mjs",
-          "line": 148
+          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/parallel-routes-with-default.tsx",
+          "line": 175
         },
         {
           "code": null,
-          "message": "Invalid subtask status: ${cleanPatch.status}",
-          "kind": "throw",
-          "httpStatus": 400,
-          "file": "packages/server/src/lib/execution-plan.mjs",
-          "line": 287
-        },
-        {
-          "code": null,
-          "message": "Plan not found: ${planId}",
-          "kind": "throw",
-          "httpStatus": 404,
-          "file": "packages/server/src/lib/execution-plan.mjs",
-          "line": 293
-        },
-        {
-          "code": null,
-          "message": "Sub-task not found: ${subtaskId}",
-          "kind": "throw",
-          "httpStatus": 404,
-          "file": "packages/server/src/lib/execution-plan.mjs",
-          "line": 322
-        },
-        {
-          "code": null,
-          "message": "Cannot start a ${plan.status} plan",
-          "kind": "throw",
-          "httpStatus": 400,
-          "file": "packages/server/src/lib/execution-plan.mjs",
-          "line": 432
-        },
-        {
-          "code": null,
-          "message": "Plan not found: ${planId}",
-          "kind": "throw",
-          "httpStatus": 404,
-          "file": "packages/server/src/lib/execution-plan.mjs",
-          "line": 548
-        },
-        {
-          "code": null,
-          "message": "Invalid status: ${status}",
-          "kind": "throw",
-          "httpStatus": 400,
-          "file": "packages/server/src/lib/execution-plan.mjs",
-          "line": 559
-        },
-        {
-          "code": null,
-          "message": "Cannot revert ${plan.status} plan back to running",
-          "kind": "throw",
-          "httpStatus": 400,
-          "file": "packages/server/src/lib/execution-plan.mjs",
-          "line": 565
-        },
-        {
-          "code": null,
-          "message": "No data directories to backup",
+          "message": "Failed to load reviews: ${res.status}",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/routes/backup.mjs",
-          "line": 313
+          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/parallel-routes-with-default.tsx",
+          "line": 259
         },
         {
           "code": null,
-          "message": "Backup file not created",
+          "message": "Failed to load profile: ${res.status}",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/routes/backup.mjs",
-          "line": 321
+          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/parallel-routes-with-default.tsx",
+          "line": 336
         },
         {
           "code": null,
-          "message": "Backup file not found: ${filename}",
+          "message": "Upstream API responded ${r.status}",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/routes/backup.mjs",
-          "line": 413
+          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
+          "line": 434
         },
         {
           "code": null,
-          "message": "Invalid backup filename",
+          "message": "Failed to create post (HTTP ${res.status})",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/routes/backup.mjs",
-          "line": 415
+          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/server-actions-form.tsx",
+          "line": 60
+        },
+        {
+          "code": null,
+          "message": "Failed to like post (HTTP ${res.status})",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/server-actions-form.tsx",
+          "line": 257
+        },
+        {
+          "code": null,
+          "message": "Upstream API error",
+          "kind": "http",
+          "httpStatus": 502,
+          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
+          "line": 33
+        },
+        {
+          "code": null,
+          "message": "Failed to create post",
+          "kind": "http",
+          "httpStatus": 502,
+          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
+          "line": 56
+        },
+        {
+          "code": null,
+          "message": "Invalid JSON body",
+          "kind": "http",
+          "httpStatus": 400,
+          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
+          "line": 97
+        },
+        {
+          "code": null,
+          "message": "Failed to update post",
+          "kind": "http",
+          "httpStatus": 502,
+          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
+          "line": 106
+        },
+        {
+          "code": null,
+          "message": "Failed to delete post",
+          "kind": "http",
+          "httpStatus": 502,
+          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
+          "line": 124
+        },
+        {
+          "code": null,
+          "message": "Search failed",
+          "kind": "http",
+          "httpStatus": 502,
+          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
+          "line": 160
+        },
+        {
+          "code": null,
+          "message": "(no message)",
+          "kind": "http",
+          "httpStatus": 429,
+          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/proxy-migration.ts",
+          "line": 155
         }
       ],
       "uniqueCount": 13
@@ -378,7 +248,7 @@
     {
       "featureId": "F-019",
       "featureName": "上線放行閘門與證據審查（Release Request 與證據包）",
-      "summary": "release-requests 以手工 `e.status = 400/404` + 中文 inline 訊息表達狀態機規則（最完整的狀態驗證錯誤群），但無 error code，僅靠 status。",
+      "summary": "release-requests.mjs 有區域性慣例：手動建立 Error 並掛 e.status（404/400）後 throw，狀態機錯誤訊息明確（中文），但無 code — 是 BIZ code 導入的最佳候選。",
       "codes": [
         {
           "code": null,
@@ -386,7 +256,7 @@
           "kind": "throw",
           "httpStatus": 404,
           "file": "packages/server/src/lib/release-requests.mjs",
-          "line": 701
+          "line": 702
         },
         {
           "code": null,
@@ -394,7 +264,7 @@
           "kind": "throw",
           "httpStatus": 400,
           "file": "packages/server/src/lib/release-requests.mjs",
-          "line": 703
+          "line": 704
         },
         {
           "code": null,
@@ -402,7 +272,7 @@
           "kind": "throw",
           "httpStatus": 400,
           "file": "packages/server/src/lib/release-requests.mjs",
-          "line": 706
+          "line": 707
         },
         {
           "code": null,
@@ -410,7 +280,7 @@
           "kind": "throw",
           "httpStatus": 400,
           "file": "packages/server/src/lib/release-requests.mjs",
-          "line": 725
+          "line": 726
         },
         {
           "code": null,
@@ -418,7 +288,7 @@
           "kind": "throw",
           "httpStatus": 400,
           "file": "packages/server/src/lib/release-requests.mjs",
-          "line": 748
+          "line": 749
         },
         {
           "code": null,
@@ -426,7 +296,7 @@
           "kind": "throw",
           "httpStatus": 404,
           "file": "packages/server/src/lib/release-requests.mjs",
-          "line": 750
+          "line": 751
         },
         {
           "code": null,
@@ -434,7 +304,7 @@
           "kind": "throw",
           "httpStatus": 400,
           "file": "packages/server/src/lib/release-requests.mjs",
-          "line": 752
+          "line": 753
         },
         {
           "code": null,
@@ -442,7 +312,7 @@
           "kind": "throw",
           "httpStatus": 400,
           "file": "packages/server/src/lib/release-requests.mjs",
-          "line": 755
+          "line": 756
         },
         {
           "code": null,
@@ -450,7 +320,7 @@
           "kind": "throw",
           "httpStatus": 400,
           "file": "packages/server/src/lib/release-requests.mjs",
-          "line": 904
+          "line": 902
         },
         {
           "code": null,
@@ -458,7 +328,7 @@
           "kind": "throw",
           "httpStatus": 400,
           "file": "packages/server/src/lib/release-requests.mjs",
-          "line": 918
+          "line": 916
         },
         {
           "code": null,
@@ -466,7 +336,7 @@
           "kind": "throw",
           "httpStatus": 400,
           "file": "packages/server/src/lib/release-requests.mjs",
-          "line": 931
+          "line": 929
         },
         {
           "code": null,
@@ -474,7 +344,7 @@
           "kind": "throw",
           "httpStatus": 400,
           "file": "packages/server/src/lib/release-requests.mjs",
-          "line": 954
+          "line": 952
         },
         {
           "code": null,
@@ -482,15 +352,15 @@
           "kind": "throw",
           "httpStatus": 400,
           "file": "packages/server/src/lib/release-requests.mjs",
-          "line": 957
+          "line": 955
         }
       ],
       "uniqueCount": 13
     },
     {
       "featureId": "F20261109-005",
-      "featureName": "Agent 執行引擎與日誌治理（後端核心運行時）",
-      "summary": "paaw-bridge（docker exec/cp、sync request 狀態機）與 browser-executor 全為 inline throw；audit-log 刻意不 throw（審計不影響主流程）。",
+      "featureName": "PAAW Agent 執行引擎與防護監控體系",
+      "summary": "paaw-bridge（docker exec/cp 失敗、baseline 缺失、sync request 狀態）與 browser-executor 全是 inline 字串 throw；audit-log 刻意不 throw（審計不影響主流程）。無 error code。",
       "codes": [
         {
           "code": null,
@@ -593,8 +463,8 @@
     },
     {
       "featureId": "F20261107-009",
-      "featureName": "PAAW 個人工作區主要應用頁面（筆記、專案看板與各工具頁）",
-      "summary": "前端統一以 `throw new Error(data.error || \"HTTP ${status}\")` 模式處理 API 失敗，僅透傳後端字串訊息，無 error code 概念。",
+      "featureName": "PAAW 工作區主功能頁面群（筆記、專案看板與各工作台頁面）",
+      "summary": "前端頁面慣例一致但無 code：檢查 resp.ok / data.error 後 throw new Error(字串或 HTTP ${status})，靠 UI setError/uiAlertError 顯示。中英訊息混雜。",
       "codes": [
         {
           "code": null,
@@ -622,11 +492,11 @@
         },
         {
           "code": null,
-          "message": "(r.error 透傳)",
+          "message": "r.error（後端回應的 error 字串）",
           "kind": "throw",
           "httpStatus": null,
           "file": "packages/ui/src/pages/CodingIDE.tsx",
-          "line": 492
+          "line": 496
         },
         {
           "code": null,
@@ -646,7 +516,7 @@
         },
         {
           "code": null,
-          "message": "(data.error 透傳)",
+          "message": "data.error",
           "kind": "throw",
           "httpStatus": null,
           "file": "packages/ui/src/pages/FileViewer.tsx",
@@ -654,7 +524,7 @@
         },
         {
           "code": null,
-          "message": "(data.error || 預覽失敗)",
+          "message": "data.error || 預覽失敗",
           "kind": "throw",
           "httpStatus": null,
           "file": "packages/ui/src/pages/MindMapViewer.tsx",
@@ -662,7 +532,7 @@
         },
         {
           "code": null,
-          "message": "(data.error || 產生失敗)",
+          "message": "data.error || 產生失敗",
           "kind": "throw",
           "httpStatus": null,
           "file": "packages/ui/src/pages/MindMapViewer.tsx",
@@ -670,7 +540,7 @@
         },
         {
           "code": null,
-          "message": "(data.error || AI 回應失敗)",
+          "message": "data.error || AI 回應失敗",
           "kind": "throw",
           "httpStatus": null,
           "file": "packages/ui/src/pages/MindMapViewer.tsx",
@@ -686,7 +556,7 @@
         },
         {
           "code": null,
-          "message": "(data.error || Save failed)",
+          "message": "data.error || Save failed",
           "kind": "throw",
           "httpStatus": null,
           "file": "packages/ui/src/pages/SkillsPage.tsx",
@@ -694,7 +564,7 @@
         },
         {
           "code": null,
-          "message": "(d.error || Error ${r.status})",
+          "message": "d.error || Error ${r.status}",
           "kind": "throw",
           "httpStatus": null,
           "file": "packages/ui/src/pages/StarterKitsSettings.tsx",
@@ -704,117 +574,127 @@
       "uniqueCount": 12
     },
     {
-      "featureId": "F20261107-017",
-      "featureName": "程式碼理解與 EM 工頭派工核心引擎",
-      "summary": "各分析模組（api-map、c4-model、crosscut、dfo）以 inline throw 表達 prompt 缺失、LLM 空回應、schema 驗證失敗；dfo 的 schema 驗證是密集 throw 區但無 code。",
+      "featureId": "F20261107-022",
+      "featureName": "PAAW 工作區前端元件庫（主控台 UI）",
+      "summary": "元件層慣例：檢查 res.ok/data.ok/data.error 後 throw new Error（常見 fallback 到 `HTTP ${status}`），部分 throw new Error() 甚至無訊息。無 error code、無法程式化判斷錯誤型別。",
       "codes": [
         {
           "code": null,
-          "message": "gen-api-map.md prompt 不存在",
+          "message": "(no message)",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/lib/api-map.mjs",
-          "line": 71
+          "file": "packages/ui/src/components/AssistantProfileModal.tsx",
+          "line": 66,
+          "note": "throw new Error() 無訊息"
         },
         {
           "code": null,
-          "message": "API Map 解析失敗（非 JSON array）",
+          "message": "d.error",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/lib/api-map.mjs",
-          "line": 91
-        },
-        {
-          "code": null,
-          "message": "API Map 無有效 entry",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/api-map.mjs",
-          "line": 93
-        },
-        {
-          "code": null,
-          "message": "prompt template c4-model.md not found",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/c4-model-scan.mjs",
-          "line": 315
-        },
-        {
-          "code": null,
-          "message": "empty LLM response",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/c4-model-scan.mjs",
-          "line": 329
-        },
-        {
-          "code": null,
-          "message": "no fileFeatures doc",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/change-intelligence.mjs",
-          "line": 115
-        },
-        {
-          "code": null,
-          "message": "enrichCrosscutConcepts: callLLM required",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/crosscut-concepts.mjs",
-          "line": 249
-        },
-        {
-          "code": null,
-          "message": "CROSSCUT-CONCEPTS not found — run Code Understanding first",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/crosscut-concepts.mjs",
-          "line": 251
-        },
-        {
-          "code": null,
-          "message": "dfo 必須是 object",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/dfo.mjs",
-          "line": 27
-        },
-        {
-          "code": null,
-          "message": "schemaVersion 必須是 ${DFO_SCHEMA_VERSION}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/dfo.mjs",
-          "line": 28
-        },
-        {
-          "code": null,
-          "message": "sections 必須是 array",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/dfo.mjs",
-          "line": 29
-        },
-        {
-          "code": null,
-          "message": "缺少 section: ${def.id}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/dfo.mjs",
+          "file": "packages/ui/src/components/AssistantSkillsModal.tsx",
           "line": 32
+        },
+        {
+          "code": null,
+          "message": "(no message)",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/ui/src/components/AssistantSkillsModal.tsx",
+          "line": 64,
+          "note": "throw new Error() 無訊息"
+        },
+        {
+          "code": null,
+          "message": "save failed",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/ui/src/components/CrewManager.tsx",
+          "line": 185
+        },
+        {
+          "code": null,
+          "message": "data.error || upload failed",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/ui/src/components/CrewManager.tsx",
+          "line": 202
+        },
+        {
+          "code": null,
+          "message": "err.error || HTTP ${res.status}",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/ui/src/components/CrewManager.tsx",
+          "line": 325
+        },
+        {
+          "code": null,
+          "message": "HTTP ${res.status}",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/ui/src/components/CrewManager.tsx",
+          "line": 368
+        },
+        {
+          "code": null,
+          "message": "d.error || start failed",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/ui/src/components/EMDashboard.tsx",
+          "line": 812
+        },
+        {
+          "code": null,
+          "message": "data.error：data.detail / data.error / HTTP ${res.status}",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/ui/src/components/RuCloneModal.tsx",
+          "line": 38
+        },
+        {
+          "code": null,
+          "message": "rj.error || register failed (HTTP ${reg.status})",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/ui/src/components/RuCloneModal.tsx",
+          "line": 46
+        },
+        {
+          "code": null,
+          "message": "d.error || HTTP ${res.status}",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/ui/src/components/RuSkillManagerModal.tsx",
+          "line": 76
+        },
+        {
+          "code": null,
+          "message": "json.error || HTTP ${res.status}",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/ui/src/components/SkillSuggestModal.tsx",
+          "line": 61
+        },
+        {
+          "code": null,
+          "message": "HTTP ${res.status}",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/ui/src/components/SkillSuggestModal.tsx",
+          "line": 113
         }
       ],
-      "uniqueCount": 12
+      "uniqueCount": 11
     },
     {
-      "featureId": "F-008",
-      "featureName": "技能執行引擎與 LLM 工具呼叫核心",
-      "summary": "runner/index.ts 涵蓋 data/API/script 三種 runner，全部 inline throw（驗證、not found、SSRF 防護、unsupported operation），無 code。",
+      "featureId": "F-009",
+      "featureName": "Skill Runner & Workflow Engine",
+      "summary": "engine/runner 的 DataRunner/APIRunner/ScriptRunner 驗證與存取拒絕全為 inline throw；record not found / access denied 是穩定的 BIZ 錯誤家族。",
       "codes": [
         {
           "code": null,
-          "message": "(DataRunner 缺 dataStoreRepo)",
+          "message": "DataRunner requires a dataStoreRepo but none was injected (check createRunner deps)",
           "kind": "throw",
           "httpStatus": null,
           "file": "packages/engine/src/runner/index.ts",
@@ -827,14 +707,6 @@
           "httpStatus": null,
           "file": "packages/engine/src/runner/index.ts",
           "line": 93
-        },
-        {
-          "code": null,
-          "message": "Record not found: ${input.id}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/engine/src/runner/index.ts",
-          "line": 101
         },
         {
           "code": null,
@@ -901,220 +773,92 @@
           "line": 365
         }
       ],
-      "uniqueCount": 11
+      "uniqueCount": 10
     },
     {
-      "featureId": "F20261107-022",
-      "featureName": "工作區前端面板元件庫（聊天／Crew 派工／EM 大總管／API 測試／治理面板）",
-      "summary": "前端元件沿用 `data.error || HTTP status` 透傳模式，部分 throw 無訊息（throw new Error()），無法區分錯誤家族。",
+      "featureId": "F20261107-008",
+      "featureName": "Coding 專案技能資產與 EM 調度設定管理",
+      "summary": "project-crew 的 agent CRUD 驗證（ID 格式、唯讀欄位、存在性）全為 inline 字串；coding-review-runner 另有 parseError 結果物件的軟錯誤模式。無 error code。",
       "codes": [
         {
           "code": null,
-          "message": "(空訊息)",
+          "message": "git diff ${range} 沒有輸出（range 不存在或沒有變更…）",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/ui/src/components/AssistantProfileModal.tsx",
-          "line": 66
+          "file": "packages/server/src/lib/coding-review-runner.mjs",
+          "line": 161
         },
         {
           "code": null,
-          "message": "(d.error 透傳)",
+          "message": "cfg.error（review 設定 mode=error 時轉 throw）",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/ui/src/components/AssistantSkillsModal.tsx",
-          "line": 32
+          "file": "packages/server/src/lib/coding-review-runner.mjs",
+          "line": 241
         },
         {
           "code": null,
-          "message": "(空訊息)",
+          "message": "Agent not found: ${agentId}",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/ui/src/components/AssistantSkillsModal.tsx",
-          "line": 64
+          "file": "packages/server/src/lib/project-crew.mjs",
+          "line": 405
         },
         {
           "code": null,
-          "message": "save failed",
+          "message": "Firmware crew '${agentId}' 的 ${k} 為 module 唯讀（多人 release 紀律）…",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/ui/src/components/CrewManager.tsx",
-          "line": 185
+          "file": "packages/server/src/lib/project-crew.mjs",
+          "line": 414
         },
         {
           "code": null,
-          "message": "(data.error || upload failed)",
+          "message": "Agent ID is required",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/ui/src/components/CrewManager.tsx",
-          "line": 202
+          "file": "packages/server/src/lib/project-crew.mjs",
+          "line": 440
         },
         {
           "code": null,
-          "message": "(err.error || HTTP ${res.status})",
+          "message": "Custom agent ID must start with \"custom.\"",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/ui/src/components/CrewManager.tsx",
-          "line": 325
+          "file": "packages/server/src/lib/project-crew.mjs",
+          "line": 442
         },
         {
           "code": null,
-          "message": "HTTP ${res.status}",
+          "message": "Agent already exists: ${agentId}",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/ui/src/components/CrewManager.tsx",
-          "line": 368
+          "file": "packages/server/src/lib/project-crew.mjs",
+          "line": 448
         },
         {
           "code": null,
-          "message": "(d.error || start failed)",
+          "message": "Only custom agents can be deleted",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/ui/src/components/EMDashboard.tsx",
-          "line": 787
+          "file": "packages/server/src/lib/project-crew.mjs",
+          "line": 497
         },
         {
           "code": null,
-          "message": "(data.error/detail 組合)",
+          "message": "No global definition for: ${agentId}",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/ui/src/components/RuCloneModal.tsx",
-          "line": 38
-        },
-        {
-          "code": null,
-          "message": "(rj.error || register failed)",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/ui/src/components/RuCloneModal.tsx",
-          "line": 46
-        },
-        {
-          "code": null,
-          "message": "(d.error || HTTP ${res.status})",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/ui/src/components/RuSkillManagerModal.tsx",
-          "line": 76
-        },
-        {
-          "code": null,
-          "message": "(json.error || HTTP ${res.status})",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/ui/src/components/SkillSuggestModal.tsx",
-          "line": 61
-        },
-        {
-          "code": null,
-          "message": "HTTP ${res.status}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/ui/src/components/SkillSuggestModal.tsx",
-          "line": 113
+          "file": "packages/server/src/lib/project-crew.mjs",
+          "line": 529
         }
       ],
-      "uniqueCount": 11
-    },
-    {
-      "featureId": "F20261016-005",
-      "featureName": "Next.js Route Handler API 範本（後端最佳實務技能素材）",
-      "summary": "範本素材：系統性使用 HTTP status（400/401/404/413/415/429/500/502）配 { error } 字串，但無 error code。",
-      "codes": [
-        {
-          "code": null,
-          "message": "Upstream API error",
-          "kind": "http",
-          "httpStatus": 502,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
-          "line": 33
-        },
-        {
-          "code": null,
-          "message": "Invalid JSON body",
-          "kind": "http",
-          "httpStatus": 400,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
-          "line": 97
-        },
-        {
-          "code": null,
-          "message": "Failed to create post",
-          "kind": "http",
-          "httpStatus": 502,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
-          "line": 56
-        },
-        {
-          "code": null,
-          "message": "(404 回應)",
-          "kind": "http",
-          "httpStatus": 404,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
-          "line": 81
-        },
-        {
-          "code": null,
-          "message": "(401 回應)",
-          "kind": "http",
-          "httpStatus": 401,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
-          "line": 202
-        },
-        {
-          "code": null,
-          "message": "(415 回應)",
-          "kind": "http",
-          "httpStatus": 415,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
-          "line": 361
-        },
-        {
-          "code": null,
-          "message": "(413 回應)",
-          "kind": "http",
-          "httpStatus": 413,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
-          "line": 368
-        },
-        {
-          "code": null,
-          "message": "(500 回應)",
-          "kind": "http",
-          "httpStatus": 500,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
-          "line": 444
-        },
-        {
-          "code": null,
-          "message": "(429 回應)",
-          "kind": "http",
-          "httpStatus": 429,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
-          "line": 480
-        },
-        {
-          "code": null,
-          "message": "Search failed",
-          "kind": "http",
-          "httpStatus": 502,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
-          "line": 160
-        },
-        {
-          "code": null,
-          "message": "Upstream API responded ${r.status}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/route-handler-api.ts",
-          "line": 434
-        }
-      ],
-      "uniqueCount": 11
+      "uniqueCount": 9
     },
     {
       "featureId": "F20261107-005",
       "featureName": "AI 對話引擎與工具執行核心（Agent Runtime）",
-      "summary": "llm-utils 是全 codebase 最密集的 inline throw 熱點（API error、invalid JSON、no choices、空回應、retry 耗盡），全部靠訊息字串前綴辨識，無 code——L 上線後前端/日誌無法穩定分類。",
+      "summary": "llm-utils.mjs 集中 LLM 呼叫錯誤（HTTP status、invalid JSON、no choices、空回應、user abort），全為 inline throw，是 EXT 類 error code 最有價值的落點。",
       "codes": [
         {
           "code": null,
@@ -1134,31 +878,7 @@
         },
         {
           "code": null,
-          "message": "(user abort)",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/llm-utils.mjs",
-          "line": 358
-        },
-        {
-          "code": null,
-          "message": "(user abort)",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/llm-utils.mjs",
-          "line": 406
-        },
-        {
-          "code": null,
-          "message": "fetchWithRetry: unknown failure",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/llm-utils.mjs",
-          "line": 457
-        },
-        {
-          "code": null,
-          "message": "LLM API error ${resp.status}: ${errText.slice(0,500)}",
+          "message": "LLM API error ${resp.status}: ${errText.slice(0, 500)}",
           "kind": "throw",
           "httpStatus": null,
           "file": "packages/server/src/lib/llm-utils.mjs",
@@ -1190,14 +910,6 @@
         },
         {
           "code": null,
-          "message": "(user abort)",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/llm-utils.mjs",
-          "line": 639
-        },
-        {
-          "code": null,
           "message": "Invalid JSON: ${jsonErr.message}",
           "kind": "throw",
           "httpStatus": null,
@@ -1206,11 +918,11 @@
         },
         {
           "code": null,
-          "message": "LLM API returned no choices",
+          "message": "fetchWithRetry: unknown failure",
           "kind": "throw",
           "httpStatus": null,
           "file": "packages/server/src/lib/llm-utils.mjs",
-          "line": 704
+          "line": 457
         },
         {
           "code": null,
@@ -1221,92 +933,164 @@
           "line": 735
         }
       ],
-      "uniqueCount": 10
+      "uniqueCount": 9
     },
     {
-      "featureId": "F20261107-008",
-      "featureName": "Coding 專案 EM 設定與技能資產管理",
-      "summary": "project-crew 與 coding-review-runner 全 inline throw（agent CRUD 規則、git diff 空輸出），無 code；review runner 以 parseError 欄位回傳解析錯誤而非 throw。",
+      "featureId": "F20261107-017",
+      "featureName": "程式碼理解掃描與 EM 自動派工引擎",
+      "summary": "auto-dispatch 的 EM 規劃解析失敗（非 JSON、缺欄位、找不到工作清單）是明確的業務錯誤家族，但目前僅 inline 中文字串；掃描 lib（api-map/c4）的 prompt 缺失也是 inline。",
       "codes": [
         {
           "code": null,
-          "message": "git diff ${range} 沒有輸出（range 不存在或沒有變更…）",
+          "message": "EM 規劃解析失敗（LLM 回覆不是合法 JSON）：${parseErr.message}",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/lib/coding-review-runner.mjs",
-          "line": 161
+          "file": "packages/server/src/lib/auto-dispatch-manager.mjs",
+          "line": 480
         },
         {
           "code": null,
-          "message": "(cfg.error 重新拋出)",
+          "message": "LLM 回覆的 JSON 項目缺少 agent/task 欄位（${list.length} 項全無效）",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/lib/coding-review-runner.mjs",
-          "line": 241
+          "file": "packages/server/src/lib/auto-dispatch-manager.mjs",
+          "line": 486
         },
         {
           "code": null,
-          "message": "Agent not found: ${agentId}",
+          "message": "EM 規劃失敗：LLM 回覆中找不到 JSON 工作清單（…）",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/lib/project-crew.mjs",
-          "line": 365
+          "file": "packages/server/src/lib/auto-dispatch-manager.mjs",
+          "line": 491
         },
         {
           "code": null,
-          "message": "Firmware crew '${agentId}' 的 ${k} 為 module 唯讀（多人 release 紀律）…",
+          "message": "gen-api-map.md prompt 不存在",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/lib/project-crew.mjs",
-          "line": 374
+          "file": "packages/server/src/lib/api-map.mjs",
+          "line": 71
         },
         {
           "code": null,
-          "message": "Agent ID is required",
+          "message": "API Map 解析失敗（非 JSON array）",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/lib/project-crew.mjs",
-          "line": 400
+          "file": "packages/server/src/lib/api-map.mjs",
+          "line": 91
         },
         {
           "code": null,
-          "message": "Custom agent ID must start with \"custom.\"",
+          "message": "prompt template c4-model.md not found",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/lib/project-crew.mjs",
-          "line": 402
+          "file": "packages/server/src/lib/c4-model-scan.mjs",
+          "line": 315
         },
         {
           "code": null,
-          "message": "Agent already exists: ${agentId}",
+          "message": "empty LLM response",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/lib/project-crew.mjs",
-          "line": 408
+          "file": "packages/server/src/lib/c4-model-scan.mjs",
+          "line": 329
         },
         {
           "code": null,
-          "message": "Only custom agents can be deleted",
+          "message": "no fileFeatures doc",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/lib/project-crew.mjs",
-          "line": 457
+          "file": "packages/server/src/lib/change-intelligence.mjs",
+          "line": 115
         },
         {
           "code": null,
-          "message": "No global definition for: ${agentId}",
+          "message": "CROSSCUT-CONCEPTS not found — run Code Understanding first",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/lib/project-crew.mjs",
-          "line": 489
+          "file": "packages/server/src/lib/crosscut-concepts.mjs",
+          "line": 251
         }
       ],
       "uniqueCount": 9
     },
     {
+      "featureId": "F20261016-020",
+      "featureName": "交接狀態彙整與交接包生成",
+      "summary": "provider config 缺失、LLM API error、crew 檔案操作驗證全為 inline throw。無 error code。",
+      "codes": [
+        {
+          "code": null,
+          "message": "No provider config found - checked: …providers.json",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/lib/paaw-agent-loop.mjs",
+          "line": 101
+        },
+        {
+          "code": null,
+          "message": "Provider '${providerId}' not found",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/lib/paaw-agent-loop.mjs",
+          "line": 134
+        },
+        {
+          "code": null,
+          "message": "LLM API error ${resp.status}: ${text.slice(0, 500)}",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/lib/paaw-agent-loop.mjs",
+          "line": 656
+        },
+        {
+          "code": null,
+          "message": "[ToolRegistry] Invalid tool entry: missing name/definition/handler",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/lib/tool-registry.mjs",
+          "line": 42
+        },
+        {
+          "code": null,
+          "message": "Unsupported platform: ${platform}",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/routes/crew.mjs",
+          "line": 735
+        },
+        {
+          "code": null,
+          "message": "Missing 'content' in body",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/routes/crew.mjs",
+          "line": 900
+        },
+        {
+          "code": null,
+          "message": "Missing path",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/routes/crew.mjs",
+          "line": 942
+        },
+        {
+          "code": null,
+          "message": "Not a file",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/routes/crew.mjs",
+          "line": 1063
+        }
+      ],
+      "uniqueCount": 8
+    },
+    {
       "featureId": "F-041",
       "featureName": "維運狀態與 Runbook 管理",
-      "summary": "coding-ops 以 HTTP status + { error } 字串回應（400/404/409），是後端少數有明確 status 語意的路由，但無 code。",
+      "summary": "coding-ops.mjs 是 routes 層較有結構的 HTTP 慣例：res.status(400/404/409).json({ error }) 直接內聯，語意清楚但無 code。",
       "codes": [
         {
           "code": null,
@@ -1376,9 +1160,114 @@
       "uniqueCount": 8
     },
     {
+      "featureId": "F20261107-002",
+      "featureName": "Coding 工作區資料與維運 API（工作區後端服務）",
+      "summary": "execution-plan.mjs 是唯一有結構的區域：PlanError class 攜帶 code（NOT_FOUND/VALIDATION）與 httpStatus，_validation/_notFound 工廠函式；backup.mjs 則是純 inline 字串。此為可作為全庫導入範本的局部慣例。",
+      "codes": [
+        {
+          "code": "NOT_FOUND",
+          "message": "Plan not found: ${planId}",
+          "kind": "throw",
+          "httpStatus": 404,
+          "file": "packages/server/src/lib/execution-plan.mjs",
+          "line": 293,
+          "note": "經 _notFound() 產生 PlanError"
+        },
+        {
+          "code": "NOT_FOUND",
+          "message": "Sub-task not found: ${subtaskId}",
+          "kind": "throw",
+          "httpStatus": 404,
+          "file": "packages/server/src/lib/execution-plan.mjs",
+          "line": 322
+        },
+        {
+          "code": "NOT_FOUND",
+          "message": "Plan not found: ${planId}",
+          "kind": "throw",
+          "httpStatus": 404,
+          "file": "packages/server/src/lib/execution-plan.mjs",
+          "line": 548
+        },
+        {
+          "code": "VALIDATION",
+          "message": "Invalid subtask status: ${cleanPatch.status}",
+          "kind": "throw",
+          "httpStatus": 400,
+          "file": "packages/server/src/lib/execution-plan.mjs",
+          "line": 287
+        },
+        {
+          "code": "VALIDATION",
+          "message": "Cannot start a ${plan.status} plan",
+          "kind": "throw",
+          "httpStatus": 400,
+          "file": "packages/server/src/lib/execution-plan.mjs",
+          "line": 432
+        },
+        {
+          "code": "VALIDATION",
+          "message": "Invalid status: ${status}",
+          "kind": "throw",
+          "httpStatus": 400,
+          "file": "packages/server/src/lib/execution-plan.mjs",
+          "line": 559
+        },
+        {
+          "code": "VALIDATION",
+          "message": "Cannot revert ${plan.status} plan back to running",
+          "kind": "throw",
+          "httpStatus": 400,
+          "file": "packages/server/src/lib/execution-plan.mjs",
+          "line": 565
+        },
+        {
+          "code": null,
+          "message": "projectPath required",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/lib/execution-plan.mjs",
+          "line": 148
+        },
+        {
+          "code": null,
+          "message": "No data directories to backup",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/routes/backup.mjs",
+          "line": 313
+        },
+        {
+          "code": null,
+          "message": "Backup file not created",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/routes/backup.mjs",
+          "line": 321
+        },
+        {
+          "code": null,
+          "message": "Backup file not found: ${filename}",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/routes/backup.mjs",
+          "line": 413
+        },
+        {
+          "code": null,
+          "message": "Invalid backup filename",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/routes/backup.mjs",
+          "line": 415
+        }
+      ],
+      "uniqueCount": 7
+    },
+    {
       "featureId": "F20261107-006",
       "featureName": "內建瀏覽器遠端操控（AI 瀏覽器共用畫面與操作回放）",
-      "summary": "browser-session/executor 以參數驗證與導航失敗的 inline throw 為主（URL 驗證、tab 不存在、無 bounding box），無 code。",
+      "summary": "browser-session / browser-executor 以參數驗證與 session 狀態的 inline throw 為主，另有 URL protocol 白名單驗證。無 error code。",
       "codes": [
         {
           "code": null,
@@ -1440,282 +1329,58 @@
       "uniqueCount": 7
     },
     {
-      "featureId": "F20261109-002",
-      "featureName": "AI 代理對話與日誌維運後台",
-      "summary": "crew.mjs 檔案操作 API 以缺參數/型別 inline throw 為主；a2a 部分與 F20261107-001 重複；logInternalError 僅記 log 不帶 code。",
+      "featureId": "F20261016-031",
+      "featureName": "Coding Agent 團隊對話派工與專案知識庫 API（Code Understanding 樞紐）",
+      "summary": "coding.mjs API/UI Map 產生驗證為 inline throw；project-md 有 errorCodeDetail 彙整（顯示團隊已認知 error code 價值，code=(inline) 皆為字串）。",
       "codes": [
         {
           "code": null,
-          "message": "Unsupported platform: ${platform}",
+          "message": "bad index",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/routes/crew.mjs",
-          "line": 735
+          "file": "packages/server/src/lib/project-md.mjs",
+          "line": 305
         },
         {
           "code": null,
-          "message": "Missing 'content' in body",
+          "message": "AI 回應為空，無法產生 API Map",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/routes/crew.mjs",
-          "line": 900
+          "file": "packages/server/src/routes/coding.mjs",
+          "line": 1304
         },
         {
           "code": null,
-          "message": "Missing path",
+          "message": "API Map 解析失敗（非 JSON array）",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/routes/crew.mjs",
-          "line": 942
+          "file": "packages/server/src/routes/coding.mjs",
+          "line": 1306
         },
         {
           "code": null,
-          "message": "Missing path",
+          "message": "API Map 無有效 entry",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/routes/crew.mjs",
-          "line": 960
+          "file": "packages/server/src/routes/coding.mjs",
+          "line": 1332
         },
         {
           "code": null,
-          "message": "Missing oldPath or newPath",
+          "message": "UI Map 解析失敗（非 JSON array）",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/routes/crew.mjs",
-          "line": 979
-        },
-        {
-          "code": null,
-          "message": "Missing srcPath or destPath",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/routes/crew.mjs",
-          "line": 999
-        },
-        {
-          "code": null,
-          "message": "Not a file",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/routes/crew.mjs",
-          "line": 1063
-        }
-      ],
-      "uniqueCount": 6
-    },
-    {
-      "featureId": "F-024",
-      "featureName": "自動派工執行計畫管理",
-      "summary": "唯一具結構化 error 的 feature：PlanError 攜帶 'NOT_FOUND'/'VALIDATION' code 與 404/400 status，路由層再轉 HTTP status；可作為導入範本。",
-      "codes": [
-        {
-          "code": "NOT_FOUND",
-          "message": "Plan not found: ${planId}",
-          "kind": "error-call",
-          "httpStatus": 404,
-          "file": "packages/server/src/lib/execution-plan.mjs",
-          "line": 47
-        },
-        {
-          "code": "VALIDATION",
-          "message": "(validation)",
-          "kind": "error-call",
-          "httpStatus": 400,
-          "file": "packages/server/src/lib/execution-plan.mjs",
-          "line": 51
-        },
-        {
-          "code": null,
-          "message": "projectPath required",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/execution-plan.mjs",
-          "line": 148
-        },
-        {
-          "code": null,
-          "message": "Cannot start a ${plan.status} plan",
-          "kind": "throw",
-          "httpStatus": 400,
-          "file": "packages/server/src/lib/execution-plan.mjs",
-          "line": 432
-        },
-        {
-          "code": null,
-          "message": "(PlanError → 400)",
-          "kind": "http",
-          "httpStatus": 400,
-          "file": "packages/server/src/routes/execution-plan-routes.mjs",
-          "line": 230
+          "file": "packages/server/src/routes/coding.mjs",
+          "line": 1364
         }
       ],
       "uniqueCount": 5
     },
     {
-      "featureId": "F20261107-007",
-      "featureName": "AI 助理工作區設定主控台",
-      "summary": "以 Error 物件建構 + reject 為主（body 超限、tar.gz 空、config 損壞），訊息 inline 無 code。",
-      "codes": [
-        {
-          "code": null,
-          "message": "tar.gz 內容是空的",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/routes/starter-kits.mjs",
-          "line": 142
-        },
-        {
-          "code": null,
-          "message": "Request body exceeds ${maxBytes} bytes",
-          "kind": "error-call",
-          "httpStatus": null,
-          "file": "packages/server/src/routes/context.mjs",
-          "line": 57
-        },
-        {
-          "code": null,
-          "message": "config root is not an object",
-          "kind": "error-call",
-          "httpStatus": null,
-          "file": "packages/server/src/routes/plugins.mjs",
-          "line": 161
-        },
-        {
-          "code": null,
-          "message": "body too large",
-          "kind": "error-call",
-          "httpStatus": null,
-          "file": "packages/server/src/routes/starter-kits.mjs",
-          "line": 119
-        }
-      ],
-      "uniqueCount": 4
-    },
-    {
-      "featureId": "F-056",
-      "featureName": "工程經理（EM）調度設定管理",
-      "summary": "paaw-bridge 的 docker 操作與 sync 狀態機 inline throw，與 F20261109-005 重複；路徑安全交由 PATH_TRAVERSAL 機制。",
-      "codes": [
-        {
-          "code": null,
-          "message": "docker exec failed: ${err.message}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/bridge/paaw-bridge.mjs",
-          "line": 122
-        },
-        {
-          "code": null,
-          "message": "Sync request not found",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/bridge/paaw-bridge.mjs",
-          "line": 250
-        },
-        {
-          "code": null,
-          "message": "Already ${req.status}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/bridge/paaw-bridge.mjs",
-          "line": 251
-        },
-        {
-          "code": null,
-          "message": "Unknown update action: ${action}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/bridge/paaw-bridge.mjs",
-          "line": 333
-        }
-      ],
-      "uniqueCount": 4
-    },
-    {
-      "featureId": "F20261016-020",
-      "featureName": "交接狀態彙整與交接包生成",
-      "summary": "paaw-agent-loop 與 tool-registry 以 provider 設定缺失、LLM API error 的 inline throw 為主；crew 檔案操作錯誤與其他 feature 重複。",
-      "codes": [
-        {
-          "code": null,
-          "message": "No provider config found - checked: …providers.json",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/paaw-agent-loop.mjs",
-          "line": 101
-        },
-        {
-          "code": null,
-          "message": "Provider '${providerId}' not found",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/paaw-agent-loop.mjs",
-          "line": 134
-        },
-        {
-          "code": null,
-          "message": "LLM API error ${resp.status}: ${text.slice(0,500)}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/paaw-agent-loop.mjs",
-          "line": 656
-        },
-        {
-          "code": null,
-          "message": "[ToolRegistry] Invalid tool entry: missing name/definition/handler",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/tool-registry.mjs",
-          "line": 42
-        }
-      ],
-      "uniqueCount": 4
-    },
-    {
-      "featureId": "F20261121-012",
-      "featureName": "AI 自動派工調度與執行治理",
-      "summary": "auto-dispatch-manager 對 EM 規劃 LLM 回覆的解析失敗以中文 inline throw 描述，無 code。",
-      "codes": [
-        {
-          "code": null,
-          "message": "EM 規劃解析失敗（LLM 回覆不是合法 JSON）：${parseErr.message}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/auto-dispatch-manager.mjs",
-          "line": 485
-        },
-        {
-          "code": null,
-          "message": "LLM 回覆的 JSON 項目缺少 agent/task 欄位（${list.length} 項全無效）",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/auto-dispatch-manager.mjs",
-          "line": 491
-        },
-        {
-          "code": null,
-          "message": "EM 規劃失敗：LLM 回覆中找不到 JSON 工作清單…",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/auto-dispatch-manager.mjs",
-          "line": 496
-        }
-      ],
-      "uniqueCount": 3
-    },
-    {
       "featureId": "F20261107-018",
-      "featureName": "Coding DB 結構化知識庫（SQLite 單一真相儲存層）",
-      "summary": "repo 層以 rethrow 為主，僅 migrate 失敗與 unknown doc_key、AI 回覆非 JSON 有明確 inline 訊息；connection.mjs 以 regex 過濾 duplicate column 錯誤，屬訊息比對而非 code。",
+      "featureName": "Coding DB 儲存層（feature/API map、任務、對話與事件日誌的 SQLite 單一真相）",
+      "summary": "repo 層多為 rethrow（throw err），少數語意錯誤（unknown doc_key、AI 回覆非 JSON、migrate failed）為 inline 字串；migration 以訊息 regex 判斷是否可忽略（already exists）— 這正是缺 code 的痛點。",
       "codes": [
-        {
-          "code": null,
-          "message": "coding-db migrate v${m.version} failed: ${err.message}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/coding-db/connection.mjs",
-          "line": 82
-        },
         {
           "code": null,
           "message": "unknown doc_key: ${docKey}",
@@ -1731,14 +1396,111 @@
           "httpStatus": null,
           "file": "packages/server/src/lib/coding-db/ru-info.repo.mjs",
           "line": 80
+        },
+        {
+          "code": null,
+          "message": "coding-db migrate v${m.version} failed: ${err.message}",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/lib/coding-db/connection.mjs",
+          "line": 82
+        },
+        {
+          "code": null,
+          "message": "(rethrow ddlErr 若非 already exists / duplicate column)",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/lib/coding-db/connection.mjs",
+          "line": 69,
+          "note": "以訊息 regex 分流，若有穩定 code 可改判斷 code"
         }
       ],
-      "uniqueCount": 3
+      "uniqueCount": 4
+    },
+    {
+      "featureId": "F-026",
+      "featureName": "Coding Handover",
+      "summary": "AI sections 解析為 inline throw；HTTP 層有 400/500 status + { error } 回應；UI 層用 ErrorBoundary 軟處理。",
+      "codes": [
+        {
+          "code": null,
+          "message": "AI 未回傳可解析的 sections",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/routes/coding-handover.mjs",
+          "line": 464
+        },
+        {
+          "code": null,
+          "message": "path required",
+          "kind": "http",
+          "httpStatus": 400,
+          "file": "packages/server/src/routes/coding-handover.mjs",
+          "line": 514
+        },
+        {
+          "code": null,
+          "message": "text required",
+          "kind": "http",
+          "httpStatus": 400,
+          "file": "packages/server/src/routes/coding-handover.mjs",
+          "line": 564
+        },
+        {
+          "code": null,
+          "message": "生成失敗：${…}",
+          "kind": "http",
+          "httpStatus": 500,
+          "file": "packages/server/src/routes/coding-handover.mjs",
+          "line": 597
+        }
+      ],
+      "uniqueCount": 4
+    },
+    {
+      "featureId": "F-044",
+      "featureName": "Mind Map Generation",
+      "summary": "provider config 查找、AI 回應解析為 inline throw；前端以 data.error fallback 字串處理。",
+      "codes": [
+        {
+          "code": null,
+          "message": "No provider config found",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/routes/mindmap.mjs",
+          "line": 171
+        },
+        {
+          "code": null,
+          "message": "Provider '${providerId}' not found",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/routes/mindmap.mjs",
+          "line": 177
+        },
+        {
+          "code": null,
+          "message": "AI 回應格式不正確，無法解析為心智圖",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/routes/mindmap.mjs",
+          "line": 226
+        },
+        {
+          "code": null,
+          "message": "Path outside allowed roots: ${p}",
+          "kind": "error-call",
+          "httpStatus": null,
+          "file": "packages/server/src/routes/mindmap.mjs",
+          "line": 84
+        }
+      ],
+      "uniqueCount": 4
     },
     {
       "featureId": "F-022",
-      "featureName": "安全核心（Security Kernel）：工具呼叫政策管線、審批、金鑰加密與稽核",
-      "summary": "secret-store 以 inline throw 表達金鑰長度/初始化/密文格式錯誤，無 code；此區錯誤具高診斷價值，建議優先編碼。",
+      "featureName": "安全核心（tool call 政策管線、審批、密鑰加密與稽核）",
+      "summary": "secret-store 的 master key 驗證與加密格式錯誤為 inline throw；另有 PATH_TRAVERSAL 慣例碼散在 coding-security（見 F-021）。",
       "codes": [
         {
           "code": null,
@@ -1768,129 +1530,33 @@
       "uniqueCount": 3
     },
     {
-      "featureId": "F20261016-071",
-      "featureName": "自動派工調度與派工報告",
-      "summary": "與 F20261121-012 同源（auto-dispatch-manager），EM 規劃解析錯誤為 inline 中文訊息，失敗僅併入報告字串。",
+      "featureId": "F-006",
+      "featureName": "Agent Loop",
+      "summary": "provider config 查找與 LLM API 錯誤為 inline throw；工具錯誤以字串 \"Error: …\" 塞回 toolResult 而非 throw（軟錯誤模式）。",
       "codes": [
         {
           "code": null,
-          "message": "EM 規劃解析失敗（LLM 回覆不是合法 JSON）：${parseErr.message}",
+          "message": "No provider config found - checked: …providers.json",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/lib/auto-dispatch-manager.mjs",
-          "line": 485
+          "file": "packages/server/src/lib/paaw-agent-loop.mjs",
+          "line": 101
         },
         {
           "code": null,
-          "message": "LLM 回覆的 JSON 項目缺少 agent/task 欄位（${list.length} 項全無效）",
+          "message": "Provider '${providerId}' not found",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/lib/auto-dispatch-manager.mjs",
-          "line": 491
+          "file": "packages/server/src/lib/paaw-agent-loop.mjs",
+          "line": 134
         },
         {
           "code": null,
-          "message": "EM 規劃失敗：LLM 回覆中找不到 JSON 工作清單…",
+          "message": "LLM API error ${resp.status}: ${text.slice(0, 500)}",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/lib/auto-dispatch-manager.mjs",
-          "line": 496
-        }
-      ],
-      "uniqueCount": 3
-    },
-    {
-      "featureId": "F20261016-004",
-      "featureName": "Next.js 16 平行路由範例教材（技能知識庫）",
-      "summary": "範本素材，inline throw + HTTP status，無 code（與 F20261107-011 重複子集）。",
-      "codes": [
-        {
-          "code": null,
-          "message": "Failed to load analytics: ${res.status}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/parallel-routes-with-default.tsx",
-          "line": 175
-        },
-        {
-          "code": null,
-          "message": "Failed to load reviews: ${res.status}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/parallel-routes-with-default.tsx",
-          "line": 259
-        },
-        {
-          "code": null,
-          "message": "Failed to load profile: ${res.status}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/parallel-routes-with-default.tsx",
-          "line": 336
-        }
-      ],
-      "uniqueCount": 3
-    },
-    {
-      "featureId": "F20261016-009",
-      "featureName": "A2A 代理協作協定服務",
-      "summary": "domain-agent-registry 以 not-found inline throw 為主；a2a.mjs webhook 驗證與 F20261107-001 重複；內部錯誤經 logInternalError 記錄但無 code。",
-      "codes": [
-        {
-          "code": null,
-          "message": "Unknown agent: ${agentId}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/domain-agent-registry.mjs",
-          "line": 399
-        },
-        {
-          "code": null,
-          "message": "Crew not found: ${agent.crewId}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/domain-agent-registry.mjs",
-          "line": 403
-        },
-        {
-          "code": null,
-          "message": "No API key for provider: ${providerId}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/routes/a2a.mjs",
-          "line": 676
-        }
-      ],
-      "uniqueCount": 3
-    },
-    {
-      "featureId": "F20261016-038",
-      "featureName": "專案 AI 團隊與技能資產管理（Skill Instance Model）",
-      "summary": "與 F20261107-008 的 project-crew 同源：agent CRUD 規則全部 inline throw，無 code。",
-      "codes": [
-        {
-          "code": null,
-          "message": "Agent not found: ${agentId}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/project-crew.mjs",
-          "line": 365
-        },
-        {
-          "code": null,
-          "message": "Agent ID is required",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/project-crew.mjs",
-          "line": 400
-        },
-        {
-          "code": null,
-          "message": "Agent already exists: ${agentId}",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/project-crew.mjs",
-          "line": 408
+          "file": "packages/server/src/lib/paaw-agent-loop.mjs",
+          "line": 656
         }
       ],
       "uniqueCount": 3
@@ -1898,7 +1564,7 @@
     {
       "featureId": "F-035",
       "featureName": "筆記本管理與 AI 筆記整理",
-      "summary": "provider 設定缺失與 AI 空回應的 inline throw，無 code；路徑安全沿用共用機制。",
+      "summary": "provider config / AI 回應驗證為 inline throw，無 code。",
       "codes": [
         {
           "code": null,
@@ -1928,9 +1594,187 @@
       "uniqueCount": 3
     },
     {
+      "featureId": "F20261107-007",
+      "featureName": "AI 助理工作區設定主控台",
+      "summary": "starter-kits tar 內容驗證為 inline throw；context/plugins 有 body size 限制與 config 損壞的軟錯誤結果物件。",
+      "codes": [
+        {
+          "code": null,
+          "message": "tar.gz 內容是空的",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/routes/starter-kits.mjs",
+          "line": 142
+        },
+        {
+          "code": null,
+          "message": "Request body exceeds ${maxBytes} bytes",
+          "kind": "error-call",
+          "httpStatus": null,
+          "file": "packages/server/src/routes/context.mjs",
+          "line": 57
+        },
+        {
+          "code": null,
+          "message": "config root is not an object",
+          "kind": "error-call",
+          "httpStatus": null,
+          "file": "packages/server/src/routes/plugins.mjs",
+          "line": 161
+        }
+      ],
+      "uniqueCount": 3
+    },
+    {
+      "featureId": "F-012",
+      "featureName": "Coding IDE",
+      "summary": "前端 IDE 相關元件以 resp.ok / data.error 檢查 + inline throw 為主，另用 uiAlertError 顯示。",
+      "codes": [
+        {
+          "code": null,
+          "message": "d.error || fail",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/ui/src/components/browser/BrowserPanel.tsx",
+          "line": 506
+        },
+        {
+          "code": null,
+          "message": "data.error || capture failed",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/ui/src/components/browser/BrowserPanel.tsx",
+          "line": 530
+        },
+        {
+          "code": null,
+          "message": "HTTP ${resp.status}",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/ui/src/pages/FileEditor.tsx",
+          "line": 59
+        }
+      ],
+      "uniqueCount": 3
+    },
+    {
+      "featureId": "F20261121-012",
+      "featureName": "AI 自動派工調度與執行治理",
+      "summary": "EM 規劃解析失敗三兄弟（非 JSON、缺欄位、無工作清單）為 inline 中文 throw，重試耗盡 rethrow；報告輸出以字串拼接 Error。無 code。",
+      "codes": [
+        {
+          "code": null,
+          "message": "EM 規劃解析失敗（LLM 回覆不是合法 JSON）：${parseErr.message}",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/lib/auto-dispatch-manager.mjs",
+          "line": 480
+        },
+        {
+          "code": null,
+          "message": "LLM 回覆的 JSON 項目缺少 agent/task 欄位（${list.length} 項全無效）",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/lib/auto-dispatch-manager.mjs",
+          "line": 486
+        },
+        {
+          "code": null,
+          "message": "EM 規劃失敗：LLM 回覆中找不到 JSON 工作清單（…）",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/lib/auto-dispatch-manager.mjs",
+          "line": 491
+        }
+      ],
+      "uniqueCount": 3
+    },
+    {
+      "featureId": "F20261016-049",
+      "featureName": "AI 編碼工作台（Coding IDE 多頁簽開發環境）",
+      "summary": "CrewManager / CodingIDE / FileViewer 等 UI 元件以 inline throw + uiAlertError 為主，無 code。",
+      "codes": [
+        {
+          "code": null,
+          "message": "save failed",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/ui/src/components/CrewManager.tsx",
+          "line": 185
+        },
+        {
+          "code": null,
+          "message": "data.error || upload failed",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/ui/src/components/CrewManager.tsx",
+          "line": 202
+        },
+        {
+          "code": null,
+          "message": "HTTP ${res.status}",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/ui/src/components/CrewManager.tsx",
+          "line": 368
+        }
+      ],
+      "uniqueCount": 3
+    },
+    {
+      "featureId": "F20261016-009",
+      "featureName": "A2A 代理協作協定服務",
+      "summary": "a2a.mjs webhook 驗 throw + logInternalError 分流；domain-agent-registry 的 agent/crew 查找為 inline throw。無 error code。",
+      "codes": [
+        {
+          "code": null,
+          "message": "Unknown agent: ${agentId}",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/lib/domain-agent-registry.mjs",
+          "line": 399
+        },
+        {
+          "code": null,
+          "message": "Crew not found: ${agent.crewId}",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/lib/domain-agent-registry.mjs",
+          "line": 403
+        }
+      ],
+      "uniqueCount": 2
+    },
+    {
+      "featureId": "F-024",
+      "featureName": "自動派工執行計畫管理",
+      "summary": "PlanError class（code NOT_FOUND/VALIDATION + status 404/400）為全庫唯一有 code 的結構；routes 層另以 status 500→400 映射。可作為導入範本。",
+      "codes": [
+        {
+          "code": "NOT_FOUND",
+          "message": "Plan not found: ${planId}",
+          "kind": "error-call",
+          "httpStatus": 404,
+          "file": "packages/server/src/lib/execution-plan.mjs",
+          "line": 47,
+          "note": "_notFound 工廠回傳 new PlanError(message, 'NOT_FOUND', 404)"
+        },
+        {
+          "code": "VALIDATION",
+          "message": "",
+          "kind": "error-call",
+          "httpStatus": 400,
+          "file": "packages/server/src/lib/execution-plan.mjs",
+          "line": 51,
+          "note": "_validation 工廠回傳 new PlanError(message, 'VALIDATION', 400)"
+        }
+      ],
+      "uniqueCount": 2
+    },
+    {
       "featureId": "F20261107-004",
       "featureName": "AI 上下文組裝與排程 Agent 執行",
-      "summary": "ws-handler 僅兩個 inline throw（terminal 輸入、使用者中斷）；cron-jobs/tools 依賴 sanitizeId + sendPathTraversalError 機制與字串回傳 \"Error: …\"，無 code。",
+      "summary": "ws-handler 中斷/原始輸入為 inline throw；tools 層錯誤以回傳字串 \"Error: …\" 為主（軟錯誤）。",
       "codes": [
         {
           "code": null,
@@ -1952,57 +1796,58 @@
       "uniqueCount": 2
     },
     {
-      "featureId": "F20261016-010",
-      "featureName": "Agent 執行日誌與 RU 成本統計",
-      "summary": "es-shipper 對 ES bulk 失敗以 inline throw/logErr 記錄，無 code；agent-logs 僅 rethrow。",
+      "featureId": "F-057",
+      "featureName": "Context Compaction & Truncation",
+      "summary": "摘要 LLM 呼叫失敗與空回應為 inline throw，無 code。",
       "codes": [
         {
           "code": null,
-          "message": "HTTP ${r.status}: ${body.slice(0,200)}",
+          "message": "Summary LLM call failed: ${response.status}",
           "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/lib/es-shipper.mjs",
-          "line": 180
+          "file": "packages/server/src/lib/context-compaction.mjs",
+          "line": 240
         },
         {
           "code": null,
-          "message": "${errors}/${batch.length} 筆被 ES 拒絕",
-          "kind": "error-call",
+          "message": "Summary too short or empty",
+          "kind": "throw",
           "httpStatus": null,
-          "file": "packages/server/src/lib/es-shipper.mjs",
-          "line": 265
+          "file": "packages/server/src/lib/context-compaction.mjs",
+          "line": 248
         }
       ],
       "uniqueCount": 2
     },
     {
-      "featureId": "F20261016-006",
-      "featureName": "Next.js Server Actions 表單範本（技能參考素材）",
-      "summary": "範本素材，inline throw 帶 HTTP status 字串，前端僅 setError 顯示字串。",
+      "featureId": "F-021",
+      "featureName": "Coding Security (Path Safety)",
+      "summary": "此區有真實 code 慣例：sanitizeId/safeResolve 產生 Error 後多處以 err.code === \"PATH_TRAVERSAL\" 判斷並統一 sendPathTraversalError 回應 — 是可推廣的模式。",
       "codes": [
         {
-          "code": null,
-          "message": "Failed to create post (HTTP ${res.status})",
-          "kind": "throw",
+          "code": "PATH_TRAVERSAL",
+          "message": "Path traversal blocked: ${segments.join(\"/\")}",
+          "kind": "error-call",
           "httpStatus": null,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/server-actions-form.tsx",
-          "line": 60
+          "file": "packages/server/src/lib/coding-security.mjs",
+          "line": 43,
+          "note": "多個 route 以 err.code === 'PATH_TRAVERSAL' 分流並呼叫 sendPathTraversalError"
         },
         {
-          "code": null,
-          "message": "Failed to like post (HTTP ${res.status})",
-          "kind": "throw",
+          "code": "PATH_TRAVERSAL",
+          "message": "Invalid identifier: ${id}",
+          "kind": "error-call",
           "httpStatus": null,
-          "file": "data/skills/physical-skill/nextjs-backend-best-practices/templates/server-actions-form.tsx",
-          "line": 257
+          "file": "packages/server/src/lib/coding-security.mjs",
+          "line": 20
         }
       ],
-      "uniqueCount": 2
+      "uniqueCount": 1
     },
     {
       "featureId": "F20261107-014",
-      "featureName": "資料庫儲存層：對話、技能執行與資料模型的 Repository",
-      "summary": "data-store 以 inline throw `Record not found` 為主；runs/types 以 error_message 欄位儲存錯誤字串，無 code。",
+      "featureName": "核心資料持久層：對話、技能執行紀錄與資料儲存庫",
+      "summary": "data-store repo 的 not-found 為 inline throw；DB schema 另有 error_message 欄位記錄執行錯誤（資料面而非 code 面）。",
       "codes": [
         {
           "code": null,
@@ -2016,73 +1861,9 @@
       "uniqueCount": 1
     },
     {
-      "featureId": "F-048",
-      "featureName": "Release Unit 技能實例管理（Skill Instance Model）",
-      "summary": "api-tester 以 { statusText: \"Network Error\", error: true } 回應結構表達網路失敗，屬資料欄位而非 error code。",
-      "codes": [
-        {
-          "code": null,
-          "message": "Network Error",
-          "kind": "error-call",
-          "httpStatus": null,
-          "file": "packages/server/src/routes/api-tester.mjs",
-          "line": 188
-        }
-      ],
-      "uniqueCount": 1
-    },
-    {
-      "featureId": "F-011",
-      "featureName": "AI 助理對話服務（訊息串流、視覺附件與提示詞檔案）",
-      "summary": "以 rethrow 與 _taskError 訊息字串記錄串流錯誤為主，註解顯示已刻意讓壞 JSON 回 400 而非 500，但無 code。",
-      "codes": [
-        {
-          "code": null,
-          "message": "(stream error rethrow)",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/routes/chat.mjs",
-          "line": 534
-        }
-      ],
-      "uniqueCount": 1
-    },
-    {
-      "featureId": "F20261016-031",
-      "featureName": "Coding Agent 團隊對話派工與專案知識庫 API（Code Understanding 樞紐）",
-      "summary": "project-md 有一個 inline throw（bad index），並會把 error codes 事實寫入 project.md（code=(inline) 表 throw 字串）——本身即記錄了「此專案無 code 慣例」的事實。",
-      "codes": [
-        {
-          "code": null,
-          "message": "bad index",
-          "kind": "throw",
-          "httpStatus": null,
-          "file": "packages/server/src/lib/project-md.mjs",
-          "line": 297
-        }
-      ],
-      "uniqueCount": 1
-    },
-    {
-      "featureId": "F-028",
-      "featureName": "文件覆蓋率追蹤與專案檔案 Git 操作 API",
-      "summary": "vibe-fs 以 git 執行結果的 errorText/stderr 透傳，失敗時回 500 + { error }，無 code。",
-      "codes": [
-        {
-          "code": null,
-          "message": "(r.errorText || r.stderr)",
-          "kind": "http",
-          "httpStatus": 500,
-          "file": "packages/server/src/routes/vibe-fs.mjs",
-          "line": 107
-        }
-      ],
-      "uniqueCount": 1
-    },
-    {
       "featureId": "F-036",
       "featureName": "AI 客服中心（Help Desk）",
-      "summary": "單一 inline throw：provider API key 缺失，與 a2a 同型訊息但各自複製一份。",
+      "summary": "單一 inline throw：provider API key 缺失，無 code。",
       "codes": [
         {
           "code": null,
@@ -2096,61 +1877,63 @@
       "uniqueCount": 1
     },
     {
-      "featureId": "F20261016-070",
-      "featureName": "AI 記憶與上下文組裝系統",
-      "summary": "素材中僅測試碼（throw new Error(\"boom\")），無實際 runtime error 處理可歸類。",
-      "codes": [],
-      "uniqueCount": 0
+      "featureId": "F20261016-010",
+      "featureName": "Agent 執行日誌與 RU 成本統計",
+      "summary": "es-shipper 對 ES bulk 失敗採 logErr 軟記錄；HTTP 上傳失敗為 inline throw。",
+      "codes": [
+        {
+          "code": null,
+          "message": "HTTP ${r.status}: ${body.slice(0, 200)}",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/lib/es-shipper.mjs",
+          "line": 180
+        }
+      ],
+      "uniqueCount": 1
     },
     {
-      "featureId": "F-003",
-      "featureName": "SQLite 資料庫核心（連線、遷移與路徑解析）",
-      "summary": "素材僅含 schema 欄位（error_message TEXT）與測試標題，無實質 error code；遷移失敗訊息未出現在素材中。",
-      "codes": [],
-      "uniqueCount": 0
-    },
-    {
-      "featureId": "F20261107-021",
-      "featureName": "PAAW 前端應用骨架（主殼、主題、i18n、通用工具）",
-      "summary": "素材僅含 onError callback 與 errorCodePrefix 型別欄位（前端已預留 code prefix 欄位，後端尚未供給），無實質 error code。",
-      "codes": [],
-      "uniqueCount": 0
-    },
-    {
-      "featureId": "F-037",
-      "featureName": "上線放行與證據決策卡（Release Manager）",
-      "summary": "素材僅為 ai-settings 的技能選單字串（gen-error-mapping），無實質 error code。",
-      "codes": [],
-      "uniqueCount": 0
-    },
-    {
-      "featureId": "F20261016-026",
-      "featureName": "個人助理設定與使用者檔案 API（/api/paaw/*）",
-      "summary": "僅使用 sanitizeId + sendPathTraversalError 共用安全機制（無本地 error code）。",
-      "codes": [],
-      "uniqueCount": 0
-    },
-    {
-      "featureId": "F20261016-027",
-      "featureName": "安全審計紀錄查詢（AI 犯傻審計報表）",
-      "summary": "素材僅測試碼與審計輸出範例字串（EACCES/EPERM output），無 error code 定義。",
-      "codes": [],
-      "uniqueCount": 0
-    },
-    {
-      "featureId": "F-043",
-      "featureName": "內建共用瀏覽器（人機共駕、即時串流與操作回放）",
-      "summary": "僅引用 safeResolve/sendPathTraversalError 共用機制，無本地 error code。",
-      "codes": [],
-      "uniqueCount": 0
-    },
-    {
-      "featureId": "F20261016-030",
-      "featureName": "自動派工執行控制 API（Auto Dispatch HTTP 控制面）",
-      "summary": "僅 console.error 記錄 err.message，無 error code、無結構化回應。",
-      "codes": [],
-      "uniqueCount": 0
+      "featureId": "F-001",
+      "featureName": "PAAW Server Core & HTTP Entrypoint",
+      "summary": "核心層僅 epipe-guard 以 EPIPE code 過濾 stream error（沿用 node 原生 code，非自訂慣例），其餘 inline throw。",
+      "codes": [
+        {
+          "code": "EPIPE",
+          "message": "(rethrow 非 EPIPE 的 stream error)",
+          "kind": "throw",
+          "httpStatus": null,
+          "file": "packages/server/src/lib/epipe-guard.mjs",
+          "line": 8,
+          "note": "使用 node 原生 err.code 判斷"
+        }
+      ],
+      "uniqueCount": 1
     }
   ],
-  "unmapped": []
+  "unmapped": [
+    {
+      "code": null,
+      "message": "git ${args.join(\" \")} failed: ${r.stderr}",
+      "kind": "throw",
+      "httpStatus": null,
+      "file": "tests/unit/changelog-review-scope.test.mjs",
+      "line": 19
+    },
+    {
+      "code": null,
+      "message": "not a2a",
+      "kind": "http",
+      "httpStatus": 404,
+      "file": "tests/unit/a2a-routes.test.mjs",
+      "line": 150
+    },
+    {
+      "code": null,
+      "message": "fatal: String(err?.message || err)",
+      "kind": "http",
+      "httpStatus": 500,
+      "file": "tests/unit/a2a-routes.test.mjs",
+      "line": 153
+    }
+  ]
 }

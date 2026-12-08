@@ -521,6 +521,17 @@
       "functionNames": []
     },
     {
+      "file": "tests/unit/project-crew-retired.test.mjs",
+      "type": "unit",
+      "functionCount": 4,
+      "functionNames": [
+        "cleanDeep",
+        "readCfg",
+        "writeCfg",
+        "seedRetired"
+      ]
+    },
+    {
       "file": "tests/unit/project-md-spec.test.mjs",
       "type": "unit",
       "functionCount": 3,
@@ -847,6 +858,14 @@
         "resetState",
         "loadTools",
         "toolNames"
+      ]
+    },
+    {
+      "file": "tests/unit/ui-chat-attachments.test.ts",
+      "type": "unit",
+      "functionCount": 1,
+      "functionNames": [
+        "file"
       ]
     },
     {
@@ -1853,6 +1872,12 @@
       ]
     },
     {
+      "testFile": "tests/unit/project-crew-retired.test.mjs",
+      "testType": "unit",
+      "functionCount": 4,
+      "matches": []
+    },
+    {
       "testFile": "tests/unit/project-md-spec.test.mjs",
       "testType": "unit",
       "functionCount": 3,
@@ -2241,6 +2266,25 @@
           "matchType": "reference",
           "testedFunctions": [],
           "confidence": "medium"
+        }
+      ]
+    },
+    {
+      "testFile": "tests/unit/ui-chat-attachments.test.ts",
+      "testType": "unit",
+      "functionCount": 1,
+      "matches": [
+        {
+          "productionFile": "packages/ui/src/utils/headerBulk.ts",
+          "matchType": "import",
+          "testedFunctions": [],
+          "confidence": "high"
+        },
+        {
+          "productionFile": "packages/ui/src/utils/chatAttachments.ts",
+          "matchType": "import",
+          "testedFunctions": [],
+          "confidence": "high"
         }
       ]
     },
@@ -3226,6 +3270,20 @@
         "testedFunctions": []
       }
     ],
+    "packages/ui/src/utils/headerBulk.ts": [
+      {
+        "testFile": "tests/unit/ui-chat-attachments.test.ts",
+        "testType": "unit",
+        "testedFunctions": []
+      }
+    ],
+    "packages/ui/src/utils/chatAttachments.ts": [
+      {
+        "testFile": "tests/unit/ui-chat-attachments.test.ts",
+        "testType": "unit",
+        "testedFunctions": []
+      }
+    ],
     "packages/server/src/lib/coding-db/ui-features.repo.mjs": [
       {
         "testFile": "tests/unit/ui-features.test.mjs",
@@ -3988,6 +4046,20 @@
         "reason": "Tests this file"
       }
     ],
+    "packages/ui/src/utils/headerBulk.ts": [
+      {
+        "testFile": "tests/unit/ui-chat-attachments.test.ts",
+        "testType": "unit",
+        "reason": "Tests this file"
+      }
+    ],
+    "packages/ui/src/utils/chatAttachments.ts": [
+      {
+        "testFile": "tests/unit/ui-chat-attachments.test.ts",
+        "testType": "unit",
+        "reason": "Tests this file"
+      }
+    ],
     "packages/server/src/lib/coding-db/ui-features.repo.mjs": [
       {
         "testFile": "tests/unit/ui-features.test.mjs",
@@ -4110,7 +4182,7 @@
   "coverageGaps": [
     {
       "file": "packages/server/src/lib/paaw-agent-exec.mjs",
-      "functionCount": 46,
+      "functionCount": 49,
       "exportCount": 22
     },
     {
@@ -4120,7 +4192,7 @@
     },
     {
       "file": "packages/server/src/lib/project-crew.mjs",
-      "functionCount": 28,
+      "functionCount": 29,
       "exportCount": 18
     },
     {
@@ -4306,7 +4378,7 @@
     {
       "file": "packages/ui/src/components/ApiRequestTabSheet.tsx",
       "functionCount": 12,
-      "exportCount": 7
+      "exportCount": 9
     },
     {
       "file": "packages/ui/src/components/CrewManager.tsx",
@@ -4424,6 +4496,11 @@
       "exportCount": 8
     },
     {
+      "file": "packages/server/src/lib/cu-background-watcher.mjs",
+      "functionCount": 10,
+      "exportCount": 4
+    },
+    {
       "file": "packages/server/src/lib/dfo.mjs",
       "functionCount": 10,
       "exportCount": 12
@@ -4539,6 +4616,11 @@
       "exportCount": 1
     },
     {
+      "file": "packages/ui/src/components/MermaidBlock.tsx",
+      "functionCount": 7,
+      "exportCount": 3
+    },
+    {
       "file": "packages/server/src/routes/projects.mjs",
       "functionCount": 7,
       "exportCount": 1
@@ -4579,11 +4661,6 @@
       "exportCount": 1
     },
     {
-      "file": "packages/ui/src/components/MermaidBlock.tsx",
-      "functionCount": 6,
-      "exportCount": 2
-    },
-    {
       "file": "packages/ui/src/components/QaRecords.tsx",
       "functionCount": 6,
       "exportCount": 1
@@ -4614,6 +4691,11 @@
       "exportCount": 4
     },
     {
+      "file": "packages/server/src/lib/task-store.mjs",
+      "functionCount": 6,
+      "exportCount": 6
+    },
+    {
       "file": "packages/engine/src/tool-engine/provider.ts",
       "functionCount": 6,
       "exportCount": 2
@@ -4639,17 +4721,17 @@
       "exportCount": 1
     },
     {
+      "file": "packages/ui/src/components/ui/shared.tsx",
+      "functionCount": 5,
+      "exportCount": 5
+    },
+    {
       "file": "packages/server/src/websocket/ws-handler.mjs",
       "functionCount": 5,
       "exportCount": 1
     },
     {
       "file": "packages/server/src/routes/skill.mjs",
-      "functionCount": 5,
-      "exportCount": 1
-    },
-    {
-      "file": "packages/server/src/lib/cu-background-watcher.mjs",
       "functionCount": 5,
       "exportCount": 1
     },
@@ -4779,11 +4861,6 @@
       "exportCount": 1
     },
     {
-      "file": "packages/ui/src/components/ui/shared.tsx",
-      "functionCount": 4,
-      "exportCount": 4
-    },
-    {
       "file": "packages/server/src/routes/assistant.mjs",
       "functionCount": 4,
       "exportCount": 1
@@ -4827,6 +4904,11 @@
       "file": "packages/server/src/lib/doc-coverage.mjs",
       "functionCount": 4,
       "exportCount": 4
+    },
+    {
+      "file": "packages/server/src/lib/task-source.mjs",
+      "functionCount": 4,
+      "exportCount": 3
     },
     {
       "file": "packages/server/src/lib/release-unit/adapters.mjs",
@@ -5397,7 +5479,7 @@
   "featureToTests": [
     {
       "featureId": "F20261107-001",
-      "featureName": "Coding 專案知識與 Agent 派工路由（含 A2A 協定入口）",
+      "featureName": "程式碼工程管理 API（.paaw 專案知識 · Code Understanding · Crew 派工 · A2A 任務）",
       "tests": [
         "tests/unit/a2a-protocol.test.mjs",
         "tests/unit/coding-auto-dispatch.test.mjs",
@@ -5410,7 +5492,7 @@
     },
     {
       "featureId": "F20261107-002",
-      "featureName": "開發工作區工具與自動派工執行 API（coding 工具路由總稱）",
+      "featureName": "PAAW 個人資料與工具服務後端（筆記／App／備份／API 測試／維運）",
       "tests": [
         "tests/unit/chat-uploads-hardening.test.mjs",
         "tests/unit/coding-security-extended.test.mjs",
@@ -5423,7 +5505,7 @@
     },
     {
       "featureId": "F20261109-005",
-      "featureName": "Agent 執行引擎與治理基盤（context 組裝、tool 迴圈、執行紀錄、瀏覽器沙箱與安全防護）",
+      "featureName": "PAAW 自有 Agent 執行引擎與安全審計基座",
       "tests": [
         "tests/unit/context-engine.test.mjs",
         "tests/unit/a2a-protocol.test.mjs",
@@ -5454,7 +5536,7 @@
     },
     {
       "featureId": "F20261107-008",
-      "featureName": "Coding 專案的 EM 調度設定與 RU 技能資產管理",
+      "featureName": "EM 調度設定與 RU 技能資產管理",
       "tests": [
         "tests/unit/changelog-review-scope.test.mjs",
         "tests/unit/ru-skills.test.mjs"
@@ -5462,7 +5544,7 @@
     },
     {
       "featureId": "F20261107-009",
-      "featureName": "PAAW 工作區主要功能頁面（筆記、專案看板、技能與 App 構建等）",
+      "featureName": "PAAW 個人工作區應用程式頁面（Apps 市集與各工具頁）",
       "tests": [
         "tests/unit/chatview.test.mjs",
         "tests/unit/notes.test.mjs"
@@ -5470,7 +5552,7 @@
     },
     {
       "featureId": "F20261107-011",
-      "featureName": "Next.js 後端最佳實務範本技能",
+      "featureName": "Next.js 16 後端最佳實務技能範本庫",
       "tests": [
         "tests/unit/nextjs-async-params-template.test.mjs",
         "tests/unit/nextjs-async-params-page-template.test.mjs",
@@ -5483,14 +5565,14 @@
     },
     {
       "featureId": "F20261016-070",
-      "featureName": "AI 對話記憶與上下文組裝",
+      "featureName": "AI 記憶蒸餾與對話情境組裝",
       "tests": [
         "tests/unit/shared-utils.test.ts"
       ]
     },
     {
       "featureId": "F-003",
-      "featureName": "資料庫連線與 Schema 遷移（SQLite/sql.js）",
+      "featureName": "本地 SQLite 資料庫核心（sql.js + Kysely）",
       "tests": [
         "tests/unit/db-connection.test.ts",
         "tests/unit/db-migrate.test.ts",
@@ -5500,21 +5582,14 @@
     },
     {
       "featureId": "F20261107-014",
-      "featureName": "資料庫 Repository 層：對話、技能執行與資料儲存",
+      "featureName": "資料庫儲存層：對話、技能執行與資料記錄倉儲",
       "tests": [
         "tests/unit/db-repositories.test.ts"
       ]
     },
     {
-      "featureId": "F20261121-012",
-      "featureName": "AI 自動派工與夜間批次執行引擎",
-      "tests": [
-        "tests/unit/exec-approvals.test.mjs"
-      ]
-    },
-    {
       "featureId": "F20261107-017",
-      "featureName": "程式碼理解與自動派工引擎（CU 機械層掃描、Feature Map、EM 工頭與 Release 證據）",
+      "featureName": "程式碼理解與自動派工引擎（CU 掃描 + EM 工頭編制）",
       "tests": [
         "tests/unit/auto-dispatch-shared.test.mjs",
         "tests/unit/feature-skeleton-v3.test.mjs",
@@ -5523,6 +5598,7 @@
         "tests/unit/dispatch-verifier.test.mjs",
         "tests/unit/em-foreman.test.mjs",
         "packages/server/tests/unit/error-code-json-repair.test.mjs",
+        "tests/unit/exec-approvals.test.mjs",
         "tests/unit/feature-map-store.test.mjs",
         "tests/unit/feature-merge.test.mjs",
         "tests/unit/feature-phase-c.test.mjs",
@@ -5545,7 +5621,7 @@
     },
     {
       "featureId": "F20261107-018",
-      "featureName": "Coding DB 儲存層：專案知識與執行紀錄的 SQLite 持久化",
+      "featureName": "Coding DB（SQLite 專案結構化倉儲與讀寫倉儲）",
       "tests": [
         "tests/unit/api-features.test.mjs",
         "tests/unit/tools-index.test.mjs",
@@ -5555,7 +5631,7 @@
     },
     {
       "featureId": "F-022",
-      "featureName": "安全核心（Security Kernel）：工具呼叫政策、人工批准、金鑰加密與稽核",
+      "featureName": "安全核心（Security Kernel）：tool call 政策管線、審批、密鑰加密與稽核",
       "tests": [
         "tests/unit/security-kernel-matrix.test.mjs",
         "tests/unit/audit-log.test.mjs"
@@ -5563,17 +5639,25 @@
     },
     {
       "featureId": "F20261107-021",
-      "featureName": "PAAW 桌面工作區殼層（多分頁導覽、主題、i18n 與前端基礎設施）",
+      "featureName": "PAAW 前端應用骨架與基礎設施（Shell、路由分頁、主題 i18n、API 基準與共用工具）",
       "tests": [
+        "tests/unit/ui-chat-attachments.test.ts",
         "tests/unit/ui-utils.test.ts"
       ]
     },
     {
       "featureId": "F20261107-022",
-      "featureName": "PAAW 工作區主控台 UI（Agents／Crew／派工／API 測試／日誌面板）",
+      "featureName": "AI 工作區主控台 UI 元件層（Agent/Crew/派工/對話/品質面板）",
       "tests": [
         "tests/unit/chatview.test.mjs",
         "tests/unit/usage-report-panel.test.mjs"
+      ]
+    },
+    {
+      "featureId": "F20261121-012",
+      "featureName": "AI 自動派工調度與執行治理",
+      "tests": [
+        "tests/unit/exec-approvals.test.mjs"
       ]
     },
     {
@@ -6213,16 +6297,16 @@
     "_note": "真實工具 report（deterministic 讀取）。啟發式檔案對映為獨立欄位，不冒充真實覆蓋。"
   },
   "stats": {
-    "totalTestFiles": 115,
+    "totalTestFiles": 117,
     "byType": {
-      "unit": 104,
+      "unit": 106,
       "integration": 0,
       "contract": 0,
       "e2e": 11
     },
-    "totalMappings": 118,
-    "coverageGapFiles": 257,
-    "estimatedCoverageRate": "24.9%",
+    "totalMappings": 120,
+    "coverageGapFiles": 259,
+    "estimatedCoverageRate": "25.1%",
     "featureTestCoverage": 63
   }
 }

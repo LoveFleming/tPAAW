@@ -2220,5 +2220,11 @@
   "cu.schedule.save": "保存",
   "vibe.apiBulkEdit": "✎ 一括編集",
   "vibe.apiKeyValueEdit": "✎ キー/値編集",
-  "vibe.apiBulkHint": "1行に1ヘッダー：key:value。行頭の // は無効。キー/値編集に戻ると適用されます。"
+  "vibe.apiBulkHint": "1行に1ヘッダー：key:value。行頭の // は無効。キー/値編集に戻ると適用されます。",
+  "cu.apiMapBatch.running": "API Map バッチ再実行中...",
+  "cu.apiMapBatch.label": "バッチ",
+  "cu.apiMapBatch.rerunOne": "クリックでこのバッチを再実行",
+  "cu.apiMapBatch.rerunFailed": "失敗バッチを再実行",
+  "cu.apiMapBatch.rerunAll": "全バッチを再実行",
+  "cu.apiMapBatch.timeout": "タイムアウト/バッチ（分）"
 }

@@ -14,7 +14,7 @@
     "autoDispatchFallback": "openrouter/z-ai/glm-5.1",
     "appBuilder": "openrouter/z-ai/glm-5.1",
     "codingIDE.coding.developer": "zai/glm-5.1",
-    "codingIDE.coding.architect": "zai/glm-5.1",
+    "codingIDE.coding.architect": "openrouter/deepseek/deepseek-v4.1-flash-1017",
     "codingIDE.emDashboard": "zai/glm-5.1",
     "sideChat.ops": "openrouter/deepseek/deepseek-v4.1-flash-1017",
     "codingIDE.coding.tester": "zai/glm-5.1",

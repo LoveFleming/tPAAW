@@ -1,6 +1,6 @@
 # paaw
 
-> 📄 Product Spec · 上次更新 2026-11-28 01:41 · 人+AI 共寫
+> 📄 Product Spec · 上次更新 2026-12-06 16:15 · 人+AI 共寫
 
 <!-- SPEC:START — Product Spec（人+AI 共寫區） -->
 ## 📄 Product Spec

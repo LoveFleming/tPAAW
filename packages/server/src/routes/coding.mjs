@@ -46,6 +46,7 @@ import { sanitizeId, sendPathTraversalError } from "../lib/coding-security.mjs";
 import { logAuditEvent } from "../lib/audit-log.mjs"; // 審批決策審計（2026-10-10）
 import * as codingDb from "../lib/coding-db/index.mjs"; // dual-write Phase A（2026-10-31）
 import { parseProject, formatForAI, formatCondensed } from "../lib/tree-sitter-parser.mjs";
+import { runApiMapBatches, readApiMapBatchState } from "../lib/api-map-batch.mjs"; // 2026-12-08 Fleming：api-map 分批生成（504 修正）
 import { runSemgrep } from "../lib/semgrep-runner.mjs";
 import { buildCodeIntelligence, buildContextPackage } from "../lib/code-intelligence.mjs";
 import { buildTestIntelligence } from "../lib/test-intelligence.mjs";
@@ -101,6 +102,67 @@ const _cuBulkRuns = new Map(); // root -> { subs: Set<{ write, res }> }
 // v2（2026-10-31）起這些 step 的產出進 coding.db，不再只寫 .paaw 檔（2026-11-22 修：
 // 舊 CU_STEP_FILES 路徑停在 v1 → existsSync 永遠 false → 每次 import/巡檢都誤判 stale 重跑 CU）
 const CU_DB_OUTPUTS = { "feature-map": "features", "api-map": "api_features", "error-codes": "error_codes" };
+
+// ── API Map 分批生成（2026-12-08 Fleming：公司 504 修正）— 單步/bulk/rerun 共用入口 ──
+// 背景：單次 LLM 全量輸出巨型 JSON 在 provider gateway 504。改分批小輸出 + 批次狀態持久化 + 只重跑失敗批。
+function _loadCuPromptTemplate(root, filename) {
+  const overridePath = join(root, ".paaw", "prompts", "code-understanding", filename);
+  if (existsSync(overridePath)) { try { return readSync(overridePath, "utf-8"); } catch {} }
+  try { return readSync(resolve(DATA_HOME, "ai-settings", "coding", filename), "utf-8"); } catch {}
+  try { return readSync(resolve(DATA_HOME, "prompts", "code-understanding", filename), "utf-8"); } catch {}
+  try { return readSync(resolve(BUNDLED_PROMPTS_DIR, filename), "utf-8"); } catch { return ""; }
+}
+
+// 每批共亨上下文（同舊單發版的累積上下文，但 cap 更緊 — 每批都要带，token 紀律）
+async function _buildApiMapSharedContext(root, paaw) {
+  const parts = [];
+  const add = async (file, label, maxLen) => {
+    try {
+      const c = await paaw.readFile(file);
+      if (c && c.trim()) parts.push(`--- ${label} ---\n${c.slice(0, maxLen)}`);
+    } catch {}
+  };
+  await add("scan.json", "SCAN RESULTS", 6000);
+  await add("ARCHITECTURE.md", "ARCHITECTURE", 4000);
+  await add("specs/api-contract.md", "API SPEC", 6000);
+  await add("specs/error-codes.md", "ERROR MAPPING", 3000);
+  await add("DECISIONS.md", "DECISIONS", 2000);
+  // CU step skill 外掛（cu.api-map 綁的 PAAW skill）
+  try {
+    const cuSkills = await loadCuStepSkills(root, "api-map");
+    if (cuSkills.length > 0) {
+      parts.push(`--- CU SKILL DIRECTIVES（api-map 方法論指令，優先於預設 prompt 的做法但不可違反輸出格式）---` + cuSkills.map(sk => `\n\n### Skill: ${sk.name}\n${sk.prompt}`).join(""));
+    }
+  } catch {}
+  return parts.join("\n\n");
+}
+
+/** api-map 分批執行（單步/bulk/rerun 共用）。回傳 { failed, clean, state } — 不丟例外（批次失敗走 failed 陣列） */
+async function _runApiMapBatchedForProject({ root, paaw, model, runMode, timeoutMs, maxRetries, parsedResult, sendEvent, stepName }) {
+  const promptTemplate = _loadCuPromptTemplate(root, "gen-api-map.md");
+  if (!promptTemplate) throw new Error("gen-api-map.md prompt template not found");
+  let pr = parsedResult;
+  if (!pr) {
+    // 單步/rerun 路徑没跑過 tree-sitter — 這裡自己跑（同 bulk 同上限）
+    sendEvent?.("step_progress", { step: "api-map", name: stepName || "🌐 產出 API Map（API-first）", message: "Tree-sitter 分析中..." });
+    pr = await parseProject(root, PAAW_ROOT, { maxFiles: 5000, maxBytes: 500_000 });
+  }
+  let projectContext = `Project root: ${root}\n`;
+  try {
+    const pkg = JSON.parse(readSync(join(root, "package.json"), "utf-8"));
+    projectContext += `Package: ${pkg.name || "unknown"}\nDependencies: ${Object.keys(pkg.dependencies || {}).join(", ")}\n`;
+  } catch {}
+  const sharedContextText = await _buildApiMapSharedContext(root, paaw);
+  return await runApiMapBatches({
+    root, paaw, parsedResult: pr, promptTemplate, projectContext, sharedContextText,
+    callLLM: (body, o) => callProjectLLM({ ...body, model: body.model || model || undefined }, { ...CU_LLM_OPTS, ...o }),
+    runMode, timeoutMs, maxRetries,
+    onProgress: (msg) => {
+      cuLog("api-map", `[batch] ${msg}`);
+      sendEvent?.("step_progress", { step: "api-map", name: stepName || "🌐 產出 API Map（API-first）", message: msg });
+    },
+  });
+}
 
 export async function computeCuStaleness(root, steps, codeLastModifiedMs) {
   // DB-backed step 的產出存在性：先一次性查各表筆數（查不到 = -1，視為存在，不因 DB 基礎設施誤判 stale）
@@ -1222,6 +1284,36 @@ export default async function projectRoute(req, res) {
             sendEvent?.("step_progress", { step: step.id, name: step.name, message: `套用 skill：${cuSkills.map(x => x.name).join("、")}` });
           }
 
+        // 2026-12-08 Fleming：api-map 改分批生成（504 修正）— 單步路徑也走分批（含 tree-sitter 自跑）
+        if (step.id === "api-map") {
+          try {
+            const br = await _runApiMapBatchedForProject({ root, paaw, model: body.model || cuModelOverride, runMode: body.rerunBatch ?? "resume", timeoutMs: body.timeoutMs, parsedResult: null, sendEvent, stepName: step.name });
+            if (br.failed.length > 0) {
+              const msg = `API Map ${br.state.batches.filter(b => b.status === "done").length}/${br.state.batches.length} 批完成（已存 ${br.clean.length} entries）— 失敗批：${br.failed.map(i => `#${i + 1}`).join(", ")}，可只重跑失敗批`;
+              sendEvent("step_error", { step: step.id, name: step.name, error: msg });
+              try { await paaw.setCuStepStatus(step.id, "error", { error: msg }); } catch {}
+            } else {
+              sendEvent("step_done", { step: step.id, name: step.name, size: br.clean.length, preview: `${br.clean.length} entries（${br.state.batches.length} 批）` });
+              try { await paaw.setCuStepStatus(step.id, "done", { size: br.clean.length, summary: `${br.clean.length} entries / ${br.state.batches.length} 批` }); } catch {}
+            }
+          } catch (batchErr) {
+            sendEvent("step_error", { step: step.id, name: step.name, error: batchErr.message });
+            try { await paaw.setCuStepStatus(step.id, "error", { error: batchErr.message }); } catch {}
+          }
+          // CU 收尾：api-map 完成後 PROJECT.md 重生成（同舊單步路徑行為）
+          try {
+            const draft = await regenerateProjectMd(root, { specDraft: true, callLLM: (b) => callProjectLLM({ ...b, model: body.model || cuModelOverride || undefined }, { caller: "cu-overview", timeoutMs: 120_000, maxRetries: 2 }) });
+            try { await paaw.setCuStepStatus("overview", "done", { summary: `${draft.features} features${draft.specDraft?.generated ? " + spec 初稿" : ""}` }); } catch {}
+            if (draft.written) {
+              cuLog("overview", `PROJECT.md ${draft.reason} (${draft.features} features)`);
+              sendEvent("info", { message: `📝 PROJECT.md 已更新（${draft.reason}）— User Remarks 區不受影響` });
+            }
+          } catch (e) { cuLog("overview", `regenerate failed: ${e.message}`); }
+          sendEvent("done", { message: "Step complete" });
+          res.end();
+          return true;
+        }
+
         // Call LLM with longer timeout for single step
         try {
           const result = await callProjectLLM({
@@ -1793,12 +1885,14 @@ export default async function projectRoute(req, res) {
             sendEvent?.("step_progress", { step: step.id, name: step.name, message: `套用 skill：${cuSkills.map(x => x.name).join("、")}` });
           }
 
+          // 2026-12-08：tsResult 提升到步驟層可見（api-map 分批路徑重用；失敗則 null → 分批 fallback 舊 state）
+          let tsResult = null;
           // Tree-sitter source analysis for api-map / ui-map step（API-first / route-first）
           if (step.id === "api-map" || step.id === "ui-map") {
             try {
               cuLog(step.id, "Running Tree-sitter source analysis...");
               // 2026-11-03：加上限 5000 檔 + 進度 callback — 大 repo 無上限掃描在公司端像「卡死」；達上限時 walker 自動截斷並記錄
-              const tsResult = await parseProject(root, PAAW_ROOT, { maxFiles: 5000, maxBytes: 500_000, onProgress: (done, total) => { sendEvent?.("step_progress", { step: step.id, name: step.name, message: `Tree-sitter 分析中 ${done}/${total} 檔` }); } });
+              tsResult = await parseProject(root, PAAW_ROOT, { maxFiles: 5000, maxBytes: 500_000, onProgress: (done, total) => { sendEvent?.("step_progress", { step: step.id, name: step.name, message: `Tree-sitter 分析中 ${done}/${total} 檔` }); } });
               cuLog(step.id, `Tree-sitter: ${tsResult.stats.parsedFiles}/${tsResult.stats.totalFiles} files parsed, ${tsResult.stats.errors} errors`);
               if (tsResult.stats.totalFiles >= 5000) cuLog(step.id, `⚠️ 達 5000 檔上限，已截斷（其餘檔案未分析）`);
               const condensed = formatCondensed(tsResult);
@@ -1814,6 +1908,26 @@ export default async function projectRoute(req, res) {
             } catch (tsErr) {
               cuLog(step.id, `Tree-sitter failed (non-fatal): ${tsErr.message}`);
             }
+          }
+
+          // 2026-12-08 Fleming：api-map 改分批生成（504 修正）— 單次全量輸出太大，分批小輸出 + 失敗批可單獨重跑
+          if (step.id === "api-map") {
+            try {
+              const br = await _runApiMapBatchedForProject({ root, paaw, model: cuModelOverride || undefined, runMode: forceRerun ? "fresh" : "resume", parsedResult: tsResult, sendEvent, stepName: step.name });
+              if (br.failed.length > 0) {
+                const msg = `API Map ${br.state.batches.filter(b => b.status === "done").length}/${br.state.batches.length} 批完成（已存 ${br.clean.length} entries）— 失敗批：${br.failed.map(i => `#${i + 1}`).join(", ")}，可只重跑失敗批`;
+                sendEvent("step_error", { step: step.id, name: step.name, error: msg });
+                try { await paaw.setCuStepStatus(step.id, "error", { error: msg }); } catch {}
+              } else {
+                sendEvent("step_done", { step: step.id, name: step.name, size: br.clean.length, preview: `${br.clean.length} entries（${br.state.batches.length} 批）` });
+                try { await paaw.setCuStepStatus(step.id, "done", { size: br.clean.length, summary: `${br.clean.length} entries / ${br.state.batches.length} 批` }); } catch {}
+              }
+            } catch (batchErr) {
+              cuLog(step.id, `[bulk] api-map batched failed: ${batchErr.message}`);
+              sendEvent("step_error", { step: step.id, name: step.name, error: batchErr.message });
+              try { await paaw.setCuStepStatus(step.id, "error", { error: batchErr.message }); } catch {}
+            }
+            continue; // 分批路徑已自行落庫/發事件 — 不再走下方單發 LLM
           }
 
           // Call LLM
@@ -2247,6 +2361,57 @@ export default async function projectRoute(req, res) {
         res.writeHead(500, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: err.message }));
       }
+      return true;
+    }
+
+    // ── GET /api/coding-project/cu-batches/api-map — 批次狀態（2026-12-08 Fleming：分批重跑 UI 用）──
+    if (url.startsWith("/api/coding-project/cu-batches/api-map") && method === "GET" && !url.includes("/rerun")) {
+      try {
+        const state = readApiMapBatchState(root);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({
+          state: state ? {
+            batches: (state.batches || []).map(b => ({ index: b.index, id: b.id, kind: b.kind, files: b.files.length, routes: b.routes.length, status: b.status, entries: b.entries, error: b.error, savedAt: b.savedAt })),
+            entryCount: state.entryCount, meta: state.meta, updatedAt: state.updatedAt,
+          } : null,
+        }));
+      } catch (err) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+      return true;
+    }
+
+    // ── POST /api/coding-project/cu-batches/api-map/rerun — 只重跑指定/失敗批（SSE）──
+    // body: { batch?: "failed" | "all" | number | number[], model?, timeoutMs? }
+    if (url.startsWith("/api/coding-project/cu-batches/api-map/rerun") && method === "POST") {
+      const body = JSON.parse(await readBody(req) || "{}");
+      const batchMode = body.batch ?? "failed";
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        "Connection": "keep-alive",
+        "X-Accel-Buffering": "no",
+      });
+      const sendEvent = (event, data) => { if (res.writableEnded || res.destroyed) return; try { res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); } catch {} };
+      try {
+        await paaw.init();
+        sendEvent("step_start", { step: "api-map", name: "🌐 API Map 分批重跑" });
+        const br = await _runApiMapBatchedForProject({ root, paaw, model: body.model, runMode: batchMode, timeoutMs: body.timeoutMs, parsedResult: null, sendEvent, stepName: "🌐 API Map 分批重跑" });
+        if (br.failed.length > 0) {
+          const msg = `${br.state.batches.filter(b => b.status === "done").length}/${br.state.batches.length} 批完成（已存 ${br.clean.length} entries）— 仍有失敗批：${br.failed.map(i => `#${i + 1}`).join(", ")}`;
+          sendEvent("step_error", { step: "api-map", name: "🌐 API Map 分批重跑", error: msg });
+          try { await paaw.setCuStepStatus("api-map", "error", { error: msg }); } catch {}
+        } else {
+          sendEvent("step_done", { step: "api-map", name: "🌐 API Map 分批重跑", size: br.clean.length, preview: `${br.clean.length} entries（${br.state.batches.length} 批）` });
+          try { await paaw.setCuStepStatus("api-map", "done", { size: br.clean.length, summary: `${br.clean.length} entries / ${br.state.batches.length} 批` }); } catch {}
+        }
+        sendEvent("done", { message: "API Map batch rerun complete" });
+      } catch (err) {
+        sendEvent("step_error", { step: "api-map", name: "🌐 API Map 分批重跑", error: err.message });
+        sendEvent("done", { message: "API Map batch rerun failed" });
+      }
+      res.end();
       return true;
     }
 

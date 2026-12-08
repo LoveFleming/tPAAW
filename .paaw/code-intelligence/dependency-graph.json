@@ -413,6 +413,12 @@
           "names": []
         },
         {
+          "source": "../task-source.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/task-source.mjs",
+          "names": []
+        },
+        {
           "source": "fs",
           "resolved": false,
           "targetFile": null,
@@ -444,6 +450,10 @@
         },
         {
           "source": "packages/server/src/lib/feature-registry.mjs",
+          "names": []
+        },
+        {
+          "source": "packages/server/src/lib/task-source.mjs",
           "names": []
         }
       ],
@@ -980,6 +990,12 @@
           "names": []
         },
         {
+          "source": "../lib/task-source.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/task-source.mjs",
+          "names": []
+        },
+        {
           "source": "fs",
           "resolved": false,
           "targetFile": null,
@@ -1080,6 +1096,12 @@
           "source": "fs/promises",
           "resolved": false,
           "targetFile": null,
+          "names": []
+        },
+        {
+          "source": "../lib/task-source.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/task-source.mjs",
           "names": []
         },
         {
@@ -1478,6 +1500,12 @@
           "source": "node:fs/promises",
           "resolved": false,
           "targetFile": null,
+          "names": []
+        },
+        {
+          "source": "../lib/task-source.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/task-source.mjs",
           "names": []
         },
         {
@@ -2599,6 +2627,12 @@
           "source": "./coding-db/reads.mjs",
           "resolved": true,
           "targetFile": "packages/server/src/lib/coding-db/reads.mjs",
+          "names": []
+        },
+        {
+          "source": "./task-source.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/task-source.mjs",
           "names": []
         }
       ],
@@ -4211,6 +4245,50 @@
           "source": "../../packages/server/src/lib/llm-utils.mjs",
           "resolved": true,
           "targetFile": "packages/server/src/lib/llm-utils.mjs",
+          "names": []
+        }
+      ],
+      "importedBy": [],
+      "exports": []
+    },
+    "tests/unit/project-crew-retired.test.mjs": {
+      "path": "tests/unit/project-crew-retired.test.mjs",
+      "language": "javascript",
+      "imports": [
+        {
+          "source": "vitest",
+          "resolved": false,
+          "targetFile": null,
+          "names": []
+        },
+        {
+          "source": "fs",
+          "resolved": false,
+          "targetFile": null,
+          "names": []
+        },
+        {
+          "source": "os",
+          "resolved": false,
+          "targetFile": null,
+          "names": []
+        },
+        {
+          "source": "path",
+          "resolved": false,
+          "targetFile": null,
+          "names": []
+        },
+        {
+          "source": "@server/lib/project-crew.mjs",
+          "resolved": false,
+          "targetFile": null,
+          "names": []
+        },
+        {
+          "source": "@server/lib/stable-hash.mjs",
+          "resolved": false,
+          "targetFile": null,
           "names": []
         }
       ],
@@ -6525,6 +6603,109 @@
       "importedBy": [],
       "exports": []
     },
+    "tests/unit/ui-chat-attachments.test.ts": {
+      "path": "tests/unit/ui-chat-attachments.test.ts",
+      "language": "typescript",
+      "imports": [
+        {
+          "source": "vitest",
+          "resolved": false,
+          "targetFile": null,
+          "names": []
+        },
+        {
+          "source": "../../packages/ui/src/utils/headerBulk",
+          "resolved": true,
+          "targetFile": "packages/ui/src/utils/headerBulk.ts",
+          "names": []
+        },
+        {
+          "source": "../../packages/ui/src/utils/chatAttachments",
+          "resolved": true,
+          "targetFile": "packages/ui/src/utils/chatAttachments.ts",
+          "names": []
+        }
+      ],
+      "importedBy": [],
+      "exports": []
+    },
+    "packages/ui/src/utils/headerBulk.ts": {
+      "path": "packages/ui/src/utils/headerBulk.ts",
+      "language": "typescript",
+      "imports": [],
+      "importedBy": [
+        {
+          "source": "tests/unit/ui-chat-attachments.test.ts",
+          "names": []
+        },
+        {
+          "source": "packages/ui/src/components/ApiRequestTabSheet.tsx",
+          "names": []
+        }
+      ],
+      "exports": [
+        "BulkHeader",
+        "headersToBulkText",
+        "bulkTextToHeaders"
+      ]
+    },
+    "packages/ui/src/utils/chatAttachments.ts": {
+      "path": "packages/ui/src/utils/chatAttachments.ts",
+      "language": "typescript",
+      "imports": [
+        {
+          "source": "../api",
+          "resolved": true,
+          "targetFile": "packages/ui/src/api.ts",
+          "names": []
+        },
+        {
+          "source": "../utils",
+          "resolved": true,
+          "targetFile": "packages/ui/src/utils/index.ts",
+          "names": []
+        },
+        {
+          "source": "../components/ChatInputBar",
+          "resolved": true,
+          "targetFile": "packages/ui/src/components/ChatInputBar.tsx",
+          "names": []
+        }
+      ],
+      "importedBy": [
+        {
+          "source": "tests/unit/ui-chat-attachments.test.ts",
+          "names": []
+        },
+        {
+          "source": "packages/ui/src/pages/ChatView.tsx",
+          "names": []
+        },
+        {
+          "source": "packages/ui/src/pages/CodingIDE.tsx",
+          "names": []
+        },
+        {
+          "source": "packages/ui/src/components/AgentConsole.tsx",
+          "names": []
+        },
+        {
+          "source": "packages/ui/src/components/AgentSideChat.tsx",
+          "names": []
+        },
+        {
+          "source": "packages/ui/src/components/EMDashboard.tsx",
+          "names": []
+        }
+      ],
+      "exports": [
+        "INLINE_FILE_LIMIT",
+        "ChatUploadOptions",
+        "uploadPendingImages",
+        "buildUploadedFileBlocks",
+        "composeMessageText"
+      ]
+    },
     "tests/unit/ui-features.test.mjs": {
       "path": "tests/unit/ui-features.test.mjs",
       "language": "javascript",
@@ -6624,6 +6805,10 @@
         },
         {
           "source": "packages/ui/src/App.tsx",
+          "names": []
+        },
+        {
+          "source": "packages/ui/src/utils/chatAttachments.ts",
           "names": []
         },
         {
@@ -7938,6 +8123,12 @@
           "resolved": true,
           "targetFile": "packages/ui/src/utils/index.ts",
           "names": []
+        },
+        {
+          "source": "../utils/chatAttachments",
+          "resolved": true,
+          "targetFile": "packages/ui/src/utils/chatAttachments.ts",
+          "names": []
         }
       ],
       "importedBy": [
@@ -8523,6 +8714,12 @@
           "names": []
         },
         {
+          "source": "../components/ui/shared",
+          "resolved": true,
+          "targetFile": "packages/ui/src/components/ui/shared.tsx",
+          "names": []
+        },
+        {
           "source": "../components/SecurityTab",
           "resolved": true,
           "targetFile": "packages/ui/src/components/SecurityTab.tsx",
@@ -8532,6 +8729,12 @@
           "source": "../utils/pasteFiles",
           "resolved": true,
           "targetFile": "packages/ui/src/utils/pasteFiles.ts",
+          "names": []
+        },
+        {
+          "source": "../utils/chatAttachments",
+          "resolved": true,
+          "targetFile": "packages/ui/src/utils/chatAttachments.ts",
           "names": []
         },
         {
@@ -9540,12 +9743,25 @@
           "names": []
         },
         {
+          "source": "packages/ui/src/pages/CodingIDE.tsx",
+          "names": []
+        },
+        {
+          "source": "packages/ui/src/components/AgentConsole.tsx",
+          "names": []
+        },
+        {
+          "source": "packages/ui/src/components/ChatInputBar.tsx",
+          "names": []
+        },
+        {
           "source": "packages/ui/src/components/DispatchWizard.tsx",
           "names": []
         }
       ],
       "exports": [
         "cn",
+        "useAutoGrowTextarea",
         "Card",
         "SidebarSection",
         "NavItem"
@@ -9723,6 +9939,10 @@
       "importedBy": [
         {
           "source": "packages/ui/src/App.tsx",
+          "names": []
+        },
+        {
+          "source": "packages/ui/src/utils/chatAttachments.ts",
           "names": []
         },
         {
@@ -9988,6 +10208,66 @@
       "importedBy": [],
       "exports": []
     },
+    "packages/ui/src/components/ChatInputBar.tsx": {
+      "path": "packages/ui/src/components/ChatInputBar.tsx",
+      "language": "tsx",
+      "imports": [
+        {
+          "source": "react",
+          "resolved": false,
+          "targetFile": null,
+          "names": []
+        },
+        {
+          "source": "../utils/pasteFiles",
+          "resolved": true,
+          "targetFile": "packages/ui/src/utils/pasteFiles.ts",
+          "names": []
+        },
+        {
+          "source": "../i18n",
+          "resolved": false,
+          "targetFile": null,
+          "names": []
+        },
+        {
+          "source": "./ui/uiFeedback",
+          "resolved": true,
+          "targetFile": "packages/ui/src/components/ui/uiFeedback.ts",
+          "names": []
+        },
+        {
+          "source": "./ui/shared",
+          "resolved": true,
+          "targetFile": "packages/ui/src/components/ui/shared.tsx",
+          "names": []
+        }
+      ],
+      "importedBy": [
+        {
+          "source": "packages/ui/src/utils/chatAttachments.ts",
+          "names": []
+        },
+        {
+          "source": "packages/ui/src/pages/ChatView.tsx",
+          "names": []
+        },
+        {
+          "source": "packages/ui/src/components/AgentSideChat.tsx",
+          "names": []
+        },
+        {
+          "source": "packages/ui/src/components/EMDashboard.tsx",
+          "names": []
+        }
+      ],
+      "exports": [
+        "PendingImage",
+        "PendingFile",
+        "ChatInputBarHandle",
+        "ChatInputBar"
+      ]
+    },
     "packages/ui/src/utils/pasteFiles.ts": {
       "path": "packages/ui/src/utils/pasteFiles.ts",
       "language": "typescript",
@@ -10180,9 +10460,21 @@
           "names": []
         },
         {
+          "source": "./ui/shared",
+          "resolved": true,
+          "targetFile": "packages/ui/src/components/ui/shared.tsx",
+          "names": []
+        },
+        {
           "source": "./ui/uiFeedback",
           "resolved": true,
           "targetFile": "packages/ui/src/components/ui/uiFeedback.ts",
+          "names": []
+        },
+        {
+          "source": "../utils/chatAttachments",
+          "resolved": true,
+          "targetFile": "packages/ui/src/utils/chatAttachments.ts",
           "names": []
         }
       ],
@@ -10345,6 +10637,7 @@
       ],
       "exports": [
         "MermaidBlock",
+        "HtmlPreviewBlock",
         "mdPreWithMermaid"
       ]
     },
@@ -10388,52 +10681,6 @@
       ],
       "exports": [
         "AssistantSkillsModal"
-      ]
-    },
-    "packages/ui/src/components/ChatInputBar.tsx": {
-      "path": "packages/ui/src/components/ChatInputBar.tsx",
-      "language": "tsx",
-      "imports": [
-        {
-          "source": "react",
-          "resolved": false,
-          "targetFile": null,
-          "names": []
-        },
-        {
-          "source": "../utils/pasteFiles",
-          "resolved": true,
-          "targetFile": "packages/ui/src/utils/pasteFiles.ts",
-          "names": []
-        },
-        {
-          "source": "../i18n",
-          "resolved": false,
-          "targetFile": null,
-          "names": []
-        },
-        {
-          "source": "./ui/uiFeedback",
-          "resolved": true,
-          "targetFile": "packages/ui/src/components/ui/uiFeedback.ts",
-          "names": []
-        }
-      ],
-      "importedBy": [
-        {
-          "source": "packages/ui/src/pages/ChatView.tsx",
-          "names": []
-        },
-        {
-          "source": "packages/ui/src/components/AgentSideChat.tsx",
-          "names": []
-        }
-      ],
-      "exports": [
-        "PendingImage",
-        "PendingFile",
-        "ChatInputBarHandle",
-        "ChatInputBar"
       ]
     },
     "packages/ui/src/components/ShellTerminal.tsx": {
@@ -10792,6 +11039,18 @@
           "source": "./ui/uiFeedback",
           "resolved": true,
           "targetFile": "packages/ui/src/components/ui/uiFeedback.ts",
+          "names": []
+        },
+        {
+          "source": "./ChatInputBar",
+          "resolved": true,
+          "targetFile": "packages/ui/src/components/ChatInputBar.tsx",
+          "names": []
+        },
+        {
+          "source": "../utils/chatAttachments",
+          "resolved": true,
+          "targetFile": "packages/ui/src/utils/chatAttachments.ts",
           "names": []
         }
       ],
@@ -11777,6 +12036,12 @@
           "resolved": true,
           "targetFile": "packages/ui/src/api.ts",
           "names": []
+        },
+        {
+          "source": "../utils/headerBulk",
+          "resolved": true,
+          "targetFile": "packages/ui/src/utils/headerBulk.ts",
+          "names": []
         }
       ],
       "importedBy": [
@@ -11794,6 +12059,8 @@
         "ApiResponse",
         "ApiHistoryItemLike",
         "tryFormatJson",
+        "headersToBulkText",
+        "bulkTextToHeaders",
         "ApiTabInput",
         "ApiRequestTabSheetHandle",
         "ApiRequestTabSheet"
@@ -11849,6 +12116,12 @@
           "source": "./ChatInputBar",
           "resolved": true,
           "targetFile": "packages/ui/src/components/ChatInputBar.tsx",
+          "names": []
+        },
+        {
+          "source": "../utils/chatAttachments",
+          "resolved": true,
+          "targetFile": "packages/ui/src/utils/chatAttachments.ts",
           "names": []
         }
       ],
@@ -17340,6 +17613,109 @@
         "errorCodesRoutes"
       ]
     },
+    "packages/server/src/lib/task-source.mjs": {
+      "path": "packages/server/src/lib/task-source.mjs",
+      "language": "javascript",
+      "imports": [
+        {
+          "source": "path",
+          "resolved": false,
+          "targetFile": null,
+          "names": []
+        },
+        {
+          "source": "fs",
+          "resolved": false,
+          "targetFile": null,
+          "names": []
+        },
+        {
+          "source": "./coding-db/connection.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/coding-db/connection.mjs",
+          "names": []
+        },
+        {
+          "source": "./coding-db/tasks.repo.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/coding-db/tasks.repo.mjs",
+          "names": []
+        },
+        {
+          "source": "./coding-db/reads.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/coding-db/reads.mjs",
+          "names": []
+        }
+      ],
+      "importedBy": [
+        {
+          "source": "packages/server/src/routes/coding-evidence.mjs",
+          "names": []
+        },
+        {
+          "source": "packages/server/src/routes/coding-handover.mjs",
+          "names": []
+        },
+        {
+          "source": "packages/server/src/routes/coding-releases.mjs",
+          "names": []
+        },
+        {
+          "source": "packages/server/src/routes/coding-trouble.mjs",
+          "names": []
+        },
+        {
+          "source": "packages/server/src/routes/release-unit.mjs",
+          "names": []
+        },
+        {
+          "source": "packages/server/src/lib/auto-dispatch-shared.mjs",
+          "names": []
+        },
+        {
+          "source": "packages/server/src/lib/coding-task-cost.mjs",
+          "names": []
+        },
+        {
+          "source": "packages/server/src/lib/doc-evidence.mjs",
+          "names": []
+        },
+        {
+          "source": "packages/server/src/lib/em-orchestrator.mjs",
+          "names": []
+        },
+        {
+          "source": "packages/server/src/lib/em-task-store.mjs",
+          "names": []
+        },
+        {
+          "source": "packages/server/src/lib/paaw-agent-exec.mjs",
+          "names": []
+        },
+        {
+          "source": "packages/server/src/lib/release-unit/cost.mjs",
+          "names": []
+        },
+        {
+          "source": "packages/server/src/lib/release-unit/handover-state.mjs",
+          "names": []
+        },
+        {
+          "source": "packages/server/src/lib/release-unit/qa.mjs",
+          "names": []
+        },
+        {
+          "source": "packages/server/src/lib/coding-db/reads.mjs",
+          "names": []
+        }
+      ],
+      "exports": [
+        "ensureTasksDbFirst",
+        "getTasksPayload",
+        "getTasksArray"
+      ]
+    },
     "packages/server/src/routes/coding-features.mjs": {
       "path": "packages/server/src/routes/coding-features.mjs",
       "language": "javascript",
@@ -17442,6 +17818,12 @@
           "source": "node:fs",
           "resolved": false,
           "targetFile": null,
+          "names": []
+        },
+        {
+          "source": "../task-source.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/task-source.mjs",
           "names": []
         },
         {
@@ -17659,6 +18041,12 @@
           "source": "fs/promises",
           "resolved": false,
           "targetFile": null,
+          "names": []
+        },
+        {
+          "source": "../lib/task-source.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/task-source.mjs",
           "names": []
         },
         {
@@ -17973,6 +18361,12 @@
           "source": "child_process",
           "resolved": false,
           "targetFile": null,
+          "names": []
+        },
+        {
+          "source": "./task-source.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/task-source.mjs",
           "names": []
         },
         {
@@ -19251,6 +19645,12 @@
           "names": []
         },
         {
+          "source": "../lib/task-source.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/task-source.mjs",
+          "names": []
+        },
+        {
           "source": "fs",
           "resolved": false,
           "targetFile": null,
@@ -19916,6 +20316,12 @@
           "resolved": true,
           "targetFile": "packages/server/src/lib/coding-db/docs.repo.mjs",
           "names": []
+        },
+        {
+          "source": "../task-source.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/task-source.mjs",
+          "names": []
         }
       ],
       "importedBy": [
@@ -19944,6 +20350,12 @@
           "source": "node:fs",
           "resolved": false,
           "targetFile": null,
+          "names": []
+        },
+        {
+          "source": "../task-source.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/task-source.mjs",
           "names": []
         },
         {
@@ -20272,6 +20684,10 @@
           "names": []
         },
         {
+          "source": "packages/server/src/lib/task-source.mjs",
+          "names": []
+        },
+        {
           "source": "packages/server/src/lib/coding-db/api-features.repo.mjs",
           "names": []
         },
@@ -20480,6 +20896,18 @@
           "source": "node:fs",
           "resolved": false,
           "targetFile": null,
+          "names": []
+        },
+        {
+          "source": "./task-source.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/task-source.mjs",
+          "names": []
+        },
+        {
+          "source": "./coding-db/tasks.repo.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/coding-db/tasks.repo.mjs",
           "names": []
         },
         {
@@ -20702,6 +21130,35 @@
         "ensureReviewBoardCoverage"
       ]
     },
+    "packages/server/src/lib/coding-db/tasks.repo.mjs": {
+      "path": "packages/server/src/lib/coding-db/tasks.repo.mjs",
+      "language": "javascript",
+      "imports": [
+        {
+          "source": "./connection.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/coding-db/connection.mjs",
+          "names": []
+        }
+      ],
+      "importedBy": [
+        {
+          "source": "packages/server/src/lib/coding-task-cost.mjs",
+          "names": []
+        },
+        {
+          "source": "packages/server/src/lib/task-source.mjs",
+          "names": []
+        },
+        {
+          "source": "packages/server/src/lib/coding-db/index.mjs",
+          "names": []
+        }
+      ],
+      "exports": [
+        "saveTasks"
+      ]
+    },
     "packages/server/src/lib/context-providers.mjs": {
       "path": "packages/server/src/lib/context-providers.mjs",
       "language": "javascript",
@@ -20785,7 +21242,10 @@
       ],
       "importedBy": [],
       "exports": [
-        "startCuBackgroundWatcher"
+        "readCuSchedule",
+        "writeCuSchedule",
+        "startCuBackgroundWatcher",
+        "rearmCuBackgroundWatcher"
       ]
     },
     "packages/server/src/lib/dependency-context.mjs": {
@@ -20938,6 +21398,12 @@
           "source": "node:fs",
           "resolved": false,
           "targetFile": null,
+          "names": []
+        },
+        {
+          "source": "./task-source.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/task-source.mjs",
           "names": []
         },
         {
@@ -21116,6 +21582,12 @@
           "source": "fs",
           "resolved": false,
           "targetFile": null,
+          "names": []
+        },
+        {
+          "source": "./task-source.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/task-source.mjs",
           "names": []
         },
         {
@@ -21376,6 +21848,12 @@
           "source": "./paaw-agent-loop.mjs",
           "resolved": true,
           "targetFile": "packages/server/src/lib/paaw-agent-loop.mjs",
+          "names": []
+        },
+        {
+          "source": "./task-source.mjs",
+          "resolved": true,
+          "targetFile": "packages/server/src/lib/task-source.mjs",
           "names": []
         },
         {
@@ -22104,6 +22582,27 @@
         "enforceScanSkeleton"
       ]
     },
+    "packages/server/src/lib/task-store.mjs": {
+      "path": "packages/server/src/lib/task-store.mjs",
+      "language": "javascript",
+      "imports": [
+        {
+          "source": "path",
+          "resolved": false,
+          "targetFile": null,
+          "names": []
+        }
+      ],
+      "importedBy": [],
+      "exports": [
+        "withTaskFileLock",
+        "tasksFilePath",
+        "readTasksStrict",
+        "mutateTasks",
+        "writeTasksSafe",
+        "nextTaskId"
+      ]
+    },
     "packages/server/src/lib/tool-registry-init.mjs": {
       "path": "packages/server/src/lib/tool-registry-init.mjs",
       "language": "javascript",
@@ -22335,27 +22834,6 @@
         "saveRuInfoFields",
         "saveRuAiFields",
         "generateRuAiFields"
-      ]
-    },
-    "packages/server/src/lib/coding-db/tasks.repo.mjs": {
-      "path": "packages/server/src/lib/coding-db/tasks.repo.mjs",
-      "language": "javascript",
-      "imports": [
-        {
-          "source": "./connection.mjs",
-          "resolved": true,
-          "targetFile": "packages/server/src/lib/coding-db/connection.mjs",
-          "names": []
-        }
-      ],
-      "importedBy": [
-        {
-          "source": "packages/server/src/lib/coding-db/index.mjs",
-          "names": []
-        }
-      ],
-      "exports": [
-        "saveTasks"
       ]
     },
     "packages/server/src/lib/coding-db/stores.repo.mjs": {
@@ -23554,6 +24032,16 @@
       "names": []
     },
     {
+      "from": "tests/unit/ui-chat-attachments.test.ts",
+      "to": "packages/ui/src/utils/headerBulk.ts",
+      "names": []
+    },
+    {
+      "from": "tests/unit/ui-chat-attachments.test.ts",
+      "to": "packages/ui/src/utils/chatAttachments.ts",
+      "names": []
+    },
+    {
       "from": "tests/unit/ui-features.test.mjs",
       "to": "packages/server/src/lib/coding-db/ui-features.repo.mjs",
       "names": []
@@ -23789,6 +24277,21 @@
       "names": []
     },
     {
+      "from": "packages/ui/src/utils/chatAttachments.ts",
+      "to": "packages/ui/src/api.ts",
+      "names": []
+    },
+    {
+      "from": "packages/ui/src/utils/chatAttachments.ts",
+      "to": "packages/ui/src/utils/index.ts",
+      "names": []
+    },
+    {
+      "from": "packages/ui/src/utils/chatAttachments.ts",
+      "to": "packages/ui/src/components/ChatInputBar.tsx",
+      "names": []
+    },
+    {
       "from": "packages/ui/src/utils/index.ts",
       "to": "packages/ui/src/types/index.ts",
       "names": []
@@ -23926,6 +24429,11 @@
     {
       "from": "packages/ui/src/pages/ChatView.tsx",
       "to": "packages/ui/src/utils/index.ts",
+      "names": []
+    },
+    {
+      "from": "packages/ui/src/pages/ChatView.tsx",
+      "to": "packages/ui/src/utils/chatAttachments.ts",
       "names": []
     },
     {
@@ -24130,12 +24638,22 @@
     },
     {
       "from": "packages/ui/src/pages/CodingIDE.tsx",
+      "to": "packages/ui/src/components/ui/shared.tsx",
+      "names": []
+    },
+    {
+      "from": "packages/ui/src/pages/CodingIDE.tsx",
       "to": "packages/ui/src/components/SecurityTab.tsx",
       "names": []
     },
     {
       "from": "packages/ui/src/pages/CodingIDE.tsx",
       "to": "packages/ui/src/utils/pasteFiles.ts",
+      "names": []
+    },
+    {
+      "from": "packages/ui/src/pages/CodingIDE.tsx",
+      "to": "packages/ui/src/utils/chatAttachments.ts",
       "names": []
     },
     {
@@ -24660,7 +25178,17 @@
     },
     {
       "from": "packages/ui/src/components/AgentConsole.tsx",
+      "to": "packages/ui/src/components/ui/shared.tsx",
+      "names": []
+    },
+    {
+      "from": "packages/ui/src/components/AgentConsole.tsx",
       "to": "packages/ui/src/components/ui/uiFeedback.ts",
+      "names": []
+    },
+    {
+      "from": "packages/ui/src/components/AgentConsole.tsx",
+      "to": "packages/ui/src/utils/chatAttachments.ts",
       "names": []
     },
     {
@@ -24699,6 +25227,11 @@
       "names": []
     },
     {
+      "from": "packages/ui/src/components/AgentSideChat.tsx",
+      "to": "packages/ui/src/utils/chatAttachments.ts",
+      "names": []
+    },
+    {
       "from": "packages/ui/src/components/ApiMapView.tsx",
       "to": "packages/ui/src/api.ts",
       "names": []
@@ -24721,6 +25254,11 @@
     {
       "from": "packages/ui/src/components/ApiRequestTabSheet.tsx",
       "to": "packages/ui/src/api.ts",
+      "names": []
+    },
+    {
+      "from": "packages/ui/src/components/ApiRequestTabSheet.tsx",
+      "to": "packages/ui/src/utils/headerBulk.ts",
       "names": []
     },
     {
@@ -24751,6 +25289,11 @@
     {
       "from": "packages/ui/src/components/ChatInputBar.tsx",
       "to": "packages/ui/src/components/ui/uiFeedback.ts",
+      "names": []
+    },
+    {
+      "from": "packages/ui/src/components/ChatInputBar.tsx",
+      "to": "packages/ui/src/components/ui/shared.tsx",
       "names": []
     },
     {
@@ -24921,6 +25464,16 @@
     {
       "from": "packages/ui/src/components/EMDashboard.tsx",
       "to": "packages/ui/src/components/ui/uiFeedback.ts",
+      "names": []
+    },
+    {
+      "from": "packages/ui/src/components/EMDashboard.tsx",
+      "to": "packages/ui/src/components/ChatInputBar.tsx",
+      "names": []
+    },
+    {
+      "from": "packages/ui/src/components/EMDashboard.tsx",
+      "to": "packages/ui/src/utils/chatAttachments.ts",
       "names": []
     },
     {
@@ -25880,6 +26433,11 @@
     },
     {
       "from": "packages/server/src/routes/coding-evidence.mjs",
+      "to": "packages/server/src/lib/task-source.mjs",
+      "names": []
+    },
+    {
+      "from": "packages/server/src/routes/coding-evidence.mjs",
       "to": "packages/server/src/lib/review-boundary.mjs",
       "names": []
     },
@@ -25931,6 +26489,11 @@
     {
       "from": "packages/server/src/routes/coding-features.mjs",
       "to": "packages/server/src/lib/coding-db/docs.repo.mjs",
+      "names": []
+    },
+    {
+      "from": "packages/server/src/routes/coding-handover.mjs",
+      "to": "packages/server/src/lib/task-source.mjs",
       "names": []
     },
     {
@@ -26170,6 +26733,11 @@
     },
     {
       "from": "packages/server/src/routes/coding-releases.mjs",
+      "to": "packages/server/src/lib/task-source.mjs",
+      "names": []
+    },
+    {
+      "from": "packages/server/src/routes/coding-releases.mjs",
       "to": "packages/server/src/lib/release-evidence-snapshot.mjs",
       "names": []
     },
@@ -26301,6 +26869,11 @@
     {
       "from": "packages/server/src/routes/coding-tasks.mjs",
       "to": "packages/server/src/lib/stable-stringify.mjs",
+      "names": []
+    },
+    {
+      "from": "packages/server/src/routes/coding-trouble.mjs",
+      "to": "packages/server/src/lib/task-source.mjs",
       "names": []
     },
     {
@@ -26640,6 +27213,11 @@
     },
     {
       "from": "packages/server/src/routes/release-unit.mjs",
+      "to": "packages/server/src/lib/task-source.mjs",
+      "names": []
+    },
+    {
+      "from": "packages/server/src/routes/release-unit.mjs",
       "to": "packages/server/src/routes/shared.mjs",
       "names": []
     },
@@ -26880,6 +27458,11 @@
     },
     {
       "from": "packages/server/src/lib/auto-dispatch-shared.mjs",
+      "to": "packages/server/src/lib/task-source.mjs",
+      "names": []
+    },
+    {
+      "from": "packages/server/src/lib/auto-dispatch-shared.mjs",
       "to": "packages/server/src/lib/shell-exec.mjs",
       "names": []
     },
@@ -26989,6 +27572,16 @@
       "names": []
     },
     {
+      "from": "packages/server/src/lib/coding-task-cost.mjs",
+      "to": "packages/server/src/lib/task-source.mjs",
+      "names": []
+    },
+    {
+      "from": "packages/server/src/lib/coding-task-cost.mjs",
+      "to": "packages/server/src/lib/coding-db/tasks.repo.mjs",
+      "names": []
+    },
+    {
       "from": "packages/server/src/lib/context-compaction.mjs",
       "to": "packages/server/src/lib/context-truncation.mjs",
       "names": []
@@ -27089,6 +27682,11 @@
       "names": []
     },
     {
+      "from": "packages/server/src/lib/doc-evidence.mjs",
+      "to": "packages/server/src/lib/task-source.mjs",
+      "names": []
+    },
+    {
       "from": "packages/server/src/lib/domain-agent-registry.mjs",
       "to": "packages/server/src/lib/security-rules.mjs",
       "names": []
@@ -27135,6 +27733,11 @@
     },
     {
       "from": "packages/server/src/lib/em-orchestrator.mjs",
+      "to": "packages/server/src/lib/task-source.mjs",
+      "names": []
+    },
+    {
+      "from": "packages/server/src/lib/em-orchestrator.mjs",
       "to": "packages/server/src/lib/em-task-store.mjs",
       "names": []
     },
@@ -27176,6 +27779,11 @@
     {
       "from": "packages/server/src/lib/em-task-store.mjs",
       "to": "packages/server/src/lib/coding-db/reads.mjs",
+      "names": []
+    },
+    {
+      "from": "packages/server/src/lib/em-task-store.mjs",
+      "to": "packages/server/src/lib/task-source.mjs",
       "names": []
     },
     {
@@ -27361,6 +27969,11 @@
     {
       "from": "packages/server/src/lib/paaw-agent-exec.mjs",
       "to": "packages/server/src/lib/paaw-agent-loop.mjs",
+      "names": []
+    },
+    {
+      "from": "packages/server/src/lib/paaw-agent-exec.mjs",
+      "to": "packages/server/src/lib/task-source.mjs",
       "names": []
     },
     {
@@ -27914,6 +28527,21 @@
       "names": []
     },
     {
+      "from": "packages/server/src/lib/task-source.mjs",
+      "to": "packages/server/src/lib/coding-db/connection.mjs",
+      "names": []
+    },
+    {
+      "from": "packages/server/src/lib/task-source.mjs",
+      "to": "packages/server/src/lib/coding-db/tasks.repo.mjs",
+      "names": []
+    },
+    {
+      "from": "packages/server/src/lib/task-source.mjs",
+      "to": "packages/server/src/lib/coding-db/reads.mjs",
+      "names": []
+    },
+    {
       "from": "packages/server/src/lib/test-intelligence.mjs",
       "to": "packages/server/src/lib/stable-hash.mjs",
       "names": []
@@ -28104,6 +28732,11 @@
       "names": []
     },
     {
+      "from": "packages/server/src/lib/release-unit/cost.mjs",
+      "to": "packages/server/src/lib/task-source.mjs",
+      "names": []
+    },
+    {
       "from": "packages/server/src/lib/release-unit/dependencies.mjs",
       "to": "packages/server/src/data-home.mjs",
       "names": []
@@ -28121,6 +28754,11 @@
     {
       "from": "packages/server/src/lib/release-unit/gates.mjs",
       "to": "packages/server/src/lib/shell-exec.mjs",
+      "names": []
+    },
+    {
+      "from": "packages/server/src/lib/release-unit/handover-state.mjs",
+      "to": "packages/server/src/lib/task-source.mjs",
       "names": []
     },
     {
@@ -28171,6 +28809,11 @@
     {
       "from": "packages/server/src/lib/release-unit/model.mjs",
       "to": "packages/server/src/lib/coding-db/docs.repo.mjs",
+      "names": []
+    },
+    {
+      "from": "packages/server/src/lib/release-unit/qa.mjs",
+      "to": "packages/server/src/lib/task-source.mjs",
       "names": []
     },
     {
@@ -28256,6 +28899,11 @@
     {
       "from": "packages/server/src/lib/coding-db/index.mjs",
       "to": "packages/server/src/lib/coding-db/stores.repo.mjs",
+      "names": []
+    },
+    {
+      "from": "packages/server/src/lib/coding-db/reads.mjs",
+      "to": "packages/server/src/lib/task-source.mjs",
       "names": []
     },
     {
@@ -28390,9 +29038,9 @@
     }
   ],
   "stats": {
-    "totalFiles": 457,
-    "totalEdges": 1038,
-    "resolvedImports": 1038,
-    "unresolvedImports": 1203
+    "totalFiles": 463,
+    "totalEdges": 1072,
+    "resolvedImports": 1072,
+    "unresolvedImports": 1213
   }
 }

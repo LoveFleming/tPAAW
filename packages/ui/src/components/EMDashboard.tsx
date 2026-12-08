@@ -493,6 +493,64 @@ export default function EMDashboard({ rootPath, theme: tk, onStartCodeUnderstand
     return steps;
   }, [rootPath]);
 
+  // ── API Map 分批重跑（2026-12-08 Fleming：504 修正 — 分批生成 + 只重跑失敗批 + timeout 可調）──
+  type ApiMapBatch = { index: number; id: string; kind: string; files: number; routes: number; status: string; entries: number; error?: string | null };
+  const [apiMapBatches, setApiMapBatches] = useState<ApiMapBatch[] | null>(null);
+  const [apiMapBatchMeta, setApiMapBatchMeta] = useState<{ entryCount: number; total: number } | null>(null);
+  const [apiMapRerun, setApiMapRerun] = useState<{ running: boolean; msg: string } | null>(null);
+  const [apiMapTimeoutMin, setApiMapTimeoutMin] = useState(5);
+  const loadApiMapBatches = useCallback(async () => {
+    if (!rootPath) return;
+    try {
+      const res = await fetch(`${API_BASE}/api/coding-project/cu-batches/api-map?path=${encodeURIComponent(rootPath)}`);
+      if (res.ok) {
+        const d = await res.json();
+        setApiMapBatches(d?.state?.batches || null);
+        setApiMapBatchMeta(d?.state ? { entryCount: d.state.entryCount ?? 0, total: d.state.batches?.length ?? 0 } : null);
+      } else { setApiMapBatches(null); setApiMapBatchMeta(null); }
+    } catch { setApiMapBatches(null); setApiMapBatchMeta(null); }
+  }, [rootPath]);
+  // 開 CU 視窗時載入批次狀態
+  useEffect(() => { if (showCUModal && !codeUnderstanding?.running) loadApiMapBatches(); }, [showCUModal, codeUnderstanding?.running, loadApiMapBatches]);
+  const rerunApiMapBatches = useCallback(async (batch: "failed" | "all" | number) => {
+    if (!rootPath || apiMapRerun?.running) return;
+    setApiMapRerun({ running: true, msg: "" });
+    try {
+      const res = await fetch(`${API_BASE}/api/coding-project/cu-batches/api-map/rerun?path=${encodeURIComponent(rootPath)}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ batch, timeoutMs: Math.max(1, apiMapTimeoutMin) * 60_000 }),
+      });
+      if (!res.ok || !res.body) { setApiMapRerun({ running: false, msg: `HTTP ${res.status}` }); return; }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          try {
+            const d = JSON.parse(line.slice(6));
+            if (d.step === "api-map") {
+              if (d.error) setApiMapRerun({ running: true, msg: `❌ ${d.error}` });
+              else if (d.message) setApiMapRerun({ running: true, msg: d.message });
+            }
+            if (d.message && String(d.message).includes("complete")) break;
+          } catch {}
+        }
+      }
+    } catch (err: any) {
+      setApiMapRerun({ running: false, msg: err?.message || String(err) });
+      return;
+    }
+    setApiMapRerun(null);
+    await loadApiMapBatches();
+    await loadPersistedSteps();
+  }, [rootPath, apiMapRerun?.running, apiMapTimeoutMin, loadApiMapBatches, loadPersistedSteps]);
+
   // 進 dashboard 就載 CU 狀態（auto-popup + 狀態條用）
   useEffect(() => { if (rootPath) loadPersistedSteps(); }, [rootPath]);
   useEffect(() => { if (showCUModal) loadCuSkillBindings(); }, [showCUModal, loadCuSkillBindings]);
@@ -1547,6 +1605,55 @@ export default function EMDashboard({ rootPath, theme: tk, onStartCodeUnderstand
                     )}
                     {step.status === "skip" && (
                       <span className="text-[10px] text-stone-300">Skipped</span>
+                    )}
+                    {/* 2026-12-08 Fleming：API Map 分批重跑面板（504 修正）— 批次籤 + 失敗批重跑 + timeout 可調 */}
+                    {step.id === "api-map" && !isRunning && (apiMapBatches || apiMapRerun?.running) && (
+                      <div className="mt-1 flex flex-col gap-1">
+                        {apiMapRerun?.running ? (
+                          <div className="text-[10px] text-emerald-600" title={apiMapRerun.msg}>{apiMapRerun.msg || t("cu.apiMapBatch.running")}</div>
+                        ) : (
+                          <>
+                            {apiMapBatches && (
+                              <div className="flex items-center gap-1 flex-wrap">
+                                <span className="text-[10px] text-stone-400 shrink-0">{t("cu.apiMapBatch.label")} {apiMapBatches.filter(b => b.status === "done").length}/{apiMapBatches.length}</span>
+                                {apiMapBatches.map(b => (
+                                  <button
+                                    key={b.id}
+                                    onClick={() => { if (b.status !== "done" || apiMapBatches.filter(x => x.status !== "done").length === 0) rerunApiMapBatches(b.index); }}
+                                    disabled={apiMapRerun?.running || b.status === "running"}
+                                    title={`批 ${b.index + 1}：${b.files} 檔 / ${b.routes} routes / ${b.entries} entries${b.error ? `\n${b.error}` : ""}${b.status !== "done" ? `\n${t("cu.apiMapBatch.rerunOne")}` : ""}`}
+                                    className={`text-[9px] px-1 py-0.5 border rounded-none leading-tight ${
+                                      b.status === "done" ? "border-stone-200 bg-stone-50 text-stone-400"
+                                        : b.status === "error" ? "border-red-300 bg-red-50 text-red-500 hover:bg-red-100 cursor-pointer"
+                                        : "border-amber-300 bg-amber-50 text-amber-600 hover:bg-amber-100 cursor-pointer"}`}
+                                  >{b.index + 1}{b.status === "done" ? "✓" : b.status === "error" ? "✗" : "…"}</button>
+                                ))}
+                                {apiMapBatchMeta && apiMapBatchMeta.entryCount > 0 && (
+                                  <span className="text-[10px] text-stone-300">· {apiMapBatchMeta.entryCount} entries</span>
+                                )}
+                              </div>
+                            )}
+                            <div className="flex items-center gap-1.5">
+                              {apiMapBatches && apiMapBatches.some(b => b.status === "error") && (
+                                <button onClick={() => rerunApiMapBatches("failed")}
+                                  className="text-[10px] px-1.5 py-0.5 border rounded-none border-red-300 bg-red-50 text-red-600 hover:bg-red-100 font-bold"
+                                >🔁 {t("cu.apiMapBatch.rerunFailed")}（{apiMapBatches.filter(b => b.status === "error").length}）</button>
+                              )}
+                              {apiMapBatches && apiMapBatches.length > 0 && (
+                                <button onClick={() => rerunApiMapBatches("all")}
+                                  className="text-[10px] px-1.5 py-0.5 border rounded-none border-stone-200 bg-stone-50 text-stone-500 hover:bg-stone-100"
+                                >🔄 {t("cu.apiMapBatch.rerunAll")}</button>
+                              )}
+                              <label className="flex items-center gap-1 text-[10px] text-stone-400">
+                                {t("cu.apiMapBatch.timeout")}
+                                <input type="number" min={1} max={30} value={apiMapTimeoutMin}
+                                  onChange={e => setApiMapTimeoutMin(Math.max(1, Math.min(30, Number(e.target.value) || 5)))}
+                                  className="w-10 px-0.5 py-0.5 border border-stone-300 rounded text-[10px]" />
+                              </label>
+                            </div>
+                          </>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>

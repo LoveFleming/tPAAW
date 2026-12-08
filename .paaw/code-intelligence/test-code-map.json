@@ -489,6 +489,13 @@
       "testCount": 0
     },
     {
+      "testFile": "tests/unit/project-crew-retired.test.mjs",
+      "productionFile": "packages/server/src/routes/crew.mjs",
+      "matchType": "token",
+      "testedFunctions": [],
+      "testCount": 4
+    },
+    {
       "testFile": "tests/unit/release-evidence-snapshot.test.mjs",
       "productionFile": "packages/server/src/lib/release-evidence-snapshot.mjs",
       "matchType": "naming",
@@ -715,6 +722,20 @@
       "testCount": 1
     },
     {
+      "testFile": "tests/unit/ui-chat-attachments.test.ts",
+      "productionFile": "packages/ui/src/utils/headerBulk.ts",
+      "matchType": "import",
+      "testedFunctions": [],
+      "testCount": 1
+    },
+    {
+      "testFile": "tests/unit/ui-chat-attachments.test.ts",
+      "productionFile": "packages/ui/src/utils/chatAttachments.ts",
+      "matchType": "imports",
+      "testedFunctions": [],
+      "testCount": 1
+    },
+    {
       "testFile": "tests/unit/ui-features.test.mjs",
       "productionFile": "packages/server/src/lib/coding-db/ui-features.repo.mjs",
       "matchType": "import",
@@ -925,8 +946,8 @@
     }
   ],
   "stats": {
-    "totalTestFiles": 115,
-    "matchedTests": 121,
+    "totalTestFiles": 117,
+    "matchedTests": 124,
     "totalTestedFunctions": 1
   }
 }

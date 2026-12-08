@@ -2220,5 +2220,11 @@
   "cu.schedule.save": "儲存排程",
   "vibe.apiBulkEdit": "✎ 批量編輯",
   "vibe.apiKeyValueEdit": "✎ 鍵值編輯",
-  "vibe.apiBulkHint": "每行一個 header：key:value；行首 // 表示停用。切回「鍵值編輯」即套用。"
+  "vibe.apiBulkHint": "每行一個 header：key:value；行首 // 表示停用。切回「鍵值編輯」即套用。",
+  "cu.apiMapBatch.running": "API Map 分批重跑中...",
+  "cu.apiMapBatch.label": "分批",
+  "cu.apiMapBatch.rerunOne": "點擊重跑此批",
+  "cu.apiMapBatch.rerunFailed": "重跑失敗批",
+  "cu.apiMapBatch.rerunAll": "重跑全部批",
+  "cu.apiMapBatch.timeout": "每批 timeout（分）"
 }
