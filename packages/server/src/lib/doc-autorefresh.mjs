@@ -30,7 +30,7 @@ async function _post(url, body) {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body || {}),
-    signal: AbortSignal.timeout(15 * 60 * 1000),
+    signal: AbortSignal.timeout(60 * 60 * 1000),
   });
   return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
 }
@@ -50,7 +50,7 @@ export async function autoRefreshDocs(root, opts = {}) {
   // 有 CU 但還沒有 DFO → 自動建第一版（initial），人不用介入
   if (!existsSync(dfoPath) && existsSync(join(root, ".paaw", "cu-status.json")) && state.dfoCommit !== head) {
     try {
-      const r = await _post(`http://127.0.0.1:${PORT}/api/coding-dfo/generate?path=${encodeURIComponent(root)}`, { cwd: root });
+      const r = await _post(`http://127.0.0.1:${PORT}/api/coding-dfo/generate?path=${encodeURIComponent(root)}`, { cwd: root, sync: true });
       if (r.ok) { out.dfo = `created ${r.data?.version || ""}`; state.dfoCommit = head; }
     } catch (e) { out.dfo = `error(${e.message})`; }
   } else if (existsSync(dfoPath)) {
@@ -58,7 +58,7 @@ export async function autoRefreshDocs(root, opts = {}) {
     const seen = dfo?.codeCommit || state.dfoCommit;
     if (dfo && seen && seen !== head && state.dfoCommit !== head) {
       try {
-        const r = await _post(`http://127.0.0.1:${PORT}/api/coding-dfo/generate?path=${encodeURIComponent(root)}`, { cwd: root });
+        const r = await _post(`http://127.0.0.1:${PORT}/api/coding-dfo/generate?path=${encodeURIComponent(root)}`, { cwd: root, sync: true });
         if (r.ok) { out.dfo = `updated ${r.data?.version || ""}`; state.dfoCommit = head; }
         else out.dfo = `skip(${r.data?.error || r.status})`; // 凍結或 LLM 失敗 → 不記 commit，下輪再試
       } catch (e) { out.dfo = `error(${e.message})`; }
@@ -76,7 +76,7 @@ export async function autoRefreshDocs(root, opts = {}) {
     const changed = (state.specCommit || "") !== head;
     if (due && changed) {
       try {
-        const r = await _post(`http://127.0.0.1:${PORT}/api/coding-project/project-md/spec-fill?path=${encodeURIComponent(root)}`, {});
+        const r = await _post(`http://127.0.0.1:${PORT}/api/coding-project/project-md/spec-fill?path=${encodeURIComponent(root)}`, { sync: true });
         if (r.ok && r.data?.written) {
           out.spec = `updated ${r.data?.version || ""} (${(r.data?.sections || []).length} 節)`;
           state.specAt = new Date().toISOString(); state.specCommit = head;

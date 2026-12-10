@@ -704,6 +704,14 @@ export default async function projectRoute(req, res) {
       res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ ok: true, versions: listSpecVersions(root) }));
       return true;
     }
+    // ── Product Spec 分段填寫 job 狀態（2026-12-10）──
+    if (url.startsWith("/api/coding-project/project-md/spec-fill/status") && method === "GET") {
+      const { readSpecFillState } = await import("../lib/project-md.mjs");
+      const st = readSpecFillState(root);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(st ? { exists: true, ...st } : { exists: false, sections: {} }));
+      return true;
+    }
     if (url.startsWith("/api/coding-project/project-md") && method === "GET") {
       if (!paaw.exists) await paaw.init();
       const md = await paaw.readFile("PROJECT.md");
@@ -718,15 +726,53 @@ export default async function projectRoute(req, res) {
       return true;
     }
     if (url.startsWith("/api/coding-project/project-md/spec-fill") && method === "POST") {
-      // 一次填整份 8 節（2026-11-18 Fleming：人貼 project 內容給曉薇 → 一鍵填好）— 逐節生成，全寫入 PROJECT.md
+      // 2026-12-10 改制：分段 job（8 節各自一次 LLM、寫完立刻落盤）— 預設背景跑，回 202 + 進度；sync:true 則等到跑完
       if (!paaw.exists) await paaw.init();
-      let modelOverride = null; let specLabel = null;
-      try { const b = JSON.parse(await readBody(req) || "{}"); modelOverride = b.model || null; specLabel = b.rr || null; } catch {}
+      let modelOverride = null; let specLabel = null; let sections = null; let sync = false; let timeoutMs = null; let maxRetries = 1;
       try {
-        const { generateFullSpec } = await import("../lib/project-md.mjs");
-        const r = await generateFullSpec(root, { label: specLabel, by: "ai:full", callLLM: (b) => callProjectLLM({ ...b, model: b.model || modelOverride || undefined }, { caller: "spec-fill-all", timeoutMs: 120_000, maxRetries: 2 }) });
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify(r));
+        const b = JSON.parse(await readBody(req) || "{}");
+        modelOverride = b.model || null;
+        specLabel = b.rr || null;
+        sections = b.sections ?? b.retry ?? null;
+        sync = !!b.sync;
+        timeoutMs = b.timeoutMs ? Number(b.timeoutMs) : null;
+        if (b.maxRetries !== undefined) maxRetries = Math.max(0, Math.min(Number(b.maxRetries) || 0, 3));
+      } catch {}
+      const rawTimeout = timeoutMs || Number(process.env.PAAW_SPEC_SECTION_TIMEOUT_MS) || 150_000;
+      const perSectionTimeout = Math.min(Math.max(rawTimeout, 30_000), 1_800_000);
+      const opts = {
+        label: specLabel, by: "ai:full", sections, timeoutMs: perSectionTimeout,
+        callLLM: (b) => callProjectLLM(
+          { ...b, model: b.model || modelOverride || undefined },
+          { caller: "spec-fill-all", timeoutMs: perSectionTimeout, maxRetries },
+        ),
+      };
+      try {
+        const { startSpecFillJob } = await import("../lib/project-md.mjs");
+        if (sync) {
+          const j = await startSpecFillJob(root, opts);
+          if (j.alreadyRunning) {
+            res.writeHead(409, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: "spec 生成已在背景執行中", state: j.state }));
+            return true;
+          }
+          const r = j.state?.running ? await j.done : j.state;
+          const failedIds = r?.failed || [];
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({
+            written: (r?.done || 0) > 0, sections: Object.entries(r?.sections || {}).filter(([, s]) => s.status === "done").map(([i]) => Number(i)),
+            failed: failedIds.length ? failedIds : undefined,
+            version: Object.values(r?.sections || {}).find((s) => s.version)?.version || null,
+          }));
+          return true;
+        }
+        const job = await startSpecFillJob(root, opts);
+        res.writeHead(202, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({
+          started: !!job.started, alreadyRunning: !!job.alreadyRunning, running: true,
+          total: 8, done: job.state?.done || 0, order: job.state?.order || [],
+          ...(job.reason ? { reason: job.reason } : {}), state: job.state,
+        }));
       } catch (e) {
         res.writeHead(400, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: e.message }));

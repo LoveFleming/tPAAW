@@ -29,6 +29,8 @@ export default function ProjectMdPage({ rootPath, theme }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [showChat, setShowChat] = useState(true); // 林曉薇 side chat 開關（預設開）
   const [filling, setFilling] = useState(false); // ✨ AI 填整份進行中（2026-11-18）
+  const [fillProg, setFillProg] = useState<{ done: number; total: number } | null>(null); // 分段進度（2026-12-10）
+  const [failedSecs, setFailedSecs] = useState<string[]>([]);
   // 版本下拉（2026-11-21 Fleming：可選哪一版，預設最新；沒有就顯示沒有）
   const [versions, setVersions] = useState<Array<{ version: string }>>([]);
   const [viewVersion, setViewVersion] = useState<string>("current");
@@ -85,27 +87,93 @@ export default function ProjectMdPage({ rootPath, theme }: Props) {
     setRefreshing(false);
   };
 
-  // ✨ AI 填整份（2026-11-18 Fleming：人把 project 內容貼給曉薇後一鍵填 8 節）— 逐節生成，寫入後自動重載
-  const fillAll = async () => {
-    if (filling) return;
-    if (!window.confirm(t("projectMd.fillAllTitle") + "\n\n「OK」開始？")) return;
-    setFilling(true);
+  // 分段填寫 job：狀態輪詢（2026-12-10 — 8 節各自一次 LLM，寫完立刻落盤；可只重跑失敗節）
+  const pollFill = useCallback(async () => {
+    if (!rootPath) return null;
     try {
-      const r = await fetch(`${API_BASE}/api/coding-project/project-md/spec-fill?path=${encodeURIComponent(rootPath)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const r = await fetch(`${API_BASE}/api/coding-project/project-md/spec-fill/status?path=${encodeURIComponent(rootPath)}`);
       const d = await r.json();
+      if (d?.exists === false) return d;
+      setFillProg({ done: d.done || 0, total: d.total || 8 });
+      setFailedSecs(Array.isArray(d.failed) ? d.failed : []);
+      return d;
+    } catch { return null; }
+  }, [rootPath]);
+
+  const waitForFill = useCallback(async () => {
+    const deadline = Date.now() + 45 * 60_000;
+    let st = await pollFill();
+    while (Date.now() < deadline) {
+      if (st && st.running === false && st.finishedAt) return st;
+      await new Promise(ok => setTimeout(ok, 2500));
+      st = await pollFill();
+    }
+    return st;
+  }, [pollFill]);
+
+  // ✨ AI 填整份（2026-11-18；2026-12-10 改成分段 job + 進度；失敗節可只重跑那些節）
+  const postFill = async (body: any) => {
+    const r = await fetch(`${API_BASE}/api/coding-project/project-md/spec-fill?path=${encodeURIComponent(rootPath)}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}),
+    });
+    const d = await r.json();
+    if (!r.ok || (!d.started && !d.alreadyRunning && !d.running)) {
+      throw new Error(d?.error || d?.reason || "生成失敗 — 未寫入");
+    }
+    return waitForFill();
+  };
+
+  const startFill = async (body: any) => {
+    if (filling) return;
+    setFilling(true);
+    setFailedSecs([]);
+    try {
+      let st = await postFill(body);
       await load();
-      if (d?.written) {
-        const n = (d.sections || []).length;
-        window.alert(t("projectMd.fillAllDone").replace("{n}", String(n)) + (d.failed?.length ? `（失敗：${d.failed.join(", ")}）` : ""));
-      } else {
-        window.alert(d?.error || "生成失敗 — 未寫入");
+      if (!st || st.running) { window.alert(t("projectMd.fillStillRunning")); return; }
+      let failed: string[] = st.failed || [];
+      // 有失敗節 → 問人要只重跑失敗節（不需整份重來）
+      while (failed.length) {
+        setFailedSecs(failed);
+        const ok = window.confirm(
+          t("projectMd.fillPartial").replace("{done}", String(st.done || 0)).replace("{total}", String(st.total || 8)).replace("{failed}", failed.join(", ")),
+        );
+        if (!ok) break;
+        st = await postFill({ sections: failed });
+        await load();
+        if (!st || st.running) { window.alert(t("projectMd.fillStillRunning")); return; }
+        failed = st.failed || [];
       }
+      if (!failed.length) window.alert(t("projectMd.fillAllDone").replace("{n}", String(st.done || 0)));
     } catch (e) {
       window.alert(e instanceof Error ? e.message : "spec-fill 請求失敗");
     } finally {
       setFilling(false);
     }
   };
+
+  const fillAll = async () => {
+    if (filling) return;
+    if (!window.confirm(t("projectMd.fillAllTitle") + "\n\n「OK」開始？")) return;
+    await startFill({});
+  };
+
+  // 載入時若已有背景 job 在跑（或上次被打斷）→ 接續顯示進度
+  useEffect(() => {
+    if (!rootPath) return;
+    let cancelled = false;
+    (async () => {
+      const st = await pollFill();
+      if (cancelled || !st?.running) return;
+      setFilling(true);
+      const end = await waitForFill();
+      if (cancelled) return;
+      await load();
+      setFilling(false);
+      if (end?.failed?.length) setFailedSecs(end.failed);
+    })();
+    return () => { cancelled = true; };
+  }, [rootPath, pollFill, waitForFill, load]);
 
   if (!rootPath) return null;
   if (exists === null) {
@@ -142,7 +210,15 @@ export default function ProjectMdPage({ rootPath, theme }: Props) {
             className="text-xs px-2 py-1 rounded-lg border transition-colors disabled:opacity-40 whitespace-nowrap"
             style={{ borderColor: tk.borderLight || "#e7e5e4", color: tk.accent || "#8b5e3c" }}
             title={t("projectMd.fillAllTitle")}
-          >{filling ? `⏳ ${t("projectMd.fillAllRunning")}` : t("projectMd.fillAll")}</button>
+          >{filling ? `⏳ ${fillProg ? `${fillProg.done}/${fillProg.total}` : ""} ${t("projectMd.fillAllRunning")}` : t("projectMd.fillAll")}</button>
+          {!filling && failedSecs.length > 0 && (
+            <button
+              onClick={() => startFill({ sections: failedSecs })}
+              className="text-xs px-2 py-1 rounded-lg border transition-colors whitespace-nowrap"
+              style={{ borderColor: "#f59e0b", color: "#b45309" }}
+              title={`${t("projectMd.fillRetryFailed")}：${failedSecs.join(", ")}`}
+            >↻ {t("projectMd.fillRetryFailed")}</button>
+          )}
           {versions.length > 0 && (
             <select
               value={viewVersion}

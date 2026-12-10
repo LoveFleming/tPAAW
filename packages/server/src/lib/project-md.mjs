@@ -14,6 +14,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, statSy
 import { execFileSync } from "node:child_process";
 import { createPaawProject } from "./paaw-project.mjs";
 import { loadFeatures as registryLoadFeatures } from "./feature-registry.mjs";
+import { startSectionJob, readJobState, pickSections } from "./doc-gen-job.mjs";
 
 export const USER_START = "<!-- USER:START — 人的區（AI 絕不覆蓋） -->";
 export const USER_END = "<!-- USER:END -->";
@@ -325,35 +326,96 @@ export async function generateSpecSection(root, index, opts = {}) {
 
 /**
  * 一次填整份 spec（2026-11-18 Fleming：人把 project 內容貼給右邊曉薇 → 一鍵/AI 觸發填好全部 8 節）
- * 依據：side chat 對話（含人貼上的內容，取較長窗口）+ 專案事實；逐節生成（各節帶各自 schema），全成功才寫入。
+ * 2026-12-10 改制：逐節生成 + **每節寫完立刻落盤**（不再全部跑完才寫）— 單節失敗不連坐其他節。
  * @returns {{written:boolean, sections:number[], failed?:number[]}}
  */
 export async function generateFullSpec(root, opts = {}) {
   if (!opts.callLLM) return { written: false, reason: "no-llm" };
+  const { facts, transcript } = await prepareSpecContext(root);
+  const oldParts = await readSpecParts(root);
+  const written = [];
+  const failed = [];
+  let lastVersion = null;
+  let lastContent = "";
+  for (let i = 0; i < 8; i++) {
+    // 前一節結果帶入下一節 prompt，避免 ID 編號/内容重複（FR-01 起頭等）
+    const prev = i > 0 && lastContent ? `\n\n（前一節 ${SPEC_SECTION_TITLES[i - 1]} 已寫内容，供參考保持一致、ID 不重號）：\n${lastContent.slice(0, 2000)}` : "";
+    try {
+      const c = await callAndStrip(opts.callLLM, buildSectionPrompt(i, transcript, facts, prev, oldParts[i] || ""));
+      if (!c) { failed.push(i + 1); continue; }
+      lastVersion = await writeSpecSection(root, i, c, { label: opts.label, by: opts.by || "ai:full", name: facts.name });
+      written.push(i + 1);
+      lastContent = c;
+    } catch { failed.push(i + 1); }
+  }
+  if (!written.length) return { written: false, reason: "all-failed", failed };
+  return { written: true, sections: written, failed: failed.length ? failed : undefined, version: lastVersion };
+}
+
+// ── 分段生成 job（2026-12-10 Fleming：公司端整份跑不完 → 每節獨立 + 可只重跑失敗節）──
+export const SPEC_FILL_STATE_REL = "spec/fill-state.json";
+const SPEC_INDEXES = [1, 2, 3, 4, 5, 6, 7, 8];
+
+export function readSpecFillState(root) {
+  return readJobState(root, SPEC_FILL_STATE_REL, "spec");
+}
+
+async function prepareSpecContext(root) {
   const paaw = createPaawProject(root);
   const [conversation, facts] = await Promise.all([readSpecAiConversation(paaw), collectFacts(root)]);
   const transcript = conversation.map(m => `${m.role === "user" ? "人" : "曉薇"}: ${m.content}`).join("\n\n").slice(-60000);
-  const parts = new Array(8).fill("");
-  const failed = [];
-  // 2026-11-21 Fleming：AI 更新參考現有內容（有就逐節帶入當基礎）
+  return { paaw, facts, transcript };
+}
+
+async function readSpecParts(root) {
+  const paaw = createPaawProject(root);
   const existing = await paaw.readFile("PROJECT.md");
-  const parsed = parseProjectMd(existing);
-  const oldParts = splitSpecSections(parsed.specSection || "");
-  for (let i = 0; i < 8; i++) {
-    // 前一節結果帶入下一節 prompt，避免 ID 編號/内容重複（FR-01 起頭等）
-    const prev = i > 0 && parts[i - 1] ? `\n\n（前一節 ${SPEC_SECTION_TITLES[i - 1]} 已寫内容，供參考保持一致、ID 不重號）：\n${parts[i - 1].slice(0, 2000)}` : "";
-    try {
-      const c = await callAndStrip(opts.callLLM, buildSectionPrompt(i, transcript, facts, prev, oldParts[i] || ""));
-      if (c) parts[i] = c; else failed.push(i + 1);
-    } catch { failed.push(i + 1); }
-  }
-  if (failed.length === 8) return { written: false, reason: "all-failed", failed };
-  // 失敗的節保留原內容（原本空就維持空）
-  for (let i = 0; i < 8; i++) if (!parts[i] && oldParts[i]) parts[i] = oldParts[i];
-  let name = facts.name || root.split(/[\\/]/).pop() || "Project";
+  return splitSpecSections(parseProjectMd(existing).specSection || "");
+}
+
+/** 只寫這一節（其他節從檔案重讀，保留最新狀態）→ 快照 */
+async function writeSpecSection(root, idx, content, opts = {}) {
+  const paaw = createPaawProject(root);
+  const parts = await readSpecParts(root);
+  parts[idx] = content;
+  let name = opts.name || root.split(/[\\/]/).pop() || "Project";
   await paaw.writeFile("PROJECT.md", buildProjectMd(name, null, null, joinSpecSections(parts)));
-  const snap = snapshotSpec(root, opts.label, opts.by || "ai:full");
-  return { written: true, sections: parts.map((p, i) => (p ? i + 1 : 0)).filter(Boolean), failed: failed.length ? failed : undefined, version: snap?.version || null };
+  const snap = snapshotSpec(root, opts.label, opts.by || "ai:section");
+  return snap?.version || null;
+}
+
+/**
+ * 啟動 spec 分段填寫 job（背景）：每節一次 LLM、寫完立刻落盤、狀態可續跑。
+ * @param {object} opts { callLLM, label, by, sections?: number[]|'failed'|'all', timeoutMs }
+ */
+export async function startSpecFillJob(root, opts = {}) {
+  if (!opts.callLLM) return { started: false, reason: "no-llm" };
+  const prev = readSpecFillState(root);
+  const order = pickSections(prev, opts.sections, SPEC_INDEXES.map(String));
+  let ctxP = null;
+  const getCtx = () => ctxP || (ctxP = prepareSpecContext(root));
+
+  const runSection = async (idStr) => {
+    const idx = Number(idStr) - 1;
+    const { facts, transcript } = await getCtx();
+    const parts = await readSpecParts(root);
+    const prevSummary = idx > 0 && parts[idx - 1]
+      ? `\n\n（前一節 ${SPEC_SECTION_TITLES[idx - 1]} 已寫内容，供參考保持一致、ID 不重號）：\n${parts[idx - 1].slice(0, 2000)}`
+      : "";
+    const content = await callAndStrip(
+      opts.callLLM,
+      buildSectionPrompt(idx, transcript, facts, prevSummary, parts[idx] || ""),
+    );
+    if (!content) return { error: "AI 回覆空" };
+    const version = await writeSpecSection(root, idx, content, { label: opts.label, by: opts.by || "ai:full", name: facts.name });
+    return { chars: content.length, version };
+  };
+
+  return startSectionJob({
+    kind: "spec", root, stateRel: SPEC_FILL_STATE_REL, order,
+    rr: opts.label, by: opts.by || "ai:full", runSection,
+    meta: { timeoutMs: opts.timeoutMs || null },
+  });
 }
 
 function sliceBetween(md, startMark, endMark) {

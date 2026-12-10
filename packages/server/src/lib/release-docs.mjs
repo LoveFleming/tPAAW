@@ -24,6 +24,31 @@ const _docDispatcher = new _DocAgent({ headersTimeout: 0, bodyTimeout: 0 });
 const docFetch = (url, opts) => _docFetch(url, { ...opts, dispatcher: _docDispatcher });
 const DOC_KINDS = ["spec", "dfo", "releaseInfo", "diff"]; // 2026-11-22 Fleming：多一個「與前一版的差異摘要」（第一版無前版可白動 skip）
 
+/** 等分段生成 job 跑完（2026-12-10：spec/dfo 改成背景 job + 狀態輪詢，不再掛一個長 HTTP） */
+async function waitDocJob(statusUrl, { timeoutMs = 45 * 60_000, label = "doc" } = {}) {
+  const t0 = Date.now();
+  let st = null;
+  await new Promise((ok) => setTimeout(ok, 2000));
+  while (Date.now() - t0 < timeoutMs) {
+    try {
+      const r = await docFetch(statusUrl);
+      st = await r.json().catch(() => null);
+      if (st?.exists === false) return st;
+      if (st && st.running === false && st.finishedAt) return st;
+    } catch {}
+    await new Promise((ok) => setTimeout(ok, 4000));
+  }
+  console.warn(`[release-docs] ${label} job 等超時（${Math.round(timeoutMs / 60000)} 分）`);
+  return st;
+}
+
+const _jobSummary = (st) => {
+  const secs = Object.values(st?.sections || {});
+  const done = secs.filter((s) => s.status === "done").length;
+  const failed = Object.entries(st?.sections || {}).filter(([, s]) => s.status === "error").map(([id]) => id);
+  return { done, total: secs.length, failed };
+};
+
 export function docsStatusPath(projectPath, rrId) {
   return join(projectPath, ".paaw", "release-info", rrId, "docs.json");
 }
@@ -60,15 +85,31 @@ export async function triggerDoc(projectPath, rrId, kind) {
         });
         const d = await r.json().catch(() => ({}));
         if (!r.ok || d?.error) throw new Error(d?.error || `spec-fill HTTP ${r.status}`);
-        if (!d?.written) throw new Error(d?.reason || "spec 未寫入");
-        setDoc(projectPath, rrId, kind, { status: "done", error: null, detail: `spec ${d.version || ""} · ${(d.sections || []).length} 節` });
+        if (d?.reason) throw new Error(d.reason);
+        const st = await waitDocJob(`${BASE()}/api/coding-project/project-md/spec-fill/status?path=${encodeURIComponent(projectPath)}`, { label: "spec" });
+        if (!st || st.running) throw new Error("spec 分段生成未完成（背景仍在跑，稍後可重試）");
+        const { done, total, failed } = _jobSummary(st);
+        if (!done) throw new Error(`spec 全部 ${total} 節失敗`);
+        setDoc(projectPath, rrId, kind, {
+          status: failed.length ? "error" : "done",
+          error: failed.length ? `失敗節：${failed.join(", ")}（已完成 ${done}/${total} 節已寫入，可按重做重跑失敗節）` : null,
+          detail: `spec ${st.sections && Object.values(st.sections).find((s) => s.version)?.version || ""} · ${done}/${total} 節`,
+        });
       } else if (kind === "dfo") {
         const r = await docFetch(`${BASE()}/api/coding-dfo/generate?path=${encodeURIComponent(projectPath)}`, {
           method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cwd: projectPath, rr: rrId }),
         });
         const d = await r.json().catch(() => ({}));
         if (!r.ok || d?.error) throw new Error(d?.error || `dfo generate HTTP ${r.status}`);
-        setDoc(projectPath, rrId, kind, { status: "done", error: null, detail: `DFO ${d.version ?? "?"}` });
+        const st = await waitDocJob(`${BASE()}/api/coding-dfo/generate/status?path=${encodeURIComponent(projectPath)}`, { label: "dfo" });
+        if (!st || st.running) throw new Error("DFO 分段生成未完成（背景仍在跑，稍後可重試）");
+        const { done, total, failed } = _jobSummary(st);
+        if (!done) throw new Error(`DFO 全部 ${total} 節失敗`);
+        setDoc(projectPath, rrId, kind, {
+          status: failed.length ? "error" : "done",
+          error: failed.length ? `失敗節：${failed.join(", ")}（已完成 ${done}/${total} 節已寫入，可按重做重跑失敗節）` : null,
+          detail: `DFO ${st.rr || ""} · ${done}/${total} 節`,
+        });
       } else if (kind === "releaseInfo") {
         const { startReleaseInfoBuild, getBuildStatus, listInfoVersions } = await import("./release-info-builder.mjs");
         await startReleaseInfoBuild(projectPath, rrId, { by: "auto:docs" });
