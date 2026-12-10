@@ -191,6 +191,13 @@ function _fallbackChanges(gitLog) {
   });
 }
 
+// 2026-12-10 Fleming：公司 model 慢，Release Info 的 LLM 呼叫常超過 2 分鐘 → 預設拉高到 10 分鐘
+// （可用 PAAW_RELEASE_INFO_TIMEOUT_MS 覆寫；0 或負數 = 用預設）
+const RELEASE_INFO_TIMEOUT_MS = (() => {
+  const v = Number(process.env.PAAW_RELEASE_INFO_TIMEOUT_MS);
+  return Number.isFinite(v) && v > 0 ? v : 600_000;
+})();
+
 async function _aiSummaryAndChanges({ gitLog, scopeTxt, testRunTxt, rrTitle, previousTag, unitLog = "", cuTxt = "", baseGroups = [], model = null }) {
   const initial = !previousTag; // 無前版 tag = 首次 release（含 import 別人的 release unit 起手）
   const modeTxt = initial
@@ -246,7 +253,7 @@ ${gitLog}
 ${unitLog || "—"}
 # 測試實跑（輔助判斷 fix/improvement）
 ${testRunTxt}`;
-  const r = await callProjectLLM({ model: model || undefined, messages: [{ role: "user", content: prompt }] }, { caller: "release-info", timeoutMs: 180_000, maxRetries: 2 });
+  const r = await callProjectLLM({ model: model || undefined, messages: [{ role: "user", content: prompt }] }, { caller: "release-info", timeoutMs: RELEASE_INFO_TIMEOUT_MS, maxRetries: 2 });
   const raw = _stripFence(r?.content);
   const m = /\{[\s\S]*\}/.exec(raw);
   if (!m) throw new Error("AI 回應不是 JSON");
@@ -327,7 +334,7 @@ async function _aiFeaturesOnly(baseGroups, model = null) {
 3. impact 用一到兩句白話（約 30–60 字）講這個功能做什麼、對使用者有什麼用；不可只寫「N 支 API」、不可堆術語。
 
 ${list}`;
-  const r = await callProjectLLM({ model: model || undefined, messages: [{ role: "user", content: prompt }] }, { caller: "release-info-features", timeoutMs: 120_000, maxRetries: 1 });
+  const r = await callProjectLLM({ model: model || undefined, messages: [{ role: "user", content: prompt }] }, { caller: "release-info-features", timeoutMs: RELEASE_INFO_TIMEOUT_MS, maxRetries: 1 });
   const raw = _stripFence(r?.content);
   const m = /\[[\s\S]*\]/.exec(raw);
   if (!m) return [];
