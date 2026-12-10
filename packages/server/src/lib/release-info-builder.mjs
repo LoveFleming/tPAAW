@@ -38,6 +38,7 @@ import { startTestRun, getRunState, readLastTestRun } from "./test-runner.mjs";
 import { generateEvidenceSnapshot } from "./release-evidence-snapshot.mjs";
 import { getReleaseRequest, listReleaseRequests } from "./release-requests.mjs";
 import { callProjectLLM } from "../routes/coding-helpers.mjs";
+import { docModel } from "./model-pref.mjs";
 import { shellExec } from "./shell-exec.mjs";
 import { buildEvidenceByApi } from "./evidence-by-api.mjs";
 import { dirname, resolve } from "path";
@@ -190,7 +191,7 @@ function _fallbackChanges(gitLog) {
   });
 }
 
-async function _aiSummaryAndChanges({ gitLog, scopeTxt, testRunTxt, rrTitle, previousTag, unitLog = "", cuTxt = "", baseGroups = [] }) {
+async function _aiSummaryAndChanges({ gitLog, scopeTxt, testRunTxt, rrTitle, previousTag, unitLog = "", cuTxt = "", baseGroups = [], model = null }) {
   const initial = !previousTag; // 無前版 tag = 首次 release（含 import 別人的 release unit 起手）
   const modeTxt = initial
     ? `這是首次 release（Initial Release${gitLog || unitLog ? "，匯入他人的 release unit 起手" : "，程式剛匯入、尚無後續變更"}）。
@@ -245,7 +246,7 @@ ${gitLog}
 ${unitLog || "—"}
 # 測試實跑（輔助判斷 fix/improvement）
 ${testRunTxt}`;
-  const r = await callProjectLLM({ messages: [{ role: "user", content: prompt }] }, { caller: "release-info", timeoutMs: 180_000, maxRetries: 2 });
+  const r = await callProjectLLM({ model: model || undefined, messages: [{ role: "user", content: prompt }] }, { caller: "release-info", timeoutMs: 180_000, maxRetries: 2 });
   const raw = _stripFence(r?.content);
   const m = /\{[\s\S]*\}/.exec(raw);
   if (!m) throw new Error("AI 回應不是 JSON");
@@ -315,7 +316,7 @@ async function _deterministicFeatures(projectPath, cu) {
 }
 
 /** AI 主回覆沒給 features 時，單獨再問一次（只問命名，不讓它決定數量） */
-async function _aiFeaturesOnly(baseGroups) {
+async function _aiFeaturesOnly(baseGroups, model = null) {
   if (!baseGroups?.length) return [];
   const list = baseGroups.map(g => `- ${g.id}｜${(g.apis || [g.name || g.id]).join("、")}`).join("\n");
   const prompt = `你在寫 Release Info 的 features。以下功能群組由程式依 API Map 歸納，數量固定 ${baseGroups.length} 組。
@@ -326,7 +327,7 @@ async function _aiFeaturesOnly(baseGroups) {
 3. impact 用一到兩句白話（約 30–60 字）講這個功能做什麼、對使用者有什麼用；不可只寫「N 支 API」、不可堆術語。
 
 ${list}`;
-  const r = await callProjectLLM({ messages: [{ role: "user", content: prompt }] }, { caller: "release-info-features", timeoutMs: 120_000, maxRetries: 1 });
+  const r = await callProjectLLM({ model: model || undefined, messages: [{ role: "user", content: prompt }] }, { caller: "release-info-features", timeoutMs: 120_000, maxRetries: 1 });
   const raw = _stripFence(r?.content);
   const m = /\[[\s\S]*\]/.exec(raw);
   if (!m) return [];
@@ -355,7 +356,8 @@ function _mergeFeatures(base, ai) {
   return base.map(pick);
 }
 
-export async function startReleaseInfoBuild(projectPath, rrId, { by = "human", includeE2e = true } = {}) {
+export async function startReleaseInfoBuild(projectPath, rrId, { by = "human", includeE2e = true, model: modelOpt = null } = {}) {
+  const model = docModel(modelOpt); // 2026-12-10：body.model（RM selector）> user pref sideChat.rm > 系統預設
   const rr = await getReleaseRequest(projectPath, rrId);
   if (!rr) { const e = new Error(`release request not found: ${rrId}`); e.status = 404; throw e; }
   const key = `${projectPath}::${rrId}`;
@@ -436,12 +438,12 @@ export async function startReleaseInfoBuild(projectPath, rrId, { by = "human", i
       // AI 欄位：summary + changes（驗 schema 不合規重試一次 → 仍失敗 fallback 由 git log 組成）
       let ai;
       try {
-        try { ai = await _aiSummaryAndChanges({ gitLog, scopeTxt, testRunTxt, rrTitle: freshRR?.title || rr.title, previousTag: det.previous_tag, unitLog, cuTxt: cu.txt }); }
+        try { ai = await _aiSummaryAndChanges({ gitLog, scopeTxt, testRunTxt, rrTitle: freshRR?.title || rr.title, previousTag: det.previous_tag, unitLog, cuTxt: cu.txt, model }); }
         catch (first) {
           st.aiRetry = first.message;
           writeStatus(projectPath, rrId, st);
           const baseGroups = await _deterministicFeatures(projectPath, cu);
-      ai = await _aiSummaryAndChanges({ gitLog, scopeTxt, testRunTxt, rrTitle: freshRR?.title || rr.title, previousTag: det.previous_tag, unitLog, cuTxt: cu.txt, baseGroups });
+      ai = await _aiSummaryAndChanges({ gitLog, scopeTxt, testRunTxt, rrTitle: freshRR?.title || rr.title, previousTag: det.previous_tag, unitLog, cuTxt: cu.txt, baseGroups, model });
         }
       }
       catch (e) {
@@ -460,7 +462,7 @@ export async function startReleaseInfoBuild(projectPath, rrId, { by = "human", i
       const _baseGroups = await _deterministicFeatures(projectPath, cu);
       if (_baseGroups.length && aiFeatures.length !== _baseGroups.length) {
         try {
-          const extra = await _aiFeaturesOnly(_baseGroups);
+          const extra = await _aiFeaturesOnly(_baseGroups, model);
           if (extra.length === _baseGroups.length) aiFeatures = extra;
         } catch { /* 保留 deterministic 命名 */ }
       }

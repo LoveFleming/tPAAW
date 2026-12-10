@@ -15,6 +15,7 @@ import { readFileSync, writeFileSync, mkdirSync, statSync, existsSync } from "fs
 import { join } from "path";
 import { PORT } from "../routes/shared.mjs";
 import { getReleaseRequest } from "./release-requests.mjs";
+import { docModel } from "./model-pref.mjs";
 
 const BASE = () => `http://127.0.0.1:${PORT}`;
 // 2026-11-23 fix：spec-fill 跑 8 節可超過 5 分鐘，global fetch 預設 headersTimeout=300s 會把外層 fetch 掓死
@@ -76,12 +77,14 @@ function setDoc(projectPath, rrId, kind, patch) {
 }
 
 /** 觸發單份文件重做（背景跑，立即回 running） */
-export async function triggerDoc(projectPath, rrId, kind) {
+export async function triggerDoc(projectPath, rrId, kind, opts = {}) {
+  // 2026-12-10：用 RM model selector 選的 model（body.model > user pref sideChat.rm > 系統預設）
+  const model = docModel(opts.model);
   const run = async () => {
     try {
       if (kind === "spec") {
         const r = await docFetch(`${BASE()}/api/coding-project/project-md/spec-fill?path=${encodeURIComponent(projectPath)}`, {
-          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ rr: rrId }),
+          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ rr: rrId, model: model || undefined }),
         });
         const d = await r.json().catch(() => ({}));
         if (!r.ok || d?.error) throw new Error(d?.error || `spec-fill HTTP ${r.status}`);
@@ -97,7 +100,7 @@ export async function triggerDoc(projectPath, rrId, kind) {
         });
       } else if (kind === "dfo") {
         const r = await docFetch(`${BASE()}/api/coding-dfo/generate?path=${encodeURIComponent(projectPath)}`, {
-          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cwd: projectPath, rr: rrId }),
+          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cwd: projectPath, rr: rrId, model: model || undefined }),
         });
         const d = await r.json().catch(() => ({}));
         if (!r.ok || d?.error) throw new Error(d?.error || `dfo generate HTTP ${r.status}`);
@@ -112,7 +115,7 @@ export async function triggerDoc(projectPath, rrId, kind) {
         });
       } else if (kind === "releaseInfo") {
         const { startReleaseInfoBuild, getBuildStatus, listInfoVersions } = await import("./release-info-builder.mjs");
-        await startReleaseInfoBuild(projectPath, rrId, { by: "auto:docs" });
+        await startReleaseInfoBuild(projectPath, rrId, { by: "auto:docs", model });
         // 背景 job：輪詢到結束（最多 15 分鐘）再落狀態
         const t0 = Date.now();
         let st = getBuildStatus(projectPath, rrId);
@@ -134,7 +137,7 @@ export async function triggerDoc(projectPath, rrId, kind) {
           stx = getBuildStatus(projectPath, rrId);
         }
         const { buildDiffSummary } = await import("./release-diff.mjs");
-        const d = await buildDiffSummary(projectPath, rrId);
+        const d = await buildDiffSummary(projectPath, rrId, { model });
         if (d?.skipped) { setDoc(projectPath, rrId, kind, { status: "done", error: null, detail: `（${d.reason || "第一版，無前版可比"}）`, skipped: true }); }
         else setDoc(projectPath, rrId, kind, { status: "done", error: null, detail: d.aiFallback ? "決定性數字表（AI 摘要失敗 fallback）" : `vs ${d.previous.rr} v${d.previous.version}`, aiFallback: !!d.aiFallback });
       } else {
@@ -150,8 +153,8 @@ export async function triggerDoc(projectPath, rrId, kind) {
   return readDocsStatus(projectPath, rrId);
 }
 
-export async function triggerAllDocs(projectPath, rrId) {
-  for (const k of DOC_KINDS) await triggerDoc(projectPath, rrId, k);
+export async function triggerAllDocs(projectPath, rrId, opts = {}) {
+  for (const k of DOC_KINDS) await triggerDoc(projectPath, rrId, k, opts);
   return readDocsStatus(projectPath, rrId);
 }
 

@@ -82,6 +82,8 @@ export default function ReleaseManagerPanel({ rootPath, theme: tk, onOpenEMDashb
   const [evApiBusy, setEvApiBusy] = useState(false);
   const [evDiff, setEvDiff] = useState<any | null>(null);
   const chatRef = useRef<AgentSideChatHandle>(null);
+  // 2026-12-10 Fleming：Release Info / 文件生成要用 RM model selector 目前選的 model
+  const [rmDocModel, setRmDocModel] = useState("");
   // 2026-10-09 Fleming：RM side chat 左右 splitter + 對話持久化 + model selector（跟 QA browser 同款）
   const rmPane = useColResize(520, 300, 760); // 2026-10-09：與 Handover/Troubleshooting 統一
 
@@ -246,7 +248,7 @@ export default function ReleaseManagerPanel({ rootPath, theme: tk, onOpenEMDashb
     setDocBusy("all");
     try {
       const r = await fetch(`${API_BASE}/api/coding-releases/release-docs/build-all?path=${encodeURIComponent(rootPath)}`, {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ rr: selRR }),
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ rr: selRR, model: rmDocModel || undefined }),
       }).then(r => r.json());
       if (r?.error) setToast({ ok: false, text: String(r.error) });
       else setToast({ ok: true, text: `🚀 開始製作（${selRR}）：Prod Spec + DFO + Release Info + Evidence Matrix` });
@@ -261,7 +263,7 @@ export default function ReleaseManagerPanel({ rootPath, theme: tk, onOpenEMDashb
     try {
       const r = await fetch(`${API_BASE}/api/coding-releases/release-docs/rebuild?path=${encodeURIComponent(rootPath)}`, {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ rr: selRR, kind }),
+        body: JSON.stringify({ rr: selRR, kind, model: rmDocModel || undefined }),
       }).then(r => r.json());
       if (r?.error) setToast({ ok: false, text: String(r.error) });
       else setToast({ ok: true, text: `🔄 ${kind} 開始重做（${selRR}）` });
@@ -290,7 +292,7 @@ export default function ReleaseManagerPanel({ rootPath, theme: tk, onOpenEMDashb
     setRebuildBusy(true);
     try {
       const r = await fetch(`${API_BASE}/api/coding-releases/requests/${encodeURIComponent(selRR)}/build?path=${encodeURIComponent(rootPath)}`, {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({}),
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ model: rmDocModel || undefined }),
       }).then(r => r.json());
       if (r.error) { setToast({ ok: false, text: String(r.error) }); return; }
       setToast({ ok: true, text: `🔄 開始重新產生 ${selRR} 的 Release Info（實蹓測試 + 證據 + AI 摘要）` });
@@ -788,6 +790,7 @@ export default function ReleaseManagerPanel({ rootPath, theme: tk, onOpenEMDashb
           height="100%"
           persistCrewId="coding.rm-side"
           modelFeature="sideChat.rm"
+          onModelChange={setRmDocModel}
           suggestions={[
             { label: t("rm.sug.review"), prompt: t("rm.sug.reviewPrompt") },
             { label: t("rm.sug.whySafe"), prompt: t("rm.sug.whySafePrompt") },

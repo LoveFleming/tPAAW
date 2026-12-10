@@ -310,7 +310,7 @@ export default async function releaseRoutes(req, res, next) {
     if (!sanitizeId(riBuild[1])) return res.status(400).json({ error: "invalid request id" });
     try {
       const { startReleaseInfoBuild } = await import("../lib/release-info-builder.mjs");
-      return res.json(await startReleaseInfoBuild(path, riBuild[1], { by: body?.by || "human" }));
+      return res.json(await startReleaseInfoBuild(path, riBuild[1], { by: body?.by || "human", model: body?.model || null }));
     } catch (e) {
       return res.status(e.status || 500).json({ error: e.message });
     }
@@ -408,7 +408,7 @@ export default async function releaseRoutes(req, res, next) {
     if (!body.rr || !body.kind) return res.status(400).json({ error: "rr and kind required" });
     try {
       const { triggerDoc } = await import("../lib/release-docs.mjs");
-      return res.json(await triggerDoc(path, body.rr, body.kind));
+      return res.json(await triggerDoc(path, body.rr, body.kind, { model: body.model || null }));
     } catch (e) {
       return res.status(500).json({ error: e.message });
     }
@@ -423,7 +423,7 @@ export default async function releaseRoutes(req, res, next) {
     if (!body.rr) return res.status(400).json({ error: "rr required" });
     try {
       const { triggerAllDocs } = await import("../lib/release-docs.mjs");
-      return res.json(await triggerAllDocs(path, body.rr));
+      return res.json(await triggerAllDocs(path, body.rr, { model: body.model || null }));
     } catch (e) {
       return res.status(500).json({ error: e.message });
     }

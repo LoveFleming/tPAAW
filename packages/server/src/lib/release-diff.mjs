@@ -92,7 +92,7 @@ async function _gitStat(projectPath, range) {
 const _stripFence = (s) => { let o = String(s || "").trim(); if (o.startsWith("```")) o = o.replace(/^```[a-z]*\n?/, "").replace(/\n?```$/, ""); return o.trim(); };
 
 /** AI 摘要：拿決定性證據產 {summary, rows:[{area, diff}]}（2 次嘗試） */
-async function _aiSummary(projectPath, ev) {
+async function _aiSummary(projectPath, ev, model = null) {
   const { callProjectLLM, CU_LLM_OPTS } = await import("../routes/coding-helpers.mjs");
   const prompt = `你是 Release Manager。根據以下「前一版 vs 本版」的決定性差異證據，產生差異摘要。
 
@@ -124,7 +124,7 @@ ${ev.curChanges.map((c) => `- [${c.type}] ${c.title}：${String(c.description ||
 
   for (let i = 0; i < 2; i++) {
     try {
-      const r = await callProjectLLM({ messages: [{ role: "user", content: i === 0 ? prompt : prompt + "\n\n⚠️ 上次回應無法解析，這次只輸出合法 JSON。" }], temperature: 0, thinking: { type: "disabled" } }, { ...CU_LLM_OPTS, timeoutMs: 300_000 });
+      const r = await callProjectLLM({ model: model || undefined, messages: [{ role: "user", content: i === 0 ? prompt : prompt + "\n\n⚠️ 上次回應無法解析，這次只輸出合法 JSON。" }], temperature: 0, thinking: { type: "disabled" } }, { ...CU_LLM_OPTS, timeoutMs: 300_000 });
       const cleaned = _stripFence(r.content || "");
       const m = cleaned.match(/\{[\s\S]*\}/);
       const p = JSON.parse(m ? m[0] : cleaned);
@@ -135,7 +135,9 @@ ${ev.curChanges.map((c) => `- [${c.type}] ${c.title}：${String(c.description ||
 }
 
 /** 主流程：產出差異摘要（寫 diff-v{N}.json）。第一版回 { skipped: true } */
-export async function buildDiffSummary(projectPath, rrId) {
+export async function buildDiffSummary(projectPath, rrId, opts = {}) {
+  const { docModel } = await import("./model-pref.mjs");
+  const model = docModel(opts.model);
   const vs = listInfoVersions(projectPath, rrId);
   if (!vs.length) return { skipped: true, reason: "尚無 Release Info" };
   const v = Math.max(...vs);
@@ -146,7 +148,7 @@ export async function buildDiffSummary(projectPath, rrId) {
   if (ev.skipped) return { skipped: true, reason: "第一版，沒有前一版 release 可比" };
   if (ev.gitRange) ev.gitStat = await _gitStat(projectPath, ev.gitRange);
 
-  const ai = await _aiSummary(projectPath, ev);
+  const ai = await _aiSummary(projectPath, ev, model);
   const out = {
     version: v,
     generatedAt: new Date().toISOString(),

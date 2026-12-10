@@ -70,6 +70,7 @@ interface AgentSideChatProps {
                              //   並顯示三按鈕（📋 歷史 / 🧠 注入 prompt / 💬 新對話），跟 crew chat 同一套 API
   modelFeature?: string;    // 2026-10-09 Fleming：有帶 → header 顯示 ModelSelector（跟 crew chat / QA browser 同款），
                              //   選的 model 透過 a2a params.metadata.model 送出（per-chat user preference）
+  onModelChange?: (model: string) => void; // 2026-12-10：把 selector 目前選的 model 回報給外層（RM 文件生成要用同一顆）
   paawChat?: {              // 2026-10-09 Fleming：AI 專案助理 / AI 寫筆記 統一用 side chat — 走 /api/paaw/chat
     contextTarget: string;  //   "project" | "notes" | ...（context-engine build target）
     systemPrompt?: string;   //   2026-11-16：自訂 persona/prompt（林曉薇 spec 助理）— 覆寫 context-engine systemPrompt
@@ -101,6 +102,7 @@ export default React.forwardRef<AgentSideChatHandle, AgentSideChatProps>(functio
   height = "100%",
   persistCrewId,
   modelFeature,
+  onModelChange,
   paawChat,
   onClose,
   headerActions,
@@ -563,7 +565,7 @@ export default React.forwardRef<AgentSideChatHandle, AgentSideChatProps>(functio
               title={tt("sideChat.newChat")}
             >💬</button>
             {modelFeature && (
-              <ModelSelector feature={modelFeature} value={model} onChange={setModel} />
+              <ModelSelector feature={modelFeature} value={model} onChange={(m) => { setModel(m); onModelChange?.(m); }} />
             )}
             {headerActions?.({
               getLastAssistant: () => [...messages].reverse().find(m => m.role === "assistant")?.content,
