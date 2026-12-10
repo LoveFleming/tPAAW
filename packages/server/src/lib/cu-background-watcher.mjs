@@ -7,6 +7,11 @@
  * - 🌙 每日一次「定時全量」：時間可由 UI 設定（預設 00:00），內容 = 對所有已 import
  *   專案跑 `ai-initial?force=1` 全量重跑（等同 CU 視窗「🔄 全量重跑」按鈕）；
  *   從沒跑過 CU 的 RU 跑首次 ai-initial（非 force）。
+ * - 2026-12-10 Fleming：**只跑有新 commit 但還沒重掃的 RU** — 上次掃描後 HEAD 沒變就跳過，
+ *   不然每天全量重跑白燒 token。判斷依據 `.paaw/cu-scan.json`（每次掃描記錄起始 HEAD + 結果）；
+ *   上次跑出錯誤（ok:false）仍會重試，避免一次失敗就永遠不掃。
+ *   覆寫用環境變數 `CU_SCHEDULE_RUN_UNCHANGED=1`（忽略 commit 一律全量）。
+ *   非 git 專案 fallback：比對檔案樹最大 mtime 與上次掃描時間。
  * - 🤖 增量（delta）一律不自動觸發（2026-12-02 Fleming：連 import/開專案也不要）
  *   — CU 只跑每日定時全量 + 手動按鈕。
  * - 設定檔：`data/config/cu-schedule.json` = { "enabled": true, "time": "00:00" }
@@ -18,8 +23,9 @@
  * - 排程時間改了即時生效（rearmCuWatcher 由 API 呼叫）
  */
 
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from "fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSync } from "fs";
 import { join, dirname } from "path";
+import { execFileSync } from "child_process";
 import { DATA_HOME, REPO_ROOT } from "../data-home.mjs";
 import { PORT } from "../routes/shared.mjs";
 
@@ -89,30 +95,127 @@ async function _runAiInitial(root, force) {
   } catch {}
 }
 
-/** 每日一輪：全部 RU 全量重跑（force）＋ 從沒跑過的跑首次 ＋ 文件自動保鮮 */
+/** 目前 HEAD（非 git repo → null） */
+function _gitHead(root) {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: root, timeout: 5000, stdio: ["ignore", "pipe", "ignore"],
+    }).toString().trim() || null;
+  } catch { return null; }
+}
+
+const SCAN_STAMP_REL = join(".paaw", "cu-scan.json");
+
+/** 上次掃描記錄（{ codeCommit, at, ok, errors, mode }） */
+function _readScanStamp(root) {
+  try { return JSON.parse(readFileSync(join(root, SCAN_STAMP_REL), "utf-8")); } catch { return null; }
+}
+
+function _writeScanStamp(root, data) {
+  try {
+    mkdirSync(join(root, ".paaw"), { recursive: true });
+    writeFileSync(join(root, SCAN_STAMP_REL), JSON.stringify(data, null, 2));
+  } catch (e) { console.warn(`${WATCH_TAG} 寫入 cu-scan.json 失敗 (${root}):`, e.message); }
+}
+
+/** cu-status.json 裡有 error 的步驟（判斷上次掃描是否真的成功） */
+function _cuStepErrors(root) {
+  try {
+    const st = JSON.parse(readFileSync(join(root, ".paaw", "cu-status.json"), "utf-8"));
+    return Object.entries(st?.steps || {}).filter(([, s]) => s?.status === "error").map(([k]) => k);
+  } catch { return ["cu-status 讀取失敗"]; }
+}
+
+/** 非 git 專案的 fallback：檔案樹最大 mtime（不讀內容、不花 token） */
+function _maxTreeMtime(root) {
+  const SKIP = new Set([".git", "node_modules", ".paaw", "dist", "build", ".next", "coverage", ".cache", "vendor"]);
+  let max = 0, seen = 0;
+  const walk = (dir, depth) => {
+    if (depth > 8 || seen > 20000) return;
+    let ents = [];
+    try { ents = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      if (SKIP.has(e.name)) continue;
+      const p = join(dir, e.name);
+      if (e.isDirectory()) { walk(p, depth + 1); continue; }
+      try {
+        seen++;
+        const m = statSync(p).mtimeMs;
+        if (m > max) max = m;
+      } catch {}
+    }
+  };
+  walk(root, 0);
+  return max;
+}
+
+/**
+ * 這次是否真的需要重掃？
+ * - git repo：HEAD 與上次掃描記錄不同 → 需要（stamp 不存在也算需要，升級後首輪跑一次）
+ * - 非 git：檔案樹最大 mtime 晚於上次掃描時間 → 需要
+ */
+/**
+ * 這次是否真的需要重掃？（純判斷，供測試）
+ * - git repo：HEAD 與上次掃描記錄不同 → 需要（stamp 不存在也算需要，升級後首輪跑一次）
+ * - 非 git：檔案樹最大 mtime 晚於上次掃描時間 → 需要
+ */
+export function shouldRescanByStamp({ head, stamp, treeMtime = 0 }) {
+  if (head) return !stamp?.codeCommit || stamp.codeCommit !== head;
+  const lastAt = stamp?.at ? Date.parse(stamp.at) : 0;
+  if (!lastAt) return true;
+  return treeMtime > lastAt;
+}
+
+function _hasCodeChanged(root, head, stamp) {
+  return shouldRescanByStamp({ head, stamp, treeMtime: head ? 0 : _maxTreeMtime(root) });
+}
+
+/** 每日一輪：只跑「有新 commit 但還沒重掃」的 RU；沒變就跳過（2026-12-10 Fleming 省 token） */
 async function _runDailyFullSweep() {
   if (_running) return;
   _running = true;
   try {
     const roots = _collectProjectRoots();
     if (roots.length === 0) return;
-    console.log(`${WATCH_TAG} 🌙 每日定時全量開始 — ${roots.length} 個 RU（force=1 全量重跑）`);
+    const forceAll = process.env.CU_SCHEDULE_RUN_UNCHANGED === "1";
+    console.log(`${WATCH_TAG} 🌙 每日定時全量開始 — ${roots.length} 個 RU（只跑有新 commit 的專案${forceAll ? "；⚠️ CU_SCHEDULE_RUN_UNCHANGED=1 忽略變更" : ""}）`);
     const maxDocUpdates = parseInt(process.env.DOC_AUTO_MAX_PER_SWEEP || "", 10) || 2;
     let docUpdates = 0;
+    let skipped = 0, ran = 0;
     for (const root of roots) {
       const neverRan = !existsSync(join(root, ".paaw", "cu-status.json"));
+      const head = _gitHead(root);
+      const stamp = _readScanStamp(root);
+      const changed = neverRan ? true : _hasCodeChanged(root, head, stamp);
+      const retry = !neverRan && stamp && stamp.ok === false; // 上次掃描有錯 → 重試
+      if (!neverRan && !forceAll && !changed && !retry) {
+        skipped++;
+        console.log(`${WATCH_TAG} ⏭️ 跳過（HEAD 未變，上次掃描 ${stamp?.at || "?"}）：${root}`);
+        continue;
+      }
+      ran++;
+      const headAtStart = head; // 掃描的是這個 commit；中途有人 commit 也不影響下輪判斷（下輪會再跑）
       try {
         if (neverRan) {
           console.log(`${WATCH_TAG} 🧠 首次 CU：${root}`);
           await _runAiInitial(root, false);
           console.log(`${WATCH_TAG} 🧠 首次 CU 完成：${root}`);
         } else {
-          console.log(`${WATCH_TAG} 🔄 全量重跑：${root}`);
+          console.log(`${WATCH_TAG} 🔄 全量重跑（${retry ? "上次有錯誤重試" : "有新 commit"}）：${root}`);
           await _runAiInitial(root, true);
           console.log(`${WATCH_TAG} 🔄 全量重跑完成：${root}`);
         }
-      } catch (e) { console.warn(`${WATCH_TAG} CU 失敗 (${root}):`, e.message); }
-      // 文件自動保鮮（DFO 跟著 code 走；spec 預設 7 天一次）
+        const errs = _cuStepErrors(root);
+        _writeScanStamp(root, {
+          codeCommit: headAtStart, at: new Date().toISOString(),
+          ok: errs.length === 0, errors: errs, mode: neverRan ? "initial" : "full",
+        });
+        if (errs.length) console.warn(`${WATCH_TAG} ⚠️ 完成但有步驟失敗（${errs.join(", ")}）— 下一輪會重試：${root}`);
+      } catch (e) {
+        console.warn(`${WATCH_TAG} CU 失敗 (${root}):`, e.message);
+        _writeScanStamp(root, { codeCommit: headAtStart, at: new Date().toISOString(), ok: false, errors: [e.message], mode: neverRan ? "initial" : "full" });
+      }
+      // 文件自動保鮮（DFO 跟著 code 走；spec 預設 7 天一次）— 自己會比 codeCommit，沒變不會叫 LLM
       if (docUpdates < maxDocUpdates && !neverRan) {
         try {
           const { autoRefreshDocs } = await import("./doc-autorefresh.mjs");
@@ -125,7 +228,7 @@ async function _runDailyFullSweep() {
       }
       await new Promise((ok) => setTimeout(ok, PER_PROJECT_GAP_MS));
     }
-    console.log(`${WATCH_TAG} 🌙 每日定時全量結束`);
+    console.log(`${WATCH_TAG} 🌙 每日定時全量結束 — 跑 ${ran}、跳過 ${skipped}（無新 commit）`);
   } finally {
     _running = false;
   }

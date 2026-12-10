@@ -2217,7 +2217,7 @@
   "rm.diff.newApis": "New APIs",
   "rm.diff.removedApis": "Removed APIs",
   "cu.schedule.title": "Daily full run",
-  "cu.schedule.hint": "Full CU rerun for all projects daily at the set time (same as full rerun). No daytime auto runs; delta only triggers on import / project open",
+  "cu.schedule.hint": "At the scheduled time, only rerun CU for projects with new commits (unchanged projects are skipped to save tokens); no daytime auto-runs, delta only on import / open project",
   "cu.schedule.enabled": "Enabled",
   "cu.schedule.next": "Next:",
   "cu.schedule.save": "Save schedule",
