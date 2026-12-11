@@ -24,6 +24,9 @@ import { Agent as _DocAgent, fetch as _docFetch } from "undici";
 const _docDispatcher = new _DocAgent({ headersTimeout: 0, bodyTimeout: 0 });
 const docFetch = (url, opts) => _docFetch(url, { ...opts, dispatcher: _docDispatcher });
 const DOC_KINDS = ["spec", "dfo", "releaseInfo", "diff"]; // 2026-11-22 Fleming：多一個「與前一版的差異摘要」（第一版無前版可白動 skip）
+// 2026-12-11 fix：這次 server 啟動的識別碼 — docs.json 寫入時蓋章。
+// 重啟後 docs.json 裡殘留的 running（假的「產生中」）就是靠 boot 章認出來的。
+const BOOT_ID = `${process.pid}-${Date.now().toString(36)}`;
 
 /** 等分段生成 job 跑完（2026-12-10：spec/dfo 改成背景 job + 狀態輪詢，不再掛一個長 HTTP） */
 async function waitDocJob(statusUrl, { timeoutMs = 45 * 60_000, label = "doc" } = {}) {
@@ -55,18 +58,36 @@ export function docsStatusPath(projectPath, rrId) {
 }
 
 export function readDocsStatus(projectPath, rrId) {
-  try {
-    const d = JSON.parse(readFileSync(docsStatusPath(projectPath, rrId), "utf-8"));
-    return { rrId, docs: {}, ...d };
-  } catch {
+  let d = null;
+  try { d = JSON.parse(readFileSync(docsStatusPath(projectPath, rrId), "utf-8")); } catch {
     return { rrId, docs: {}, updatedAt: null };
   }
+  const st = { rrId, docs: {}, ...d };
+  // ── 重啟殘留修復（2026-12-11）──
+  // triggerDoc 的 run() 是 in-process 背景流程；PAAW 停掉/重啟後那個流程就沒了，
+  // 但 docs.json 還寫著 status:"running" → UI 永遠顯示「產生中」、重做鈕被禁用。
+  // 判準：檔案上的 boot 章不是這次啟動 → 一定是上次留下的殘念，標成 error + interrupted 讓人重做。
+  let dirty = false;
+  for (const [kind, ds] of Object.entries(st.docs || {})) {
+    if (ds?.status !== "running") continue;
+    if (st.__boot === BOOT_ID) continue; // 這次啟動寫的 → 真的在跑（或同 process 內由其餘路徑收尾）
+    st.docs[kind] = {
+      ...ds,
+      status: "error",
+      interrupted: true,
+      error: `上次產生被中斷（PAAW 停止或重啟${ds?.at ? `，${String(ds.at).slice(0, 16).replace("T", " ")} 開始` : ""}）— 請按「重做」重新產生`,
+      at: new Date().toISOString(),
+    };
+    dirty = true;
+  }
+  if (dirty) writeDocsStatus(projectPath, rrId, st);
+  return st;
 }
 
 function writeDocsStatus(projectPath, rrId, st) {
   const p = docsStatusPath(projectPath, rrId);
   mkdirSync(join(p, ".."), { recursive: true });
-  writeFileSync(p, JSON.stringify({ ...st, rrId, updatedAt: new Date().toISOString() }, null, 2), "utf-8");
+  writeFileSync(p, JSON.stringify({ ...st, rrId, __boot: BOOT_ID, updatedAt: new Date().toISOString() }, null, 2), "utf-8");
 }
 
 function setDoc(projectPath, rrId, kind, patch) {

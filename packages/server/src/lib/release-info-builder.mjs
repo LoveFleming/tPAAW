@@ -46,19 +46,45 @@ import { fileURLToPath } from "url";
 
 const PAAW_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", ".."); // tPAAW repo root
 const SCHEMA_VERSION = "1.1";
-const _building = new Set(); // `${projectPath}::${rrId}` 防重入
+const _building = new Set(); // `${resolve(projectPath)}::${rrId}` 防重入
+const _buildKey = (projectPath, rrId) => `${resolve(projectPath)}::${rrId}`; // 路徑先 normalize，避免尾斜線造成誤判「不在跑」
+// 2026-12-11 fix：這次 server 啟動的識別碼。status.json 寫入時蓋章，讀到「別的啟動」留下的
+// running=true 代表上次 PAAW 被停掉/重啟，job 早已消失 → 標成 interrupted，UI 才不會永遠「AI 產製中」。
+const BOOT_ID = `${process.pid}-${Date.now().toString(36)}`;
 
 function infoDir(projectPath, rrId) {
   return join(projectPath, ".paaw", "release-info", rrId);
 }
 
+/** 這個 RR 的 build 是否真的還活在這支 process 裡（給 release-docs / 診斷用） */
+export function isReleaseInfoBuildRunning(projectPath, rrId) {
+  return _building.has(_buildKey(projectPath, rrId));
+}
+
 function readStatus(projectPath, rrId) {
-  try { return JSON.parse(readFileSync(join(infoDir(projectPath, rrId), "status.json"), "utf-8")); } catch { return null; }
+  let st = null;
+  try { st = JSON.parse(readFileSync(join(infoDir(projectPath, rrId), "status.json"), "utf-8")); } catch { return null; }
+  // ── 重啟/中斷殘留修復（2026-12-11）──
+  // 條件：狀態說 running，但 (a) 不是這次啟動寫的，或 (b) 記憶體裡根本沒有這個 job。
+  // 兩者都代表產生流程已經不存在，留在 running 只會讓 UI 卡在「AI 產製中」且「重新產生」被禁用。
+  if (st?.running) {
+    const sameBoot = st.__boot === BOOT_ID;
+    if (!sameBoot || !isReleaseInfoBuildRunning(projectPath, rrId)) {
+      st.staleStep = st.step || st.staleStep || null;
+      st.running = false;
+      st.interrupted = true;
+      st.step = "interrupted";
+      st.error = st.error || `上次產生流程中斷（停在「${st.staleStep || "未知"}」階段，PAAW 停止或重啟）— 請按「重新產生」重做`;
+      st.finishedAt = new Date().toISOString();
+      writeStatus(projectPath, rrId, st);
+    }
+  }
+  return st;
 }
 
 function writeStatus(projectPath, rrId, st) {
   mkdirSync(infoDir(projectPath, rrId), { recursive: true });
-  writeFileSync(join(infoDir(projectPath, rrId), "status.json"), JSON.stringify(st, null, 2), "utf-8");
+  writeFileSync(join(infoDir(projectPath, rrId), "status.json"), JSON.stringify({ ...st, __boot: BOOT_ID }, null, 2), "utf-8");
 }
 
 /** 列出該 RR 的 info 版本（v1..vN） */
@@ -367,7 +393,7 @@ export async function startReleaseInfoBuild(projectPath, rrId, { by = "human", i
   const model = docModel(modelOpt); // 2026-12-10：body.model（RM selector）> user pref sideChat.rm > 系統預設
   const rr = await getReleaseRequest(projectPath, rrId);
   if (!rr) { const e = new Error(`release request not found: ${rrId}`); e.status = 404; throw e; }
-  const key = `${projectPath}::${rrId}`;
+  const key = _buildKey(projectPath, rrId);
   if (_building.has(key)) return { alreadyRunning: true, status: readStatus(projectPath, rrId) };
   _building.add(key);
 
@@ -591,5 +617,5 @@ export async function getLatestReleaseInfo(projectPath) {
 
 export function getBuildStatus(projectPath, rrId) {
   const st = readStatus(projectPath, rrId);
-  return { running: _building.has(`${projectPath}::${rrId}`), status: st, versions: listInfoVersions(projectPath, rrId) };
+  return { running: isReleaseInfoBuildRunning(projectPath, rrId), status: st, versions: listInfoVersions(projectPath, rrId) };
 }
