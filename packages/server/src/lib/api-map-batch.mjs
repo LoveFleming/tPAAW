@@ -25,15 +25,47 @@ import { _extractJsonArray, cuLog } from "../routes/coding-helpers.mjs";
 export const API_MAP_BATCH_DIR = "cu-batches";
 export const API_MAP_BATCH_STATE_FILE = "api-map.json";
 
-// 預設批次預算：route 檔優先分批，40 routes 或 15000 chars 就切一批；
-// 其餘非 route 檔（非 route 進入點信號）最多再給 4 批，避免 token 無上限
+// 預設批次預算（2026-12-11 收緊：公司 4 批還是有一批 timeout → 切更細）
+// route 檔優先分批：20 routes 或 10000 chars 就切一批；單檔 route 太多（>12）再按檔內切段；
+// 其餘非 route 檔最多再給 6 批，避免 token 無上限。
+// 另加「逾時自動對半切批」（autoSplit）：某批 timeout/504/輸出被截斷 → 當場切成兩批重跑，
+// 最多切 4 層（一個檔案／一條 route 是最小單位，切不動就記失敗讓人工只重跑該批）。
 export const API_MAP_BATCH_DEFAULTS = {
-  maxRoutesPerBatch: 40,
-  maxCharsPerBatch: 15000,
-  maxMiscBatches: 4,
+  maxRoutesPerBatch: 20,
+  maxCharsPerBatch: 10000,
+  maxRoutesPerFile: 12,  // 單一檔案的路由數超過就切成多段（巨型 routes/index 檔就是 timeout 元兇）
+  maxMiscBatches: 6,
   timeoutMs: 300_000, // 每批 LLM timeout 預設 5 分鐘
   maxRetries: 2,
+  autoSplit: true,   // 愈時／截斷自動對半切批重跑
+  maxSplitDepth: 4,  // 最多切幾層（1→2→4→8→16 批）
 };
+
+// 公司端可只改 .env 調批次（不用改 code、不用重 build）：
+//   PAAW_API_MAP_MAX_ROUTES / PAAW_API_MAP_MAX_CHARS / PAAW_API_MAP_MAX_ROUTES_PER_FILE
+//   PAAW_API_MAP_MAX_MISC / PAAW_API_MAP_TIMEOUT_MS / PAAW_API_MAP_RETRIES
+//   PAAW_API_MAP_AUTO_SPLIT=0 可關掉自動切批
+const _ENV_KEYS = {
+  maxRoutesPerBatch: "PAAW_API_MAP_MAX_ROUTES",
+  maxCharsPerBatch: "PAAW_API_MAP_MAX_CHARS",
+  maxRoutesPerFile: "PAAW_API_MAP_MAX_ROUTES_PER_FILE",
+  maxMiscBatches: "PAAW_API_MAP_MAX_MISC",
+  timeoutMs: "PAAW_API_MAP_TIMEOUT_MS",
+  maxRetries: "PAAW_API_MAP_RETRIES",
+};
+function _envCfg() {
+  const out = {};
+  for (const [k, envKey] of Object.entries(_ENV_KEYS)) {
+    const v = Number(process.env[envKey]);
+    if (Number.isFinite(v) && v > 0) out[k] = v;
+  }
+  if (process.env.PAAW_API_MAP_AUTO_SPLIT === "0") out.autoSplit = false;
+  return out;
+}
+
+/** 值不值得切批重跑（愈時、連線被切、輸出被 gateway 截断→ 解析失敗） */
+// 注意：不要只看 504 — 公司 gateway 斷線有時是 fetch failed / socket disconnected / headers timeout。
+const _SPLIT_WORTHY = /timeout|timed out|ETIMEDOUT|UND_ERR|ECONNRESET|ECONNABORTED|EPIPE|EAI_AGAIN|socket|network|disconnect|terminated|aborted|fetch failed|50[234]|gateway|解析失敗|INVALID_JSON|HTML_RESPONSE|contentLen=/i;
 
 // ── 測試檔判定（與 tree-sitter-parser formatCondensed 同一套 — 測試檔的 routes 是假信號）──
 function _isTestFile(fp) {
@@ -41,24 +73,38 @@ function _isTestFile(fp) {
     || /(^|\/)(?:[\w.-]*_test\.(?:go|py|rs|java|[cm]?[jt]sx?)|[\w.-]*\.(?:test|spec)\.[cm]?[jt]sx?|test_[\w.-]*\.py|test[-_][\w.-]*|[\w.-]*Tests?\.java)$/.test(fp);
 }
 
-/** 單檔 condensed 行（與 formatCondensed 同格式 — 逐檔輸出才能分批） */
-function _condensedLineForFile(file) {
-  const parts = [];
-  if (file.exports?.length) parts.push("↑" + file.exports.map(e => `${e.isDefault ? "★" : ""}${e.name}`).join(","));
-  if (file.imports?.length) parts.push("↓" + file.imports.map(i => i.source).join(","));
+/** 單檔 condensed 行（與 formatCondensed 同格式 — 逐檔輸出才能分批）
+ *  2026-12-11：回傳**陣列**。單檔 route 太多時按檔內切成多段（同一檔案多段分屬不同批），
+ *  避免一個巨型 routes 檔自己就是一批 → 還是超過 gateway timeout。
+ *  非 route 結構信號（↑↓⚛ƒ⊕）只放在第一段，不重複膨脹 token。 */
+function _condensedEntriesForFile(file, cfg) {
   const routes = (!_isTestFile(file.file || "") && file.routes?.length) ? file.routes : [];
-  if (routes.length) parts.push("⚡" + routes.map(r => `${r.method} ${r.path}`).join(" | "));
-  if (file.components?.length) parts.push("⚛" + file.components.map(c => c.name).join(","));
-  if (file.functions?.length) parts.push("ƒ" + file.functions.map(f => f.name).join(","));
-  if (file.classes?.length) parts.push("⊕" + file.classes.map(c => c.name).join(","));
-  if (!parts.length) return null;
-  return { file: file.file, line: `${file.file} → ${parts.join(" | ")}`, routes };
+  const seg = [];
+  if (file.exports?.length) seg.push("↑" + file.exports.map(e => `${e.isDefault ? "★" : ""}${e.name}`).join(","));
+  if (file.imports?.length) seg.push("↓" + file.imports.map(i => i.source).join(","));
+  if (file.components?.length) seg.push("⚛" + file.components.map(c => c.name).join(","));
+  if (file.functions?.length) seg.push("ƒ" + file.functions.map(f => f.name).join(","));
+  if (file.classes?.length) seg.push("⊕" + file.classes.map(c => c.name).join(","));
+
+  if (!routes.length) {
+    if (!seg.length) return [];
+    return [{ file: file.file, line: `${file.file} → ${seg.join(" | ")}`, routes: [] }];
+  }
+  const per = Math.max(1, Number(cfg?.maxRoutesPerFile) || 12);
+  const routeStrs = routes.map(r => `${r.method} ${r.path}`);
+  const groups = [];
+  for (let i = 0; i < routeStrs.length; i += per) groups.push(routeStrs.slice(i, i + per));
+  return groups.map((g, i) => ({
+    file: file.file,
+    line: `${file.file} → ⚡${g.join(" | ")}${i === 0 && seg.length ? " | " + seg.join(" | ") : ""}`,
+    routes: g.map(s => { const sp = s.indexOf(" "); return { method: s.slice(0, sp), path: s.slice(sp + 1) }; }),
+  }));
 }
 
 /** 規劃批次：route 檔在前（主信號），非 route 檔在後（輔助批，有上限） */
 export function buildApiMapBatchPlan(parsedResult, opts = {}) {
-  const cfg = { ...API_MAP_BATCH_DEFAULTS, ...opts };
-  const perFile = (parsedResult?.files || []).map(_condensedLineForFile).filter(Boolean);
+  const cfg = { ...API_MAP_BATCH_DEFAULTS, ..._envCfg(), ...opts };
+  const perFile = (parsedResult?.files || []).flatMap(f => _condensedEntriesForFile(f, cfg));
   const routeFiles = perFile.filter(f => f.routes.length > 0);
   const miscFiles = perFile.filter(f => f.routes.length === 0);
 
@@ -107,6 +153,75 @@ export function buildApiMapBatchPlan(parsedResult, opts = {}) {
       droppedMiscFiles: Math.max(0, miscFiles.length - batches.slice(routeBatchCount).reduce((a, b) => a + b.files.length, 0)),
     },
   };
+}
+
+// ── 自動切批（2026-12-11）：某批 timeout / 被切 / 輸出被截断 → 當場對半切成兩批重跑──
+/** 解構 condensed 行：頭段（file → ）+ ⚡ 之後的 routes（可能跨多個 " | " 段） */
+function _parseCondensedLine(line) {
+  const segs = String(line || "").split(" | ");
+  for (let i = 0; i < segs.length; i++) {
+    const at = segs[i].indexOf("⚡");
+    if (at < 0) continue;
+    const routes = [segs[i].slice(at + 1)];
+    // routes 會緊接在後面的 segment（本例的 condensed 格式：GET /x | POST /y | ↑exports…）
+    let j = i + 1;
+    for (; j < segs.length && /^[A-Z]{3,7}\s+\//.test(segs[j].trim()); j++) routes.push(segs[j].trim());
+    return { segs, routeStart: i, prefix: segs[i].slice(0, at), routes: routes.filter(Boolean) };
+  }
+  return { segs, routeStart: -1, prefix: "", routes: [] };
+}
+
+/** 用指定的 routes 子集重建同一行（保留 ↑↓⚛ƒ⊕ 訊噪） */
+function _lineWithRoutes(parsed, rs) {
+  const segs = parsed.segs.slice();
+  segs[parsed.routeStart] = `${parsed.prefix}⚡${rs.join(" | ")}`;
+  if (parsed.routes.length > 1) segs.splice(parsed.routeStart + 1, parsed.routes.length - 1);
+  return segs.join(" | ");
+}
+
+/** 把批次 text 對半切（多行 → 按行切；單行單檔 → 按 route 切）。切不動回 null。 */
+function _splitBatchText(text) {
+  const lines = String(text || "").split("\n").filter(l => l.trim());
+  if (!lines.length) return null;
+  if (lines.length >= 2) {
+    const total = lines.reduce((a, l) => a + l.length + 1, 0);
+    let acc = 0, cut = 0;
+    for (let i = 0; i < lines.length - 1; i++) {
+      acc += lines[i].length + 1;
+      if (acc >= total / 2) { cut = i + 1; break; }
+    }
+    if (!cut) cut = Math.ceil(lines.length / 2);
+    const a = lines.slice(0, cut), b = lines.slice(cut);
+    return (a.length && b.length) ? [{ lines: a }, { lines: b }] : null;
+  }
+  // 單行（單一檔案）→ 只能切 route；非 route 行切不動
+  const parsed = _parseCondensedLine(lines[0]);
+  if (parsed.routeStart < 0 || parsed.routes.length < 2) return null;
+  const h = Math.ceil(parsed.routes.length / 2);
+  return [
+    { lines: [_lineWithRoutes(parsed, parsed.routes.slice(0, h))] },
+    { lines: [_lineWithRoutes(parsed, parsed.routes.slice(h))] },
+  ];
+}
+
+/** 切完的半批 → { text, files, routes }（files/routes 抽回来給 state/UI 用） */
+function _halfMeta(lines) {
+  const files = [], routes = [];
+  for (const ln of lines) {
+    files.push(ln.split(" → ")[0]);
+    for (const r of _parseCondensedLine(ln).routes) routes.push(r);
+  }
+  return { text: lines.join("\n"), files, routes };
+}
+
+/** 新批次的 id / index（不動既有批的 id，否則已完成批的結果檔會對不上而資料掉失） */
+function _nextBatchSlot(state) {
+  const maxIdx = (state.batches || []).reduce((a, b) => Math.max(a, Number(b.index) >= 0 ? Number(b.index) : -1), -1);
+  const used = new Set((state.batches || []).map(b => b.id));
+  let n = (state.batches || []).length;
+  let id = `b${String(n).padStart(2, "0")}`;
+  while (used.has(id)) { n++; id = `b${String(n).padStart(2, "0")}`; }
+  return { id, index: maxIdx + 1 };
 }
 
 // ── state 持久化 ──
@@ -190,7 +305,7 @@ export async function runApiMapBatches({
   onProgress = () => {}, // (msg) => void
   log = cuLog,
 }) {
-  const cfg = { ...API_MAP_BATCH_DEFAULTS };
+  const cfg = { ...API_MAP_BATCH_DEFAULTS, ..._envCfg() };
   if (timeoutMs) cfg.timeoutMs = Number(timeoutMs) || cfg.timeoutMs;
   if (maxRetries !== undefined) cfg.maxRetries = Number(maxRetries);
 
@@ -234,24 +349,27 @@ export async function runApiMapBatches({
     if (Array.isArray(effRunMode)) return effRunMode.includes(b.index);
     return b.status !== "done";
   };
-  const toRun = state.batches.filter(target);
+  // queue 可成長：某批 timeout 自動切成兩批時會把新批 push 進來（見 catch）
+  const queue = state.batches.filter(target);
   const total = state.batches.length;
-  onProgress(`API Map 分批：共 ${total} 批，本次跑 ${toRun.length} 批（每批 timeout ${Math.round(cfg.timeoutMs / 60000)} 分鐘）`);
-  log("api-map", `[batch] plan=${total} batches（${state.meta.routeBatches} route + ${state.meta.miscBatches} misc, ${state.meta.routeCount} routes）run=${toRun.length} mode=${effRunMode}${rebuilt ? " (rebuilt)" : ""}`);
+  onProgress(`API Map 分批：共 ${total} 批，本次跑 ${queue.length} 批（每批 ${Math.round(cfg.maxRoutesPerBatch)} routes / ${Math.round(cfg.maxCharsPerBatch)} chars 上限 · timeout ${Math.round(cfg.timeoutMs / 60000)} 分 · 逾時自切${cfg.autoSplit ? "開" : "關"}）`);
+  log("api-map", `[batch] plan=${total} batches（${state.meta.routeBatches} route + ${state.meta.miscBatches} misc, ${state.meta.routeCount} routes）run=${queue.length} mode=${effRunMode} split=${cfg.autoSplit ? cfg.maxSplitDepth : "off"}${rebuilt ? " (rebuilt)" : ""}`);
 
   let doneCount = state.batches.filter(b => b.status === "done").length;
-  for (const b of toRun) {
+  let splitCount = 0;
+  for (let qi = 0; qi < queue.length; qi++) {
+    const b = queue[qi];
     b.status = "running"; b.error = null;
     state.updatedAt = new Date().toISOString();
     _writeApiMapBatchState(root, state);
-    onProgress(`API Map 分批 ${b.index + 1}/${total}（${b.files.length} 檔 · ${b.routes.length} routes）LLM 生成中...`);
+    onProgress(`API Map 分批 ${b.index + 1}/${queue.length}（${b.files.length} 檔 · ${b.routes.length} routes）LLM 生成中...`);
     const _t0 = Date.now();
     try {
       const batchPrompt = [
         promptTemplate,
         `\n\n--- PROJECT CONTEXT ---\n${projectContext || ""}`,
         sharedContextText ? `\n${sharedContextText}` : "",
-        `\n\n--- SOURCE ANALYSIS (Tree-sitter) — 本批檔案（Batch ${b.index + 1}/${total}）---\n${b.text}`,
+        `\n\n--- SOURCE ANALYSIS (Tree-sitter) — 本批檔案（Batch ${b.index + 1}/${queue.length}）---\n${b.text}`,
         `\n\n--- BATCH DIRECTIVE ---\n本次只分析上面 SOURCE ANALYSIS 列出的檔案（本批 ${b.files.length} 檔）。只為這些檔案中出現的進入點產生 row；⚡ routes 每一條都必須有對應 row。若本批完全沒有後端進入點，輸出 []。輸出仍為單一 JSON array（格式規則同上）。`,
       ].filter(Boolean).join("");
       const result = await callLLM({
@@ -276,11 +394,36 @@ export async function runApiMapBatches({
       b.savedAt = new Date().toISOString();
       if (b.status === "done") doneCount++;
       log("api-map", `[batch] ${b.id} done in ${Math.round((Date.now() - _t0) / 1000)}s（${b.entries} entries）`);
-      onProgress(`API Map 分批 ${b.index + 1}/${total} ✅（${b.entries} entries · ${Math.round((Date.now() - _t0) / 1000)}s）`);
+      onProgress(`API Map 分批 ${b.index + 1}/${queue.length} ✅（${b.entries} entries · ${Math.round((Date.now() - _t0) / 1000)}s）`);
     } catch (err) {
-      b.status = "error"; b.error = String(err?.message || err);
+      const errMsg = String(err?.message || err);
+      const depth = Number(b.splitDepth) || 0;
+      // ── 自動切批（2026-12-11）：timeout / 504 / 輸出被截断 → 對半切成兩批重跑（不動既有批 id）
+      const canSplit = !!cfg.autoSplit && depth < (Number(cfg.maxSplitDepth) || 0) && _SPLIT_WORTHY.test(errMsg);
+      const halves = canSplit ? _splitBatchText(b.text) : null;
+      if (halves) {
+        const h1 = _halfMeta(halves[0].lines), h2 = _halfMeta(halves[1].lines);
+        const slot = _nextBatchSlot(state);
+        const nb = {
+          kind: b.kind, files: h2.files, routes: h2.routes, text: h2.text,
+          id: slot.id, index: slot.index, status: "pending", error: null, entries: 0, savedAt: null,
+          splitDepth: depth + 1, splitFrom: b.id,
+        };
+        b.text = h1.text; b.files = h1.files; b.routes = h1.routes;
+        b.status = "pending"; b.error = null; b.splitDepth = depth + 1;
+        state.batches.push(nb);
+        queue.push(nb);
+        splitCount++;
+        state.updatedAt = new Date().toISOString();
+        _writeApiMapBatchState(root, state);
+        log("api-map", `[batch] ${b.id} ${errMsg.slice(0, 80)} → ✂️ 切成 ${b.id}(${b.routes.length || b.files.length}) + ${nb.id}(${nb.routes.length || nb.files.length}) 重跑第 ${depth + 1} 層`);
+        onProgress(`✂️ 批次 ${b.index + 1} 失敗（${errMsg.slice(0, 60)}）→ 自動對半切成兩批重跑（第 ${depth + 1} 層）`);
+        qi--; // 同一位置重跑（已縮小）
+        continue;
+      }
+      b.status = "error"; b.error = errMsg;
       log("api-map", `[batch] ${b.id} failed: ${b.error}`);
-      onProgress(`API Map 分批 ${b.index + 1}/${total} ❌ ${b.error}`);
+      onProgress(`API Map 分批 ${b.index + 1}/${queue.length} ❌ ${b.error}${canSplit ? "（已到最小單位，切不動）" : ""}`);
     }
     state.updatedAt = new Date().toISOString();
     _writeApiMapBatchState(root, state);
@@ -293,10 +436,12 @@ export async function runApiMapBatches({
   }
   const clean = await mergeAndSaveApiMap(root, paaw, rawEntries);
   state.entryCount = clean.length;
+  state.splitCount = splitCount;
   state.updatedAt = new Date().toISOString();
   _writeApiMapBatchState(root, state);
   const failed = state.batches.filter(b => b.status === "error").map(b => b.index);
-  log("api-map", `[batch] merged ${clean.length} entries（${doneCount}/${total} 批 done${failed.length ? `，失敗批：${failed.join(", ")}` : ""}）`);
-  onProgress(`API Map 合併完成：${clean.length} entries（${doneCount}/${total} 批）${failed.length ? ` — ${failed.length} 批失敗可只重跑` : ""}`);
+  const totalNow = state.batches.length;
+  log("api-map", `[batch] merged ${clean.length} entries（${doneCount}/${totalNow} 批 done${splitCount ? `，自動切批 ${splitCount} 次` : ""}${failed.length ? `，失敗批：${failed.join(", ")}` : ""}）`);
+  onProgress(`API Map 合併完成：${clean.length} entries（${doneCount}/${totalNow} 批${splitCount ? ` · 自動切批 ${splitCount} 次` : ""}）${failed.length ? ` — ${failed.length} 批失敗可只重跑` : ""}`);
   return { state, clean, failed };
 }
