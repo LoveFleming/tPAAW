@@ -25,6 +25,30 @@ import { Agent as _UndiciAgent, fetch as _undiciFetch } from "undici";
 const _llmDispatcher = new _UndiciAgent({ headersTimeout: 0, bodyTimeout: 0 });
 const _llmFetch = (...args) => _undiciFetch(...args);
 
+// ── Model 冷却表（2026-12-14）──
+// 症狀：model selector 選 deepseek，但每輪都先打 glm-4.6v/glm-5.1（額度爆）才 fallback 回 deepseek。
+// 原因：vision routing 每輪都把模型換成 visionModel（zai/glm-4.6v），而 GLM 週/月額度已用完 → 429 → 再 fallback。
+// 這裡記「哪個 provider/model 最近 429」，vision routing / fallback 鏈看到就跳過，等冷卻結束再試。
+const _modelThrottle = new Map(); // "provider/model" → { until, reason }
+const THROTTLE_MS = 5 * 60_000;
+const QUOTA_THROTTLE_MS = 15 * 60_000; // 額度用完（Weekly/Monthly Limit Exhausted）短時間不會好
+
+export function markModelThrottled(providerId, model, errMessage = "", ttlMs = 0) {
+  if (!model) return;
+  const quota = /Limit Exhausted|Weekly\/Monthly|quota/i.test(String(errMessage || ""));
+  const until = Date.now() + (ttlMs || (quota ? QUOTA_THROTTLE_MS : THROTTLE_MS));
+  _modelThrottle.set(`${providerId || "?"}/${model}`, { until, reason: String(errMessage || "").slice(0, 160) });
+}
+
+export function isModelThrottled(providerId, model) {
+  if (!model) return false;
+  const key = `${providerId || "?"}/${model}`;
+  const e = _modelThrottle.get(key);
+  if (!e) return false;
+  if (Date.now() >= e.until) { _modelThrottle.delete(key); return false; }
+  return true;
+}
+
 const DEFAULT_MAX_RETRIES = 2;           // reduced from 5 — most providers handle 429 internally now, no need to retry 5 times
 const DEFAULT_BASE_DELAY_MS = 1000;     // first retry wait 1s (was 2s — most providers don't need long waits)
 const DEFAULT_MAX_DELAY_MS = 10000;     // max 10s between retries (was 30s — too long for non-rate-limited providers)

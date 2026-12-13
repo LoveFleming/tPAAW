@@ -16,7 +16,7 @@
 import { readFileSync } from "fs";
 import { resolve } from "path";
 import { DATA_HOME } from "../data-home.mjs";
-import { parseModelReference } from "./llm-utils.mjs";
+import { parseModelReference, isModelThrottled } from "./llm-utils.mjs";
 import { estimateTokens } from "./context-truncation.mjs";
 
 /** 每張圖的 token 估算（client 端已壓縮：長邊 1568px jpeg q80 ≈ 1100-1700 tok） */
@@ -219,6 +219,12 @@ export function resolveVisionLlmConfig(llm, messagesHaveImages, providersFile = 
   const { providerId, model } = parseModelReference(config, vm);
   const p = config.providers?.[providerId];
   if (!p?.baseURL || !p.apiKey || p.apiKey === "na") return null;
+  // 2026-12-14：vision model 最近 429（例：GLM 額度用完）→ 這輪不要換過去，
+  // 用原 model + 圖片佔位文字跑（messagesForModel 會處理），不要每輪白燒 1-2 個 429。
+  if (isModelThrottled(providerId, model)) {
+    console.log(`[Vision] skip routing → ${providerId}/${model}（冷卻中）`);
+    return null;
+  }
   const headers = { "Content-Type": "application/json", Authorization: `Bearer ${p.apiKey}` };
   if (providerId === "openrouter") {
     headers["HTTP-Referer"] = "https://paaw.ai";

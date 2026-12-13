@@ -37,7 +37,7 @@ import { join as _pathJoin, dirname as _pathDirname, basename as _pathBasename, 
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-import { callLLMWithRetry, sanitizeContent, isMeaningfulContent, fetchStreamWithRetry } from "./llm-utils.mjs";
+import { callLLMWithRetry, sanitizeContent, isMeaningfulContent, fetchStreamWithRetry, markModelThrottled, isModelThrottled } from "./llm-utils.mjs";
 import { smartTruncateToolResult, truncateToolResultsInMessages, limitHistoryTurns, estimateTokens } from "./context-truncation.mjs";
 import { compactIfNeeded, estimateMessageTokens, shouldCompact } from "./context-compaction.mjs";
 import { messagesForModel, isVisionModel, hasImages, extractImageMarkers, buildImageAttachmentMessage, resolveVisionLlmConfig, visionAvailable } from "./vision-content.mjs";
@@ -1141,8 +1141,13 @@ export async function runAgentLoop(config) {
       // 2026-09-30 fix：公司 LLM service 常見 502 — callLLMWithRetry 內部重試 3 次仍掛 → 之前不進 fallback 直接整單死（tool call UI 卡住）
       const isServerErr = err.message && /LLM API error (5\d\d|408)/.test(err.message);
       const _reason = is429 ? "429 rate-limited" : isServerErr ? "server error (5xx/408)" : "model rejected";
+      // 2026-12-14：記下「真正失敗的 model」（可能是 vision 路由換掉的 glm-4.6v，不是 primary deepseek）
+      // 舊版用 primaryKey 會把 deepseek 誤標成限流 → 之後每輪直接跳過 deepseek 去打 glm（Fleming：選 deepseek 卻跑 glm）
+      const _failedKey = _providerKey(turnLlm.providerId, turnLlm.model);
+      if (is429) markModelThrottled(turnLlm.providerId, turnLlm.model, err.message);
       if ((is429 || isModelReject || isServerErr) && llm.fallbacks && llm.fallbacks.length > 0) {
         for (const fb of llm.fallbacks) {
+          if (isModelThrottled(fb.providerId, fb.model)) { console.log(`[Agent Loop] skip throttled fallback ${fb.providerId}/${fb.model}`); continue; }
           console.log(`[Agent Loop] ${_reason} on ${llm.providerId}/${llm.model}, trying fallback: ${fb.providerId}/${fb.model}`);
           if (onEvent) onEvent({ type: "info", message: `${is429 ? "⏳ " + llm.providerId + " 限流" : "⚠️ " + llm.providerId + "/" + llm.model + " 不可用（" + String(err.message).slice(0, 120) + "）"},切換到 ${fb.providerId}/${fb.model}` });
           try {
@@ -1150,13 +1155,14 @@ export async function runAgentLoop(config) {
               if (onEvent) onEvent({ type: evt, ...data });
             }, agentId, fb.maxTokens || llm.maxTokens, abortSignal, getAgentReasoning(agentId, cwd));
             console.log(`[Agent Loop] Fallback to ${fb.providerId}/${fb.model} succeeded - switching active model for subsequent turns`);
-            // Cache rate-limit: remember primary is throttled
-            _rateLimitCache.set(primaryKey, { until: Date.now() + RATE_LIMIT_COOLDOWN_MS, fallbackKey: _providerKey(fb.providerId, fb.model) });
+            // Cache rate-limit: remember 真正失敗的 model is throttled
+            _rateLimitCache.set(_failedKey, { until: Date.now() + RATE_LIMIT_COOLDOWN_MS, fallbackKey: _providerKey(fb.providerId, fb.model) });
             // Update active LLM config so next loop iteration uses the fallback model directly
             llm = { ...llm, apiUrl: fb.apiUrl, headers: fb.headers, model: fb.model, providerId: fb.providerId, maxTokens: fb.maxTokens || llm.maxTokens, contextWindow: fb.contextWindow || llm.contextWindow };
             break;
           } catch (fbErr) {
             console.log(`[Agent Loop] Fallback ${fb.providerId}/${fb.model} also failed:`, fbErr.message);  // nosemgrep: unsafe-formatstring
+            if (/429|overloaded|rate|Limit Exhausted/i.test(fbErr.message || "")) markModelThrottled(fb.providerId, fb.model, fbErr.message);
             continue;
           }
         }
@@ -1641,11 +1647,15 @@ export async function runAgentLoopStream(config, res) {
       const is429 = err.message && (err.message.includes("429") || err.message.includes("overloaded") || err.message.includes("rate"));
       const isModelReject = err.message && /LLM API error (400|401|403|404)/.test(err.message);
       const isServerErr = err.message && /LLM API error (5\d\d|408)/.test(err.message);
+      // 2026-12-14：同 runAgentLoop — 用「真正失敗的 model」（可能是 vision 路由的 glm-4.6v）
+      const _failedKey = _providerKey(usedLlm.providerId, usedLlm.model);
+      if (is429) markModelThrottled(usedLlm.providerId, usedLlm.model, err.message);
       if ((is429 || isModelReject || isServerErr) && llm.fallbacks && llm.fallbacks.length > 0) {
         for (const fb of llm.fallbacks) {
+          if (isModelThrottled(fb.providerId, fb.model)) { console.log(`[callLLM] skip throttled fallback ${fb.providerId}/${fb.model}`); continue; }
           console.log(`[callLLM] ${is429 ? "429 rate-limited" : isServerErr ? "server error (5xx/408)" : "model rejected"}, trying fallback: ${fb.providerId}/${fb.model}`);
-            // Cache rate-limit: remember primary is throttled
-            _rateLimitCache.set(primaryKey, { until: Date.now() + RATE_LIMIT_COOLDOWN_MS, fallbackKey: _providerKey(fb.providerId, fb.model) });
+            // Cache rate-limit: remember 真正失敗的 model is throttled
+            _rateLimitCache.set(_failedKey, { until: Date.now() + RATE_LIMIT_COOLDOWN_MS, fallbackKey: _providerKey(fb.providerId, fb.model) });
             sendSSE("info", { message: `${is429 ? "⏳ " + llm.providerId + " 限流" : "⚠️ " + llm.providerId + "/" + llm.model + " 不可用"},切換到 ${fb.providerId}/${fb.model}` });
             try {
               response = await callLLM(fb.apiUrl, fb.headers, fb.model, trimmedMessages, toolRegistry.initialized ? toolRegistry.getDefinitions(getToolsForAgent(agentId, [], cwd).map(t => t.function?.name)) : getToolsForAgent(agentId, [], cwd), false, sendSSE, agentId, fb.maxTokens || llm.maxTokens, abortSignal, getAgentReasoning(agentId, cwd));
@@ -1656,6 +1666,7 @@ export async function runAgentLoopStream(config, res) {
               break;
           } catch (fbErr) {
             console.log(`[callLLM] fallback ${fb.providerId} also failed:`, fbErr.message);  // nosemgrep: unsafe-formatstring
+            if (/429|overloaded|rate|Limit Exhausted/i.test(fbErr.message || "")) markModelThrottled(fb.providerId, fb.model, fbErr.message);
             continue;
           }
         }
