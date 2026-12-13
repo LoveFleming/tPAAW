@@ -444,14 +444,23 @@ export default async function llmLogsRoute(req, res) {
       // H1：days/limit/offset 全部做下限+上限驗證，避免 NaN 日期與負索引
       const days = safeInt(q.get("days"), 7, 1, 90);
       const agentFilter = q.get("agent") || null;
+      // 2026-12-14：model/status 篩選（429 失敗會塞滿第一頁，害人以為別的 model 的 log 不見了）
+      const modelFilter = q.get("model") || null;
+      const statusFilter = q.get("status") === "ok" ? "ok" : q.get("status") === "error" ? "error" : null;
       const limit = safeInt(q.get("limit"), 200, 1, 1000);
       const offset = safeInt(q.get("offset"), 0, 0, Number.MAX_SAFE_INTEGER);
 
       const { logs: allLogs, truncated } = parseAllLogs(days);
       const { paired, orphanRequests, orphanPhases } = pairLogs(allLogs);
 
+      // 下拉選單來源用「未篩選」的全量，否則選了 model 後 dropdown 只剩那一項
+      const availableModels = [...new Set(paired.map(l => l.model).filter(Boolean))].sort();
+
       let filtered = paired;
       if (agentFilter) filtered = filtered.filter(l => l.agentId === agentFilter);
+      if (modelFilter) filtered = filtered.filter(l => l.model === modelFilter);
+      if (statusFilter === "ok") filtered = filtered.filter(l => !l.error);
+      if (statusFilter === "error") filtered = filtered.filter(l => l.error);
       // 2026-10-23 修正：最新在前。舊版直接 slice 檔頭（時間舊→新），limit=200 永遠只看到
       // 最新一天檔案的「前 200 筆」，正在跑的 live tail 永遠進不了列表（Fleming：「正在跑但沒 log」）
       filtered = filtered.slice().sort((a, b) => String(b.ts || "").localeCompare(String(a.ts || "")));
@@ -514,6 +523,7 @@ export default async function llmLogsRoute(req, res) {
         offset,
         limit,
         days,
+        availableModels,
         truncated,                        // H2：達讀檔上限時為 true，前端可提示資料不完整
         orphans: { requests: orphanRequests, phases: orphanPhases }, // M3：觀測靜默丟棄量
         summary: { success, errors, totalDurationMs, totalTokens, totalPromptTokens, totalCompletionTokens, totalCachedTokens, totalCostUsd, costedCalls, byModel, byAgent, auditOk: auditOkCount, auditFail: auditFailCount, auditNA: auditNACount, violations: violationCounts },

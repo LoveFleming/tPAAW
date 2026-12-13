@@ -54,6 +54,7 @@ interface LlmLogResponse {
   items: LlmLogItem[];
   total: number;
   summary: LlmLogSummary;
+  availableModels?: string[];
 }
 
 const AGENT_EMOJI: Record<string, string> = {
@@ -88,9 +89,14 @@ export default function LlmLogTab() {
   const [logs, setLogs] = useState<LlmLogItem[]>([]);
   const [total, setTotal] = useState(0);
   const [summary, setSummary] = useState<LlmLogSummary | null>(null);
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [days, setDays] = useState(7);
   const [agentFilter, setAgentFilter] = useState("");
+  const [modelFilter, setModelFilter] = useState("");
+  // 2026-12-14：429/失敗會塞滿第一頁（例：GLM 額度爆掉當天 418 筆失敗擠在 4 分鐘內），
+  // 讓人誤以為「deepseek 的 log 都不見了」。加成功/失敗篩選，預設全部但可一鍵只看成功。
+  const [statusFilter, setStatusFilter] = useState<"all" | "ok" | "error">("all");
   const [offset, setOffset] = useState(0);
   const PAGE_SIZE = 200;
   const [selectedLog, setSelectedLog] = useState<LlmLogItem | null>(null);
@@ -100,22 +106,25 @@ export default function LlmLogTab() {
     try {
       const params = new URLSearchParams({ days: String(days), limit: String(PAGE_SIZE), offset: String(offset) });
       if (agentFilter) params.set("agent", agentFilter);
+      if (modelFilter) params.set("model", modelFilter);
+      if (statusFilter !== "all") params.set("status", statusFilter);
       const res = await fetch(`${API_BASE}/api/llm-logs?${params}`);
       const data: LlmLogResponse = await res.json();
       setLogs(data.items);
       setTotal(data.total ?? data.items.length);
       setSummary(data.summary);
+      if (data.availableModels) setAvailableModels(data.availableModels);
     } catch (err) {
       console.error("[LLM Log] fetch failed:", err);
     } finally {
       setLoading(false);
     }
-  }, [days, agentFilter, offset]);
+  }, [days, agentFilter, modelFilter, statusFilter, offset]);
 
-  // 切換天數/agent 時回到第一頁（2026-12-13：舊版永遠只抓 200 筆又顯示成總數 → 看起來呼叫次數少很多）
+  // 切換天數/agent/model/狀態時回到第一頁（2026-12-13：舊版永遠只抓 200 筆又顯示成總數 → 看起來呼叫次數少很多）
   useEffect(() => {
     setOffset(0);
-  }, [days, agentFilter]);
+  }, [days, agentFilter, modelFilter, statusFilter]);
 
   useEffect(() => {
     fetchLogs();
@@ -137,6 +146,7 @@ export default function LlmLogTab() {
   }
 
   const agentOptions = summary?.byAgent ? Object.keys(summary.byAgent).sort() : [];
+  const modelOptions = availableModels.length > 0 ? availableModels : (summary?.byModel ? Object.keys(summary.byModel).sort() : []);
 
   return (
     <div className="flex-1 flex flex-col min-h-0 h-full" style={{ backgroundColor: "#1a1a2e", color: "#cdd6f4" }}>
@@ -193,6 +203,19 @@ export default function LlmLogTab() {
             className="text-xs px-2 py-1 rounded bg-stone-800 text-stone-300 border border-stone-600">
             <option value="">All Agents</option>
             {agentOptions.map(a => <option key={a} value={a}>{AGENT_EMOJI[a] || "🤖"} {a}</option>)}
+          </select>
+          {/* Model filter（2026-12-14）：一眼只看某個 model 的 log，不必翻頁找 */}
+          <select value={modelFilter} onChange={e => { setModelFilter(e.target.value); setLoading(true); }}
+            className="text-xs px-2 py-1 rounded bg-stone-800 text-stone-300 border border-stone-600">
+            <option value="">All Models</option>
+            {modelOptions.map(m => <option key={m} value={m}>{m}</option>)}
+          </select>
+          {/* Status filter（2026-12-14）：429 失敗會塞滿第一頁，可一鍵只看成功 */}
+          <select value={statusFilter} onChange={e => { setStatusFilter(e.target.value as "all" | "ok" | "error"); setLoading(true); }}
+            className="text-xs px-2 py-1 rounded bg-stone-800 text-stone-300 border border-stone-600">
+            <option value="all">全部結果</option>
+            <option value="ok">✅ 只看成功</option>
+            <option value="error">❌ 只看失敗</option>
           </select>
           {/* Auto refresh */}
           <button onClick={() => setAutoRefresh(!autoRefresh)}
@@ -464,7 +487,7 @@ export default function LlmLogTab() {
           onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
           className="px-2 py-0.5 rounded border border-stone-700 disabled:opacity-30 hover:bg-stone-800"
         >← 上一頁</button>
-        <span>{total === 0 ? 0 : offset + 1}–{Math.min(offset + logs.length, total)} / {formatTokens(total)} calls</span>
+        <span>{total === 0 ? 0 : offset + 1}–{Math.min(offset + logs.length, total)} / {total.toLocaleString("en-US")} calls</span>
         <button
           disabled={offset + logs.length >= total}
           onClick={() => setOffset(offset + PAGE_SIZE)}
