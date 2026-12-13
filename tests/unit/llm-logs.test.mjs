@@ -67,12 +67,20 @@ describe("pairLogs", () => {
     expect(orphanRequests).toBe(1);
   });
 
-  it("does not write unknown phases into dynamic keys; counts them", () => {
-    const { orphanPhases } = pairLogs([
-      { id: "a", phase: "request", ts: "t" },
-      { id: "a", phase: "response-fallback", ts: "t" },
+  it("pairs response-fallback as the real response; counts truly unknown phases", () => {
+    // 2026-12-13：fallback 是有 usage 的真實 API 回應，不能丟（丟了 → token/成本少算、model 掛錯）
+    const { paired, orphanPhases } = pairLogs([
+      { id: "a", phase: "request", ts: "t", model: "primary" },
+      { id: "a", phase: "response", ts: "t", error: "429", model: "primary" },
+      { id: "a", phase: "response-fallback", ts: "t", model: "fallback", usage: { prompt_tokens: 10, completion_tokens: 2 } },
+      { id: "b", phase: "weird", ts: "t" },
     ]);
-    expect(orphanPhases["response-fallback"]).toBe(1);
+    expect(orphanPhases["weird"]).toBe(1);
+    expect(orphanPhases["response-fallback"]).toBeUndefined();
+    expect(paired[0].model).toBe("fallback");
+    expect(paired[0].fallback).toBe(true);
+    expect(paired[0].error).toBeNull();
+    expect(paired[0].usage.prompt_tokens).toBe(10);
   });
 
   it("skips entries without id", () => {

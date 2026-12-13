@@ -159,7 +159,16 @@ export function calcCostUsd(usage, pricing) {
   return (inTok / 1_000_000) * pricing.input + (outTok / 1_000_000) * pricing.output;
 }
 
-/** Cost for a single LLM step: model + usage → USD. */
+/**
+ * Cost for a single LLM step: model + usage → USD.
+ *
+ * 2026-12-13：優先採 provider 回傳的 usage.cost（OpenRouter 等會回實際計費金額，
+ * 已含 cache read 折扣）。之前的報表只用 providers.json 牌價估算，快取命中率高時
+ * 會高估 3-5 倍（實測：今日實際 $0.73、牌價估算 $2.91）。
+ * 沒有 usage.cost 的 provider 才退回牌價估算。
+ */
 export function stepCostUsd(model, usage) {
+  if (!usage) return 0;
+  if (typeof usage.cost === "number" && Number.isFinite(usage.cost)) return usage.cost;
   return calcCostUsd(usage, getModelPricing(model));
 }

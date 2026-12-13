@@ -64,6 +64,22 @@ export default async function agentLogsRoute(req, res) {
     return;
   }
 
+  // GET /api/agent-logs/agents — distinct agent ids + RU names（UI 篩選選項用）
+  if (url === "/api/agent-logs/agents" && method === "GET") {
+    try {
+      const all = await listAgentTasks(100000, {});
+      const agents = [...new Set(all.map(t => t.agentId).filter(Boolean))].sort();
+      const rus = [...new Set(all.map(t => resolveRuName(t.cwd)))].sort();
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ agents, rus }));
+    } catch (err) {
+      console.error("[agent-logs] request failed:", String(err?.message || err).replace(/\n/g, " "));
+      res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: INTERNAL_ERROR_MSG }));
+    }
+    return true;
+  }
+
   // GET /api/agent-logs — list
   if (url === "/api/agent-logs" && method === "GET") {
     try {
@@ -71,12 +87,15 @@ export default async function agentLogsRoute(req, res) {
       const agentId = q.get("agent") || null;
       const status = q.get("status") || null;
       const ru = q.get("ru") || null;
-      let tasks = await listAgentTasks(limit, agentId ? { agentId } : status ? { status } : {});
-      // 附加 RU name（cwd → project）
-      tasks = tasks.map(t => ({ ...t, ruName: resolveRuName(t.cwd) }));
+      // 2026-12-13：agent + status 兩個條件要同時生效（舊版 agent 有值就忽略 status）
+      const filter = {};
+      if (agentId) filter.agentId = agentId;
+      if (status) filter.status = status;
+      const all = await listAgentTasks(100000, filter);
+      let tasks = all.slice(0, limit).map(t => ({ ...t, ruName: resolveRuName(t.cwd) }));
       if (ru) tasks = tasks.filter(t => t.ruName === ru);
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ items: tasks, total: tasks.length }));
+      res.end(JSON.stringify({ items: tasks, total: ru ? tasks.length : all.length }));
     } catch (err) {
       console.error("[agent-logs] request failed:", String(err?.message || err).replace(/\n/g, " "));
       res.writeHead(500, { "Content-Type": "application/json" });

@@ -128,7 +128,9 @@ export function startAgentLog(taskInfo) {
       const totalDuration = Date.now() - startTime;
 
       // ── Accumulate token usage + cost from LLM steps (per model) ──
-      const usage = { prompt: 0, completion: 0, total: 0 };
+      // 2026-12-13：cost 由 stepCostUsd 決定 — provider usage.cost 優先、牌價估算 fallback。
+      // usage.cached = provider 回報的 cache read token（只做呈現/對帳，不改 prompt 總量語意）。
+      const usage = { prompt: 0, completion: 0, total: 0, cached: 0 };
       const byModel = {};
       for (const s of steps) {
         if (s.type !== "llm" || !s.usage) continue;
@@ -137,10 +139,12 @@ export function startAgentLog(taskInfo) {
         usage.prompt += inTok;
         usage.completion += outTok;
         usage.total += (s.usage.total_tokens || (inTok + outTok));
+        usage.cached += s.usage.prompt_tokens_details?.cached_tokens || 0;
         const modelKey = s.model || taskInfo.model || "unknown";
-        if (!byModel[modelKey]) byModel[modelKey] = { model: modelKey, prompt: 0, completion: 0, costUsd: 0 };
+        if (!byModel[modelKey]) byModel[modelKey] = { model: modelKey, prompt: 0, completion: 0, cached: 0, costUsd: 0 };
         byModel[modelKey].prompt += inTok;
         byModel[modelKey].completion += outTok;
+        byModel[modelKey].cached += s.usage.prompt_tokens_details?.cached_tokens || 0;
         byModel[modelKey].costUsd += stepCostUsd(modelKey, s.usage);
       }
       const costUsd = Object.values(byModel).reduce((s, m) => s + m.costUsd, 0);
@@ -182,39 +186,53 @@ export function startAgentLog(taskInfo) {
 }
 
 /**
+ * index.json 寫入鎖。
+ * 2026-12-13：多個 task 同時結束時，舊版各自 read-modify-write → 後寫的把先寫的蓋掉，
+ * 任務直接從報表消失。所有 index 寫入一律排進同一條 promise chain。
+ */
+let _indexLock = Promise.resolve();
+function _withIndexLock(fn) {
+  const run = _indexLock.then(fn, fn);
+  _indexLock = run.catch(() => {});
+  return run;
+}
+
+/**
  * Update the index file with a task summary.
  */
 async function _updateIndex(entry) {
-  let entries = [];
-  try {
-    const raw = await readFile(INDEX_FILE, "utf-8");
-    entries = JSON.parse(raw);
-  } catch {}
+  return _withIndexLock(async () => {
+    let entries = [];
+    try {
+      const raw = await readFile(INDEX_FILE, "utf-8");
+      entries = JSON.parse(raw);
+    } catch {}
 
-  // Remove existing entry with same taskId
-  entries = entries.filter(e => e.taskId !== entry.taskId);
-  
-  // Prepend new entry
-  entries.unshift(entry);
+    // Remove existing entry with same taskId
+    entries = entries.filter(e => e.taskId !== entry.taskId);
 
-  // Trim to max
-  if (entries.length > MAX_INDEX) {
-    // Delete old log files that are beyond the index
-    const removed = entries.slice(MAX_INDEX);
-    for (const r of removed) {
-      try {
-        const { unlink } = await import("fs/promises");
-        await unlink(join(LOG_DIR, `${r.taskId}.jsonl`));
-      } catch {}
+    // Prepend new entry
+    entries.unshift(entry);
+
+    // Trim to max
+    if (entries.length > MAX_INDEX) {
+      // Delete old log files that are beyond the index
+      const removed = entries.slice(MAX_INDEX);
+      for (const r of removed) {
+        try {
+          const { unlink } = await import("fs/promises");
+          await unlink(join(LOG_DIR, `${r.taskId}.jsonl`));
+        } catch {}
+      }
+      entries = entries.slice(0, MAX_INDEX);
     }
-    entries = entries.slice(0, MAX_INDEX);
-  }
 
-  try {
-    await writeFile(INDEX_FILE, JSON.stringify(entries, null, 2), "utf-8");
-  } catch (e) {
-    console.error("[agent-exec-logger] Failed to update index:", e.message);
-  }
+    try {
+      await writeFile(INDEX_FILE, JSON.stringify(entries, null, 2), "utf-8");
+    } catch (e) {
+      console.error("[agent-exec-logger] Failed to update index:", e.message);
+    }
+  });
 }
 
 /**
@@ -340,16 +358,18 @@ export async function cleanupOldAgentLogs(retentionDays = 7) {
 
     // Also clean index entries — 但先把 usage/cost 累計進持久化歷史（避免 7 天後成本統計歸零）
     try {
-      const raw = await readFile(INDEX_FILE, "utf-8");
-      let entries = JSON.parse(raw);
-      const cutoffDate = new Date(cutoff).toISOString();
-      const before = entries.length;
-      const expired = entries.filter(e => e.startTime <= cutoffDate && (e.usage || e.costUsd));
-      if (expired.length > 0) await _accumulateRuCostHistory(expired);
-      entries = entries.filter(e => e.startTime > cutoffDate);
-      if (entries.length < before) {
-        await writeFile(INDEX_FILE, JSON.stringify(entries, null, 2), "utf-8");
-      }
+      await _withIndexLock(async () => {
+        const raw = await readFile(INDEX_FILE, "utf-8");
+        let entries = JSON.parse(raw);
+        const cutoffDate = new Date(cutoff).toISOString();
+        const before = entries.length;
+        const expired = entries.filter(e => e.startTime <= cutoffDate && (e.usage || e.costUsd));
+        if (expired.length > 0) await _accumulateRuCostHistory(expired);
+        entries = entries.filter(e => e.startTime > cutoffDate);
+        if (entries.length < before) {
+          await writeFile(INDEX_FILE, JSON.stringify(entries, null, 2), "utf-8");
+        }
+      });
     } catch {}
 
     if (deleted > 0) console.log(`[agent-exec-logger] Cleaned up ${deleted} task logs older than ${retentionDays} days`);

@@ -6,14 +6,16 @@
  */
 
 import React, { useState, useEffect, useCallback } from "react";
-
-const API_BASE = import.meta.env.VITE_PAAW_API_BASE || "";
+import API_BASE from "../api";
 
 interface LlmLogItem {
   id: string;
   ts: string;
   agentId: string;
   model: string;
+  requestModel?: string | null;
+  fallback?: boolean;
+  attempts?: number;
   stream: boolean;
   messageCount: number;
   images: number | null; // 👁 Vision Phase 4：這次請求含幾張圖（null = 無圖/舊 log）
@@ -26,7 +28,7 @@ interface LlmLogItem {
   auditViolations: { tool: string; reason: string }[];
   auditNA: boolean;
   contentPreview: string;
-  usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number } | null;
+  usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number; cached_tokens?: number; cost?: number } | null;
   error: string | null;
   caller: string | null;
 }
@@ -38,8 +40,10 @@ interface LlmLogSummary {
   totalTokens: number;
   totalPromptTokens: number;
   totalCompletionTokens: number;
-  byModel: Record<string, { count: number; tokens: number; errors: number; durationMs: number }>;
-  byAgent: Record<string, { count: number; tokens: number; errors: number }>;
+  totalCachedTokens?: number;
+  totalCostUsd?: number;
+  byModel: Record<string, { count: number; tokens: number; costUsd?: number; errors: number; durationMs: number }>;
+  byAgent: Record<string, { count: number; tokens: number; costUsd?: number; errors: number }>;
   auditOk: number;
   auditFail: number;
   auditNA: number;
@@ -73,8 +77,16 @@ function formatTokens(n: number) {
   return `${n}`;
 }
 
+function formatCost(n?: number) {
+  if (n == null) return "—";
+  if (n >= 1) return `$${n.toFixed(2)}`;
+  if (n >= 0.01) return `$${n.toFixed(3)}`;
+  return `$${n.toFixed(4)}`;
+}
+
 export default function LlmLogTab() {
   const [logs, setLogs] = useState<LlmLogItem[]>([]);
+  const [total, setTotal] = useState(0);
   const [summary, setSummary] = useState<LlmLogSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [days, setDays] = useState(7);
@@ -89,6 +101,7 @@ export default function LlmLogTab() {
       const res = await fetch(`${API_BASE}/api/llm-logs?${params}`);
       const data: LlmLogResponse = await res.json();
       setLogs(data.items);
+      setTotal(data.total ?? data.items.length);
       setSummary(data.summary);
     } catch (err) {
       console.error("[LLM Log] fetch failed:", err);
@@ -143,6 +156,14 @@ export default function LlmLogTab() {
               <span className="px-2 py-0.5 rounded bg-violet-900/50 text-violet-300">
                 ⬇ {formatTokens(summary.totalCompletionTokens)} out
               </span>
+              {(summary.totalCachedTokens || 0) > 0 && (
+                <span className="px-2 py-0.5 rounded bg-teal-900/50 text-teal-300" title="Cache read tokens（已計入 prompt，成本按 provider 實際折扣）">
+                  ⚡ {formatTokens(summary.totalCachedTokens!)} cached
+                </span>
+              )}
+              <span className="px-2 py-0.5 rounded bg-lime-900/50 text-lime-300" title="provider 實際計費（usage.cost）優先，沒有才用牌價估算">
+                💰 {formatCost(summary.totalCostUsd)}
+              </span>
               <span className="px-2 py-0.5 rounded bg-amber-900/50 text-amber-300">
                 ⏱ {formatDuration(summary.totalDurationMs)}
               </span>
@@ -185,6 +206,7 @@ export default function LlmLogTab() {
               <span className="text-stone-300">{model}</span>
               <span className="text-stone-500">×{info.count}</span>
               {info.tokens > 0 && <span className="text-purple-400">{formatTokens(info.tokens)} tok</span>}
+              {(info.costUsd || 0) > 0 && <span className="text-lime-400">{formatCost(info.costUsd)}</span>}
               {info.errors > 0 && <span className="text-red-400">❌{info.errors}</span>}
             </span>
           ))}
@@ -207,6 +229,7 @@ export default function LlmLogTab() {
                 <th className="text-left px-3 py-2 font-medium">Duration</th>
                 <th className="text-left px-3 py-2 font-medium">In Tok</th>
                 <th className="text-left px-3 py-2 font-medium">Out Tok</th>
+                <th className="text-left px-3 py-2 font-medium" title="provider 實際計費（usage.cost）優先">Cost</th>
                 <th className="text-left px-3 py-2 font-medium">Result</th>
               </tr>
             </thead>
@@ -224,6 +247,7 @@ export default function LlmLogTab() {
                   </td>
                   <td className="px-3 py-1.5 text-blue-300 whitespace-nowrap">
                     {log.model}
+                    {log.fallback ? <span className="ml-1 text-orange-300" title={`fallback（request: ${log.requestModel || "?"}）`}>🔁</span> : null}
                     {log.images ? <span className="ml-1 text-amber-300" title={`${log.images} image(s)`}>👁{log.images}</span> : null}
                   </td>
                   <td className="px-3 py-1.5 text-stone-400 text-center">{log.messageCount}</td>
@@ -262,6 +286,11 @@ export default function LlmLogTab() {
                       <span className="text-violet-300">{formatTokens(log.usage.completion_tokens)}</span>
                     ) : "—"}
                   </td>
+                  <td className="px-3 py-1.5 text-stone-400 whitespace-nowrap">
+                    {log.usage?.cost != null ? (
+                      <span className="text-lime-300">{formatCost(log.usage.cost)}</span>
+                    ) : "—"}
+                  </td>
                   <td className="px-3 py-1.5 whitespace-nowrap">
                     {log.error ? (
                       <span className="text-red-400">❌ Error</span>
@@ -277,7 +306,7 @@ export default function LlmLogTab() {
               ))}
               {logs.length === 0 && (
                 <tr>
-                  <td colSpan={10} className="px-3 py-8 text-center text-stone-500">
+                  <td colSpan={11} className="px-3 py-8 text-center text-stone-500">
                     No LLM calls recorded yet. Start chatting with an AI agent to see logs here.
                   </td>
                 </tr>
@@ -298,8 +327,14 @@ export default function LlmLogTab() {
                 <div className="text-stone-200">{new Date(selectedLog.ts).toLocaleString("zh-TW")}</div>
               </div>
               <div>
-                <div className="text-stone-500 mb-0.5">Model</div>
+                <div className="text-stone-500 mb-0.5">Model{selectedLog.fallback ? " (fallback served)" : ""}</div>
                 <div className="text-blue-300">{selectedLog.model}</div>
+                {selectedLog.requestModel && selectedLog.requestModel !== selectedLog.model && (
+                  <div className="text-stone-500 text-[10px] mt-0.5">requested: {selectedLog.requestModel}</div>
+                )}
+                {selectedLog.attempts && selectedLog.attempts > 1 && (
+                  <div className="text-stone-500 text-[10px]">attempts: {selectedLog.attempts}（成本已含重試）</div>
+                )}
               </div>
               <div>
                 <div className="text-stone-500 mb-0.5">Agent</div>
@@ -313,9 +348,12 @@ export default function LlmLogTab() {
                 <div>
                   <div className="text-stone-500 mb-0.5">Token Usage</div>
                   <div className="text-stone-200 space-y-0.5">
-                    <div>Prompt: {selectedLog.usage.prompt_tokens?.toLocaleString()}</div>
+                    <div>Prompt: {selectedLog.usage.prompt_tokens?.toLocaleString()}
+                      {(selectedLog.usage.cached_tokens || 0) > 0 && <span className="text-teal-400 text-[10px]"> (cached {selectedLog.usage.cached_tokens?.toLocaleString()})</span>}
+                    </div>
                     <div>Completion: {selectedLog.usage.completion_tokens?.toLocaleString()}</div>
                     <div className="text-purple-300 font-semibold">Total: {selectedLog.usage.total_tokens?.toLocaleString()}</div>
+                    <div className="text-lime-300 font-semibold">Cost: {formatCost(selectedLog.usage.cost)}</div>
                   </div>
                 </div>
               )}
@@ -403,7 +441,7 @@ export default function LlmLogTab() {
 
       {/* ── Footer ── */}
       <div className="px-4 py-2 border-t border-stone-700/50 text-xs text-stone-500 flex items-center gap-2">
-        <span>{logs.length} calls in last {days} days</span>
+        <span>{String(logs.length)} / {formatTokens(total)} calls in last {days} days (list shows newest {logs.length})</span>
         <span>•</span>
         <span>Auto-refresh: {autoRefresh ? "10s" : "OFF"}</span>
       </div>

@@ -14,6 +14,7 @@ import { readdirSync, readFileSync, unlinkSync, mkdirSync } from "fs";
 import { join } from "path";
 
 import { DATA_HOME, ASSET_LOGS_ROOT } from "../data-home.mjs";
+import { getModelPricing, calcCostUsd } from "../lib/ru-resolver.mjs";
 
 const DEFAULT_LOG_DIR = join(ASSET_LOGS_ROOT, "llm");
 
@@ -119,9 +120,9 @@ function parseLogs(dateStr, dir = DEFAULT_LOG_DIR) {
 export function parseAllLogs(days = 7, dir = DEFAULT_LOG_DIR) {
   ensureLogDir(dir);
   const files = readdirSync(dir).filter(f => f.endsWith(".jsonl")).sort().reverse();
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - (days - 1));
-  const cutoffStr = cutoff.toISOString().slice(0, 10);
+  // 2026-12-13：檔名是 UTC 日期（寫入端用 toISOString），cutoff 也用 UTC 算，
+  // 避免亞洲時區 00:00-08:00 時 setDate 本地運算再轉 UTC 造成多扣一天。
+  const cutoffStr = new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10);
   const allLogs = [];
   let truncated = false;
   for (const f of files) {
@@ -144,9 +145,7 @@ export function parseAllLogs(days = 7, dir = DEFAULT_LOG_DIR) {
 export function collectSkillsUsage(days = 7, dir = DEFAULT_LOG_DIR) {
   ensureLogDir(dir);
   const files = readdirSync(dir).filter(f => f.endsWith(".jsonl")).sort();
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - (days - 1));
-  const cutoffStr = cutoff.toISOString().slice(0, 10);
+  const cutoffStr = new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10);
   const bySkill = {}, byAgent = {}, byDay = {};
   for (const f of files) {
     const dateStr = f.replace(".jsonl", "");
@@ -203,24 +202,60 @@ export function collectSkillsUsage(days = 7, dir = DEFAULT_LOG_DIR) {
  * 並回傳 orphan 計數，讓呼叫端能觀測跨日/缺配對造成的靜默丟棄量。
  * @returns {{ paired: object[], orphanRequests: number, orphanPhases: Record<string, number> }}
  */
+/** 單次呼叫成本：provider usage.cost 優先，否則用牌價估算（與 agent-logs 一致） */
+function _usageCostUsd(model, usage) {
+  if (!usage) return 0;
+  if (typeof usage.cost === "number" && Number.isFinite(usage.cost)) return usage.cost;
+  return calcCostUsd({ prompt: usage.prompt_tokens || 0, completion: usage.completion_tokens || 0 }, getModelPricing(model));
+}
+
+/** 把同一 logical call 的所有 attempt usage 加總（retry / fallback 都是真實計費） */
+function _aggregateUsage(logs, model) {
+  const withUsage = logs.filter(l => l && l.usage);
+  if (withUsage.length === 0) return null;
+  let prompt = 0, completion = 0, total = 0, cached = 0, cost = 0, providerCost = 0;
+  for (const l of withUsage) {
+    const u = l.usage;
+    prompt += u.prompt_tokens || 0;
+    completion += u.completion_tokens || 0;
+    total += u.total_tokens || ((u.prompt_tokens || 0) + (u.completion_tokens || 0));
+    cached += u.prompt_tokens_details?.cached_tokens || 0;
+    cost += _usageCostUsd(l.model || model, u);
+    if (typeof u.cost === "number") providerCost += u.cost;
+  }
+  return { prompt_tokens: prompt, completion_tokens: completion, total_tokens: total, cached_tokens: cached, cost, provider_cost: providerCost > 0 ? providerCost : null };
+}
+
 export function pairLogs(logs) {
   const byId = {};
   const orphanPhases = {};
   for (const log of logs) {
     if (!log.id) continue;
-    if (log.phase !== "request" && log.phase !== "response") {
+    if (log.phase !== "request" && log.phase !== "response" && log.phase !== "response-fallback") {
       orphanPhases[log.phase] = (orphanPhases[log.phase] || 0) + 1;
       continue;
     }
-    if (!byId[log.id]) byId[log.id] = { request: null, response: null };
-    byId[log.id][log.phase] = log;
+    if (!byId[log.id]) byId[log.id] = { request: null, responses: [], fallback: null };
+    if (log.phase === "request") byId[log.id].request = log;
+    else if (log.phase === "response") byId[log.id].responses.push(log);
+    else byId[log.id].fallback = log;
   }
   const values = Object.values(byId);
   const orphanRequests = values.filter(p => !p.request).length;
   const paired = values
     .filter(p => p.request)
     .map(p => {
-      const toolCalls = p.response?.toolCalls || [];
+      // 2026-12-13：同一 id 可能有多個 response（retry 每次 attempt 都寫一筆）。
+      // 取最後一個成功的當結果；全都失敗才取最後一筆錯誤。
+      const okResponses = p.responses.filter(r => !r.error);
+      let response = okResponses.length ? okResponses[okResponses.length - 1]
+        : (p.responses.length ? p.responses[p.responses.length - 1] : null);
+      let usedFallback = false;
+      if (p.fallback && (!response || response.error)) {
+        response = p.fallback;
+        usedFallback = true;
+      }
+      const toolCalls = response?.toolCalls || [];
       const allowedTools = p.request.toolNames || [];
       // Audit: every tool call must be in the allowed tool list
       // If allowedTools is empty (old logs without toolNames), audit is N/A
@@ -235,25 +270,34 @@ export function pairLogs(logs) {
         tool: v.name,
         reason: `不在允許清單 [${allowedTools.slice(0, 10).join(", ")}${allowedTools.length > 10 ? ", ..." : ""}] 中`,
       }));
+      // 實際服務的 model（fallback / vision 路由後可能與 request 不同）
+      const model = response?.model || p.request.model || "?";
+      // 計費要把所有 attempt 都算進來（成功的 retry 前幾次也可能有 token）
+      const usageLogs = usedFallback ? [...p.responses, p.fallback] : p.responses;
+      const usage = _aggregateUsage(usageLogs, model);
+      const attempts = Math.max(0, ...usageLogs.map(l => l?.attempts || 0), ...p.responses.map(l => l?.attempts || 0));
       return {
         id: p.request.id,
         ts: p.request.ts,
-        agentId: p.request.agentId || p.response?.agentId || _callerToAgentId(p.request.caller || p.response?.caller) || "unknown",
-        model: p.request.model || p.response?.model || "?",
+        agentId: p.request.agentId || response?.agentId || _callerToAgentId(p.request.caller || response?.caller) || "unknown",
+        model,
+        requestModel: p.request.model || null,
+        fallback: usedFallback || undefined,
         stream: p.request.stream ?? false,
         messageCount: p.request.messageCount ?? 0,
         images: p.request.images ?? null, // Vision Phase 4：含圖請求歸因（request log 的圖片總數）
         toolNames: allowedTools,
-        durationMs: p.response?.durationMs ?? null,
-        finishReason: p.response?.finishReason ?? null,
-        contentLen: p.response?.contentLen ?? 0,
-        contentPreview: p.response?.contentPreview || "",
+        durationMs: response?.durationMs ?? null,
+        finishReason: response?.finishReason ?? null,
+        contentLen: response?.contentLen ?? 0,
+        contentPreview: response?.contentPreview || "",
         toolCalls,
         auditOk,
         auditViolations,
         auditNA: auditOk === null,
-        usage: p.response?.usage || null,
-        error: p.response?.error || null,
+        usage,
+        error: response?.error || null,
+        attempts: attempts || 1,
       };
     });
   return { paired, orphanRequests, orphanPhases };
@@ -285,9 +329,7 @@ function _skillReadHits(toolName, argsRaw) {
 export function collectSkillEngagement(days = 7, dir = DEFAULT_LOG_DIR) {
   ensureLogDir(dir);
   const files = readdirSync(dir).filter(f => f.endsWith(".jsonl")).sort();
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - (days - 1));
-  const cutoffStr = cutoff.toISOString().slice(0, 10);
+  const cutoffStr = new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10);
   const injected = {};   // skillId -> {count, agents:{}}
   const reads = {};      // skillId -> {count, agents:{}, files:{}, lastTs}
   const byDay = {};
@@ -420,13 +462,18 @@ export default async function llmLogsRoute(req, res) {
       const totalTokens = filtered.reduce((s, l) => s + ((l.usage?.prompt_tokens || 0) + (l.usage?.completion_tokens || 0)), 0);
       const totalPromptTokens = filtered.reduce((s, l) => s + (l.usage?.prompt_tokens || 0), 0);
       const totalCompletionTokens = filtered.reduce((s, l) => s + (l.usage?.completion_tokens || 0), 0);
+      const totalCachedTokens = filtered.reduce((s, l) => s + (l.usage?.cached_tokens || 0), 0);
+      // provider usage.cost 優先；沒有時 usage.cost 已是牌價估算（_aggregateUsage 算好）
+      const totalCostUsd = filtered.reduce((s, l) => s + (l.usage?.cost || 0), 0);
+      const costedCalls = filtered.filter(l => l.usage && typeof l.usage.cost === "number").length;
 
-      // By model breakdown
+      // By model breakdown — 用實際服務的 model（fallback / vision 路由後以 response 為準）
       const byModel = {};
       for (const l of filtered) {
-        if (!byModel[l.model]) byModel[l.model] = { count: 0, tokens: 0, errors: 0, durationMs: 0 };
+        if (!byModel[l.model]) byModel[l.model] = { count: 0, tokens: 0, costUsd: 0, errors: 0, durationMs: 0 };
         byModel[l.model].count++;
         byModel[l.model].tokens += (l.usage?.prompt_tokens || 0) + (l.usage?.completion_tokens || 0);
+        byModel[l.model].costUsd += l.usage?.cost || 0;
         byModel[l.model].errors += l.error ? 1 : 0;
         byModel[l.model].durationMs += l.durationMs || 0;
       }
@@ -434,9 +481,10 @@ export default async function llmLogsRoute(req, res) {
       // By agent breakdown
       const byAgent = {};
       for (const l of filtered) {
-        if (!byAgent[l.agentId]) byAgent[l.agentId] = { count: 0, tokens: 0, errors: 0 };
+        if (!byAgent[l.agentId]) byAgent[l.agentId] = { count: 0, tokens: 0, costUsd: 0, errors: 0 };
         byAgent[l.agentId].count++;
         byAgent[l.agentId].tokens += (l.usage?.prompt_tokens || 0) + (l.usage?.completion_tokens || 0);
+        byAgent[l.agentId].costUsd += l.usage?.cost || 0;
         byAgent[l.agentId].errors += l.error ? 1 : 0;
       }
 
@@ -459,7 +507,7 @@ export default async function llmLogsRoute(req, res) {
         days,
         truncated,                        // H2：達讀檔上限時為 true，前端可提示資料不完整
         orphans: { requests: orphanRequests, phases: orphanPhases }, // M3：觀測靜默丟棄量
-        summary: { success, errors, totalDurationMs, totalTokens, totalPromptTokens, totalCompletionTokens, byModel, byAgent, auditOk: auditOkCount, auditFail: auditFailCount, auditNA: auditNACount, violations: violationCounts },
+        summary: { success, errors, totalDurationMs, totalTokens, totalPromptTokens, totalCompletionTokens, totalCachedTokens, totalCostUsd, costedCalls, byModel, byAgent, auditOk: auditOkCount, auditFail: auditFailCount, auditNA: auditNACount, violations: violationCounts },
       }));
     } catch (err) {
       res.writeHead(500, { "Content-Type": "application/json" });
@@ -475,6 +523,7 @@ export default async function llmLogsRoute(req, res) {
       const todayLogs = parseLogs(today);
       const { paired: todayPaired } = pairLogs(todayLogs);
       const todayTokens = todayPaired.reduce((s, l) => s + ((l.usage?.prompt_tokens || 0) + (l.usage?.completion_tokens || 0)), 0);
+      const todayCostUsd = todayPaired.reduce((s, l) => s + (l.usage?.cost || 0), 0);
       const todayCalls = todayPaired.length;
       const todayErrors = todayPaired.filter(l => l.error).length;
 
@@ -483,7 +532,7 @@ export default async function llmLogsRoute(req, res) {
       const dates = readdirSync(DEFAULT_LOG_DIR).filter(f => f.endsWith(".jsonl")).map(f => f.replace(".jsonl", "")).sort().reverse();
 
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ today: { calls: todayCalls, errors: todayErrors, tokens: todayTokens }, availableDates: dates }));
+      res.end(JSON.stringify({ today: { calls: todayCalls, errors: todayErrors, tokens: todayTokens, costUsd: todayCostUsd }, availableDates: dates }));
     } catch (err) {
       res.writeHead(500, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ error: err.message }));

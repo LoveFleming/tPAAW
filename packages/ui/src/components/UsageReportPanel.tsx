@@ -9,10 +9,11 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useI18n } from "../i18n";
 import API_BASE from "../api";
 
+interface ModelUsage { model?: string; prompt?: number; completion?: number; cached?: number; costUsd?: number }
 interface TaskItem {
-  taskId: string; agentId: string; model?: string; models?: Array<string | { model?: string }>; cwd: string; ruName?: string;
+  taskId: string; agentId: string; model?: string; models?: Array<string | ModelUsage>; cwd: string; ruName?: string;
   startTime: string; durationMs: number; turns: number; status: string;
-  usage?: { prompt: number; completion: number; total: number };
+  usage?: { prompt: number; completion: number; total: number; cached?: number };
   costUsd?: number;
 }
 interface Agg {
@@ -24,7 +25,7 @@ interface DayRow extends Agg { date: string; byAgent: Record<string, Agg> }
 interface RuRow extends Agg { ruName: string }
 interface AgentRow extends Agg { agentId: string }
 interface RuAgentRow extends Agg { ruName: string; agentId: string }
-interface RuModelRow { ruName: string; model: string; requests: number; costUsd: number; durationMs: number }
+interface RuModelRow { ruName: string; model: string; requests: number; tokensIn: number; tokensOut: number; costUsd: number; durationMs: number }
 type Metric = "cost" | "requests" | "tokens" | "duration";
 
 const AGENT_COLORS = ["#3b82f6", "#f59e0b", "#10b981", "#ef4444", "#8b5cf6", "#06b6d4", "#ec4899", "#84cc16", "#f97316", "#64748b", "#14b8a6", "#a855f7"];
@@ -243,18 +244,37 @@ export default function UsageReportPanel({ theme = DEFAULT_THEME }: { theme?: an
       if (!byRuAgentMap.has(raKey)) byRuAgentMap.set(raKey, { ruName, agentId: e.agentId, ...newAgg() });
       add(byRuAgentMap.get(raKey)!, e);
 
-      // RU × Model：cost/duration 依 model 呼叫數比例分攤（多模型任務總計不變）
-      const rmModels = ((e.models?.length ? e.models : (e.model ? [e.model] : [])) as Array<string | { model?: string }>)
-        .map(x => (typeof x === "string" ? x : x?.model) ?? "").map(m => m.trim()).filter(Boolean);
-      const rmKeys = rmModels.length ? [...new Set(rmModels)] : ["-"];
-      const rmShare = 1 / rmKeys.length;
-      for (const m of rmKeys) {
-        const rmKey = `${ruName}\u001f${m}`;
-        if (!byRuModelMap.has(rmKey)) byRuModelMap.set(rmKey, { ruName, model: m, requests: 0, costUsd: 0, durationMs: 0 });
+      // RU × Model：直接用 index 的 per-model 實際用量/cost（舊版平均分攤 → 多模型任務每張表都錯）
+      const rawModels: Array<string | ModelUsage> = e.models?.length
+        ? e.models
+        : (e.model ? [{ model: e.model, prompt: e.usage?.prompt || 0, completion: e.usage?.completion || 0, costUsd: e.costUsd || 0 }] : []);
+      const rmMap = new Map<string, ModelUsage>();
+      for (const raw of rawModels) {
+        const m = (typeof raw === "string" ? raw : raw?.model)?.trim();
+        if (!m) continue;
+        const prev = rmMap.get(m);
+        rmMap.set(m, {
+          model: m,
+          prompt: (prev?.prompt || 0) + (typeof raw === "string" ? 0 : raw.prompt || 0),
+          completion: (prev?.completion || 0) + (typeof raw === "string" ? 0 : raw.completion || 0),
+          costUsd: (prev?.costUsd || 0) + (typeof raw === "string" ? 0 : raw.costUsd || 0),
+        });
+      }
+      const taskTokens = (e.usage?.prompt || 0) + (e.usage?.completion || 0);
+      const modelTokens = [...rmMap.values()].reduce((n, m) => n + (m.prompt || 0) + (m.completion || 0), 0);
+      const modelCost = [...rmMap.values()].reduce((n, m) => n + (m.costUsd || 0), 0);
+      for (const m of rmMap.values()) {
+        const rmKey = `${ruName}\u001f${m.model}`;
+        if (!byRuModelMap.has(rmKey)) byRuModelMap.set(rmKey, { ruName, model: m.model!, requests: 0, tokensIn: 0, tokensOut: 0, costUsd: 0, durationMs: 0 });
         const row = byRuModelMap.get(rmKey)!;
-        row.requests += 1;
-        row.costUsd += (e.costUsd || 0) * rmShare;
-        row.durationMs += (e.durationMs || 0) * rmShare;
+        const tokens = (m.prompt || 0) + (m.completion || 0);
+        const share = modelTokens > 0 ? tokens / modelTokens : 1 / rmMap.size;
+        row.requests += 1; // 這個 task 用了此 model（tasks，不是 LLM call 數）
+        row.tokensIn += m.prompt || 0;
+        row.tokensOut += m.completion || 0;
+        // 舊 index 可能缺 per-model cost → 用 task cost 按 token 比例回推，總額不變
+        row.costUsd += m.costUsd || (modelCost === 0 ? (e.costUsd || 0) * (taskTokens > 0 ? (tokens / taskTokens) : share) : 0);
+        row.durationMs += (e.durationMs || 0) * share;
       }
     }
 
@@ -293,12 +313,13 @@ export default function UsageReportPanel({ theme = DEFAULT_THEME }: { theme?: an
 
   // 2026-09-18 Fleming：RU × Model 表改 group 模式 — 同 RU 的不同 model 集中（subtotal + 縮排明細）
   const ruModelGroups = useMemo(() => {
-    const map = new Map<string, { ruName: string; subtotal: { requests: number; costUsd: number; durationMs: number }; rows: RuModelRow[] }>();
+    const map = new Map<string, { ruName: string; subtotal: { requests: number; tokensIn: number; tokensOut: number; costUsd: number; durationMs: number }; rows: RuModelRow[] }>();
     for (const r of report.byRuModel) {
-      if (!map.has(r.ruName)) map.set(r.ruName, { ruName: r.ruName, subtotal: { requests: 0, costUsd: 0, durationMs: 0 }, rows: [] });
+      if (!map.has(r.ruName)) map.set(r.ruName, { ruName: r.ruName, subtotal: { requests: 0, tokensIn: 0, tokensOut: 0, costUsd: 0, durationMs: 0 }, rows: [] });
       const g = map.get(r.ruName)!;
       g.rows.push(r);
-      g.subtotal.requests += r.requests; g.subtotal.costUsd += r.costUsd; g.subtotal.durationMs += r.durationMs;
+      g.subtotal.requests += r.requests; g.subtotal.tokensIn += r.tokensIn; g.subtotal.tokensOut += r.tokensOut;
+      g.subtotal.costUsd += r.costUsd; g.subtotal.durationMs += r.durationMs;
     }
     const groups = Array.from(map.values());
     for (const g of groups) g.rows.sort((a, b) => b.costUsd - a.costUsd);
@@ -475,11 +496,11 @@ export default function UsageReportPanel({ theme = DEFAULT_THEME }: { theme?: an
                 ))}
                 <tr>
                   <td colSpan={2} style={{ ...td, fontWeight: 700 }}>{t("report.total")}</td>
-                  <td />
                   <td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{fmtInt(report.totals.requests)}</td>
                   <td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{fmtTok(report.totals.tokensIn + report.totals.tokensOut)}</td>
                   <td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{fmtUsd(report.totals.costUsd)}</td>
                   <td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{fmtDur(report.totals.durationMs)}</td>
+                  <td />
                 </tr>
               </tbody>
             </table>
@@ -494,6 +515,7 @@ export default function UsageReportPanel({ theme = DEFAULT_THEME }: { theme?: an
                   <th style={th}>Release Unit</th>
                   <th style={th}>{t("report.model")}</th>
                   <th style={{ ...th, textAlign: "right" }}>{t("report.requests")}</th>
+                  <th style={{ ...th, textAlign: "right" }}>{t("report.tokens")}</th>
                   <th style={{ ...th, textAlign: "right" }}>{t("report.cost")}</th>
                   <th style={{ ...th, textAlign: "right" }}>{t("report.duration")}</th>
                 </tr>
@@ -505,6 +527,7 @@ export default function UsageReportPanel({ theme = DEFAULT_THEME }: { theme?: an
                       <td style={{ ...td, fontWeight: 700 }}>{g.ruName}</td>
                       <td style={{ ...td, fontWeight: 700, opacity: 0.65 }}>{t("report.subtotal")}</td>
                       <td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{fmtInt(g.subtotal.requests)}</td>
+                      <td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{fmtTok(g.subtotal.tokensIn + g.subtotal.tokensOut)}</td>
                       <td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{fmtUsd(g.subtotal.costUsd)}</td>
                       <td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{fmtDur(g.subtotal.durationMs)}</td>
                     </tr>
@@ -513,6 +536,7 @@ export default function UsageReportPanel({ theme = DEFAULT_THEME }: { theme?: an
                         <td style={{ ...td, opacity: 0.4 }}>└</td>
                         <td style={td}>{r.model}</td>
                         <td style={{ ...td, textAlign: "right" }}>{fmtInt(r.requests)}</td>
+                        <td style={{ ...td, textAlign: "right" }}>{fmtTok(r.tokensIn + r.tokensOut)}</td>
                         <td style={{ ...td, textAlign: "right" }}>{fmtUsd(r.costUsd)}</td>
                         <td style={{ ...td, textAlign: "right" }}>{fmtDur(r.durationMs)}</td>
                       </tr>
@@ -522,6 +546,7 @@ export default function UsageReportPanel({ theme = DEFAULT_THEME }: { theme?: an
                 <tr style={{ fontWeight: 700 }}>
                   <td colSpan={2} style={{ ...td, fontWeight: 700 }}>{t("report.total")}</td>
                   <td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{fmtInt(report.totals.requests)}</td>
+                  <td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{fmtTok(report.totals.tokensIn + report.totals.tokensOut)}</td>
                   <td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{fmtUsd(report.totals.costUsd)}</td>
                   <td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{fmtDur(report.totals.durationMs)}</td>
                 </tr>

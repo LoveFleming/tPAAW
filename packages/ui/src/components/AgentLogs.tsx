@@ -1,7 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { uiAlertError, uiConfirm } from "./ui/uiFeedback";
-
-const API_BASE = import.meta.env.VITE_API_BASE || "";
+import API_BASE from "../api";
 type AgentTask = {
   taskId: string;
   agentId: string;
@@ -101,6 +100,8 @@ const PHASE_ICONS: Record<string, string> = {
 
 export default function AgentLogs() {
   const [tasks, setTasks] = useState<AgentTask[]>([]);
+  const [total, setTotal] = useState(0);
+  const [agentOptions, setAgentOptions] = useState<string[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [steps, setSteps] = useState<LogStep[]>([]);
   const [loading, setLoading] = useState(false);
@@ -116,8 +117,18 @@ export default function AgentLogs() {
       const r = await fetch(`${API_BASE}/api/agent-logs?${params}`);
       const data = await r.json();
       setTasks(data.items || []);
+      setTotal(data.total ?? (data.items || []).length);
     } catch {}
   }, [filter]);
+
+  // 篩選選項一律由 index 實際 agent id 產生（舊版寫死 coding/spec…，實際是 developer/cu-feature，選了永遠 0 筆）
+  const fetchAgentOptions = useCallback(async () => {
+    try {
+      const r = await fetch(`${API_BASE}/api/agent-logs/agents`);
+      const data = await r.json();
+      setAgentOptions(Array.isArray(data.agents) ? data.agents : []);
+    } catch {}
+  }, []);
 
   const fetchRuSummary = useCallback(async () => {
     try {
@@ -137,7 +148,7 @@ export default function AgentLogs() {
     } catch { uiAlertError("刪除失敗"); }
   }, [fetchTasks, fetchRuSummary]);
 
-  useEffect(() => { fetchTasks(); fetchRuSummary(); }, [fetchTasks, fetchRuSummary]);
+  useEffect(() => { fetchTasks(); fetchRuSummary(); fetchAgentOptions(); }, [fetchTasks, fetchRuSummary, fetchAgentOptions]);
 
   const fetchDetail = useCallback(async (taskId: string) => {
     setLoading(true);
@@ -202,14 +213,7 @@ export default function AgentLogs() {
         <div className="flex items-center gap-2">
           <select value={filter.agent} onChange={e => setFilter(f => ({ ...f, agent: e.target.value }))} className="px-2 py-1 text-sm rounded border border-stone-300 bg-white">
             <option value="">全部 Agent</option>
-            <option value="coding">coding</option>
-            <option value="architect">architect</option>
-            <option value="spec">spec</option>
-            <option value="test">test</option>
-            <option value="bug">bug</option>
-            <option value="docs">docs</option>
-            <option value="maintain">maintain</option>
-            <option value="overnight">overnight</option>
+            {agentOptions.map(a => <option key={a} value={a}>{a}</option>)}
           </select>
           <select value={filter.status} onChange={e => setFilter(f => ({ ...f, status: e.target.value }))} className="px-2 py-1 text-sm rounded border border-stone-300 bg-white">
             <option value="">全部狀態</option>
@@ -217,7 +221,8 @@ export default function AgentLogs() {
             <option value="interrupted">interrupted</option>
             <option value="error">error</option>
           </select>
-          <button onClick={() => { fetchTasks(); fetchRuSummary(); }} className="px-3 py-1 text-sm rounded bg-stone-100 hover:bg-stone-200 transition-colors">🔄</button>
+          <span className="text-xs text-stone-400">{tasks.length} / {total}</span>
+          <button onClick={() => { fetchTasks(); fetchRuSummary(); fetchAgentOptions(); }} className="px-3 py-1 text-sm rounded bg-stone-100 hover:bg-stone-200 transition-colors">🔄</button>
         </div>
       </div>
 

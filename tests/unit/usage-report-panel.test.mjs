@@ -115,9 +115,11 @@ describe("UsageReportPanel — QA findings guards (qr-20261017-030252-m4ie)", ()
     expect(src).toMatch(/durationMs\s*\/\s*report\.totals\.requests|totals\.durationMs\s*\/\s*.*requests/);
   });
 
-  it("M4: RU×Model cost is shared equally across models (1/rmKeys.length)", () => {
-    // Guarded approximation — a real per-model attribution rewrite will break this.
-    expect(src).toMatch(/1\s*\/\s*rmKeys\.length/);
+  it("M4 (fixed 2026-12-13): RU×Model uses per-model actual cost, not equal split", () => {
+    // 平均分攤是錯的（多模型 task 每張表都錯）→ 直接用 index models[] 的實際 token/cost
+    expect(src).not.toMatch(/1\s*\/\s*rmKeys\.length/);
+    expect(src).toMatch(/row\.costUsd \+= m\.costUsd/);
+    expect(src).toMatch(/row\.tokensIn \+= m\.prompt/);
   });
 });
 

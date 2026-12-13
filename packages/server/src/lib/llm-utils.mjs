@@ -666,6 +666,7 @@ export async function callLLMWithRetry(apiUrl, headers, body, opts = {}) {
             model: body.model || "?", stream: false, durationMs: Date.now() - _startTime,
             error: _diag, finishReason: _finish, contentLen: 0, caller: opts.caller || null,
             taskId: opts.taskId || null, attempts: attempt + 1,
+            usage: data.usage || null, // 2026-12-13：空回應也燒了 token，計費/報表不可漏
           });
         } catch {}
         throw new Error(`LLM 空回應：${_diag}`);
