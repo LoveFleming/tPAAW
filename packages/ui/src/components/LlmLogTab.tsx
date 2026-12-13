@@ -91,12 +91,14 @@ export default function LlmLogTab() {
   const [loading, setLoading] = useState(true);
   const [days, setDays] = useState(7);
   const [agentFilter, setAgentFilter] = useState("");
+  const [offset, setOffset] = useState(0);
+  const PAGE_SIZE = 200;
   const [selectedLog, setSelectedLog] = useState<LlmLogItem | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(true);
 
   const fetchLogs = useCallback(async () => {
     try {
-      const params = new URLSearchParams({ days: String(days), limit: "200" });
+      const params = new URLSearchParams({ days: String(days), limit: String(PAGE_SIZE), offset: String(offset) });
       if (agentFilter) params.set("agent", agentFilter);
       const res = await fetch(`${API_BASE}/api/llm-logs?${params}`);
       const data: LlmLogResponse = await res.json();
@@ -108,6 +110,11 @@ export default function LlmLogTab() {
     } finally {
       setLoading(false);
     }
+  }, [days, agentFilter, offset]);
+
+  // 切換天數/agent 時回到第一頁（2026-12-13：舊版永遠只抓 200 筆又顯示成總數 → 看起來呼叫次數少很多）
+  useEffect(() => {
+    setOffset(0);
   }, [days, agentFilter]);
 
   useEffect(() => {
@@ -441,7 +448,17 @@ export default function LlmLogTab() {
 
       {/* ── Footer ── */}
       <div className="px-4 py-2 border-t border-stone-700/50 text-xs text-stone-500 flex items-center gap-2">
-        <span>{String(logs.length)} / {formatTokens(total)} calls in last {days} days (list shows newest {logs.length})</span>
+        <button
+          disabled={offset === 0}
+          onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+          className="px-2 py-0.5 rounded border border-stone-700 disabled:opacity-30 hover:bg-stone-800"
+        >← 上一頁</button>
+        <span>{total === 0 ? 0 : offset + 1}–{Math.min(offset + logs.length, total)} / {formatTokens(total)} calls</span>
+        <button
+          disabled={offset + logs.length >= total}
+          onClick={() => setOffset(offset + PAGE_SIZE)}
+          className="px-2 py-0.5 rounded border border-stone-700 disabled:opacity-30 hover:bg-stone-800"
+        >下一頁 →</button>
         <span>•</span>
         <span>Auto-refresh: {autoRefresh ? "10s" : "OFF"}</span>
       </div>
