@@ -206,7 +206,11 @@ export function collectSkillsUsage(days = 7, dir = DEFAULT_LOG_DIR) {
 function _usageCostUsd(model, usage) {
   if (!usage) return 0;
   if (typeof usage.cost === "number" && Number.isFinite(usage.cost)) return usage.cost;
-  return calcCostUsd({ prompt: usage.prompt_tokens || 0, completion: usage.completion_tokens || 0 }, getModelPricing(model));
+  return calcCostUsd({
+    prompt_tokens: usage.prompt_tokens || 0,
+    completion_tokens: usage.completion_tokens || 0,
+    cached_tokens: usage.cached_tokens ?? usage.prompt_tokens_details?.cached_tokens ?? 0,
+  }, getModelPricing(model));
 }
 
 /** 把同一 logical call 的所有 attempt usage 加總（retry / fallback 都是真實計費） */
@@ -470,10 +474,13 @@ export default async function llmLogsRoute(req, res) {
       // By model breakdown — 用實際服務的 model（fallback / vision 路由後以 response 為準）
       const byModel = {};
       for (const l of filtered) {
-        if (!byModel[l.model]) byModel[l.model] = { count: 0, tokens: 0, costUsd: 0, errors: 0, durationMs: 0 };
+        if (!byModel[l.model]) byModel[l.model] = { count: 0, ok: 0, tokens: 0, costUsd: 0, estimatedCostUsd: 0, errors: 0, durationMs: 0 };
         byModel[l.model].count++;
+        if (!l.error) byModel[l.model].ok++;
         byModel[l.model].tokens += (l.usage?.prompt_tokens || 0) + (l.usage?.completion_tokens || 0);
         byModel[l.model].costUsd += l.usage?.cost || 0;
+        // provider 沒回 cost（Z.ai coding plan）→ 牌價估算，UI 標 ~ 區別
+        if ((l.usage?.cost || 0) > 0 && l.usage?.provider_cost == null) byModel[l.model].estimatedCostUsd += l.usage.cost;
         byModel[l.model].errors += l.error ? 1 : 0;
         byModel[l.model].durationMs += l.durationMs || 0;
       }
@@ -481,10 +488,12 @@ export default async function llmLogsRoute(req, res) {
       // By agent breakdown
       const byAgent = {};
       for (const l of filtered) {
-        if (!byAgent[l.agentId]) byAgent[l.agentId] = { count: 0, tokens: 0, costUsd: 0, errors: 0 };
+        if (!byAgent[l.agentId]) byAgent[l.agentId] = { count: 0, ok: 0, tokens: 0, costUsd: 0, estimatedCostUsd: 0, errors: 0 };
         byAgent[l.agentId].count++;
+        if (!l.error) byAgent[l.agentId].ok++;
         byAgent[l.agentId].tokens += (l.usage?.prompt_tokens || 0) + (l.usage?.completion_tokens || 0);
         byAgent[l.agentId].costUsd += l.usage?.cost || 0;
+        if ((l.usage?.cost || 0) > 0 && l.usage?.provider_cost == null) byAgent[l.agentId].estimatedCostUsd += l.usage.cost;
         byAgent[l.agentId].errors += l.error ? 1 : 0;
       }
 

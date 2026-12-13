@@ -64,7 +64,7 @@ function _readPackageJsonName(dirPath) {
 function _loadPricing() {
   const now = Date.now();
   if (_pricingCache && now - _pricingCacheAt < CACHE_TTL_MS) return _pricingCache;
-  const map = new Map(); // key: model id (lowercase) → { input, output } USD per 1M tokens
+  const map = new Map(); // key: model id (lowercase) → { input, cached, output } USD per 1M tokens
   try {
     const cfg = JSON.parse(readFileSync(PROVIDERS_FILE, "utf-8"));
     for (const prov of Object.values(cfg.providers || {})) {
@@ -73,6 +73,9 @@ function _loadPricing() {
         const price = {
           input: Number(m.pricing.inputPerMillion ?? m.pricing.input ?? 0) || 0,
           output: Number(m.pricing.outputPerMillion ?? m.pricing.output ?? 0) || 0,
+          // 2026-12-13：cache read 價格（Z.ai 官方 5.1: input 1.4 / cached 0.26 / output 4.4）。
+          // 沒設 cached 就退回 input（寧可高估，不可低估）。
+          cached: Number(m.pricing.cachedInputPerMillion ?? m.pricing.cachedInput ?? m.pricing.cached ?? m.pricing.inputPerMillion ?? m.pricing.input ?? 0) || 0,
         };
         map.set(String(m.id).toLowerCase(), price);
         const short = String(m.id).split("/").pop().toLowerCase();
@@ -136,7 +139,7 @@ export function resolveRuName(cwd) {
 /**
  * Get pricing (USD per 1M tokens) for a model id.
  * @param {string} modelId e.g. "z-ai/glm-5.1" or "glm-5.1"
- * @returns {{input:number, output:number}|null}
+ * @returns {{input:number, cached:number, output:number}|null}
  */
 export function getModelPricing(modelId) {
   if (!modelId) return null;
@@ -147,7 +150,7 @@ export function getModelPricing(modelId) {
 /**
  * Calculate cost in USD from an OpenAI-style usage object.
  * @param {{prompt_tokens?:number, completion_tokens?:number}|null} usage
- * @param {{input:number, output:number}} pricing
+ * @param {{input:number, cached?:number, output:number}} pricing
  * @returns {number} cost USD (0 if unknown pricing)
  */
 export function calcCostUsd(usage, pricing) {
@@ -156,7 +159,15 @@ export function calcCostUsd(usage, pricing) {
   // LLM 原始 usage 是 {prompt_tokens, completion_tokens} — 之前只讀後者，估算路徑永遠 $0
   const inTok = usage.prompt_tokens ?? usage.prompt ?? 0;
   const outTok = usage.completion_tokens ?? usage.completion ?? 0;
-  return (inTok / 1_000_000) * pricing.input + (outTok / 1_000_000) * pricing.output;
+  // 2026-12-13：cache read 不能再用 input 全價算（GLM 5.1 cached 0.26 vs input 1.4）。
+  // 接受三種 cached 位置：usage.cached_tokens（_aggregateUsage 正規化）、
+  // usage.prompt_tokens_details.cached_tokens（原始 OpenAI/Z.ai）、usage.cached。
+  const cachedTok = usage.cached_tokens ?? usage.prompt_tokens_details?.cached_tokens ?? usage.cached ?? 0;
+  const uncachedTok = Math.max(0, inTok - cachedTok);
+  const cachedPrice = pricing.cached ?? pricing.input;
+  return (uncachedTok / 1_000_000) * pricing.input
+    + (cachedTok / 1_000_000) * cachedPrice
+    + (outTok / 1_000_000) * pricing.output;
 }
 
 /**

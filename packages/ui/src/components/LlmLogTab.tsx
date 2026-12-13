@@ -28,7 +28,7 @@ interface LlmLogItem {
   auditViolations: { tool: string; reason: string }[];
   auditNA: boolean;
   contentPreview: string;
-  usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number; cached_tokens?: number; cost?: number } | null;
+  usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number; cached_tokens?: number; cost?: number; provider_cost?: number | null } | null;
   error: string | null;
   caller: string | null;
 }
@@ -42,8 +42,8 @@ interface LlmLogSummary {
   totalCompletionTokens: number;
   totalCachedTokens?: number;
   totalCostUsd?: number;
-  byModel: Record<string, { count: number; tokens: number; costUsd?: number; errors: number; durationMs: number }>;
-  byAgent: Record<string, { count: number; tokens: number; costUsd?: number; errors: number }>;
+  byModel: Record<string, { count: number; ok?: number; tokens: number; costUsd?: number; estimatedCostUsd?: number; errors: number; durationMs: number }>;
+  byAgent: Record<string, { count: number; ok?: number; tokens: number; costUsd?: number; estimatedCostUsd?: number; errors: number }>;
   auditOk: number;
   auditFail: number;
   auditNA: number;
@@ -147,7 +147,9 @@ export default function LlmLogTab() {
           {summary && (
             <>
               <span className="px-2 py-0.5 rounded bg-blue-900/50 text-blue-300">
-                {summary.success + summary.errors} calls
+                <span title="每次 API 請求都算一次：包含 fallback 換模型、retry、429 失敗；不是唯一對話回合數">
+                  {summary.success + summary.errors} calls
+                </span>
               </span>
               <span className="px-2 py-0.5 rounded bg-emerald-900/50 text-emerald-300">
                 ✅ {summary.success}
@@ -211,9 +213,13 @@ export default function LlmLogTab() {
           {Object.entries(summary.byModel).map(([model, info]) => (
             <span key={model} className="flex items-center gap-1">
               <span className="text-stone-300">{model}</span>
-              <span className="text-stone-500">×{info.count}</span>
+              <span className="text-stone-500">×{info.count}{info.errors > 0 ? ` (${info.ok ?? info.count - info.errors} ok / ${info.errors} err)` : ""}</span>
               {info.tokens > 0 && <span className="text-purple-400">{formatTokens(info.tokens)} tok</span>}
-              {(info.costUsd || 0) > 0 && <span className="text-lime-400">{formatCost(info.costUsd)}</span>}
+              {(info.costUsd || 0) > 0 && (
+                <span className="text-lime-400" title={(info.estimatedCostUsd || 0) > 0 ? "部分是牌價估算（provider 未回傳成本）" : "provider 實際計費"}>
+                  {(info.estimatedCostUsd || 0) > 0 ? "~" : ""}{formatCost(info.costUsd)}
+                </span>
+              )}
               {info.errors > 0 && <span className="text-red-400">❌{info.errors}</span>}
             </span>
           ))}
@@ -360,7 +366,12 @@ export default function LlmLogTab() {
                     </div>
                     <div>Completion: {selectedLog.usage.completion_tokens?.toLocaleString()}</div>
                     <div className="text-purple-300 font-semibold">Total: {selectedLog.usage.total_tokens?.toLocaleString()}</div>
-                    <div className="text-lime-300 font-semibold">Cost: {formatCost(selectedLog.usage.cost)}</div>
+                    <div className="text-lime-300 font-semibold">
+                      Cost: {formatCost(selectedLog.usage.cost)}
+                      {selectedLog.usage.provider_cost == null && (selectedLog.usage.cost || 0) > 0 && (
+                        <span className="text-stone-500 text-[10px] font-normal"> （牌價估算）</span>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
