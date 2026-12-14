@@ -40,7 +40,7 @@ const __dirname = dirname(__filename);
 import { callLLMWithRetry, sanitizeContent, isMeaningfulContent, fetchStreamWithRetry, markModelThrottled, isModelThrottled } from "./llm-utils.mjs";
 import { smartTruncateToolResult, truncateToolResultsInMessages, limitHistoryTurns, estimateTokens } from "./context-truncation.mjs";
 import { compactIfNeeded, estimateMessageTokens, shouldCompact } from "./context-compaction.mjs";
-import { messagesForModel, isVisionModel, hasImages, extractImageMarkers, buildImageAttachmentMessage, resolveVisionLlmConfig, visionAvailable } from "./vision-content.mjs";
+import { messagesForModel, isVisionModel, hasImages, extractImageMarkers, buildImageAttachmentMessage, resolveVisionLlmConfig, visionAvailable, degradeUsedImages } from "./vision-content.mjs";
 import { startAgentLog } from "./agent-exec-logger.mjs";
 import { createPaawProject } from "./paaw-project.mjs";
 import { PaawSnapshot } from "./paaw-snapshot.mjs";
@@ -1116,6 +1116,9 @@ export async function runAgentLoop(config) {
     }
 
     // Call LLM (with context window trimming - smart head+tail + history limit)
+    // 2026-12-14：系統附圖（screenshot）只給一輪看 — 已用過的就降級成文字，
+    // 否則一張圖永久留在 history → 之後每輪都 vision 路由（選 deepseek 卻跑 glm）+ prompt 暴漲
+    degradeUsedImages(messages);
     const trimmedMessages = trimMessagesToFit(messages, llm.contextWindow || DEFAULT_CONTEXT_WINDOW);
     // ── Vision 路由(2026-08-30 Phase 3):歷史含圖 + active model 非 vision + visionModel 可用 → 本輪換 vision model ──
     // 每輪重算(compaction 收掉圖 → 自動換回原 model);429 fallback 鏈照舊走原鏈(佔位保護接手)
@@ -1325,7 +1328,8 @@ export async function runAgentLoop(config) {
           _pushToolMsg = _cleanText;
           _imageMsg = buildImageAttachmentMessage(
             _imgPaths,
-            "📸 [系統附圖] 這是 browser_screenshot 拍的目前畫面(系統自動附上,非使用者輸入)- 請基於畫面內容做視覺驗證"
+            "📸 [系統附圖] 這是 browser_screenshot 拍的目前畫面(系統自動附上,非使用者輸入)- 請基於畫面內容做視覺驗證",
+            { ephemeral: true }
           );
           console.log(`[Agent Loop] 👁 vision attach: ${_imgPaths.length} image(s) from ${_toolName}`);
         } else {
@@ -1627,6 +1631,8 @@ export async function runAgentLoopStream(config, res) {
     }
 
     // Call LLM with fallback chain on 429/rate-limit (with context window trimming)
+    // 2026-12-14：同 runAgentLoop — 已用過的系統附圖降級成文字（避免每輪 vision 路由 + 重送 base64）
+    degradeUsedImages(messages);
     const trimmedMessages = trimMessagesToFit(messages, llm.contextWindow || DEFAULT_CONTEXT_WINDOW);
     let response;
     // ── Vision 路由(2026-08-30 Phase 3):同 runAgentLoop - 歷史含圖 → 本輪換 vision model ──
@@ -1851,7 +1857,8 @@ export async function runAgentLoopStream(config, res) {
           _pushToolMsg2 = _cleanText2;
           _imageMsg2 = buildImageAttachmentMessage(
             _imgPaths2,
-            "📸 [系統附圖] 這是 browser_screenshot 拍的目前畫面(系統自動附上,非使用者輸入)- 請基於畫面內容做視覺驗證"
+            "📸 [系統附圖] 這是 browser_screenshot 拍的目前畫面(系統自動附上,非使用者輸入)- 請基於畫面內容做視覺驗證",
+            { ephemeral: true }
           );
           console.log(`[Agent Loop Stream] 👁 vision attach: ${_imgPaths2.length} image(s) from ${_toolName2}`);
         } else {

@@ -179,7 +179,7 @@ export function imageFileToDataUrl(absPath, maxBytes = MAX_IMAGE_BYTES) {
  * label 是給模型看的文字說明（標明這是系統附圖，不是使用者說的話）。
  * Phase 4：maxImages（預設 4）— 超過丟最舊的，label 加省略註記（防失控 tool 批次灌爆 context）。
  */
-export function buildImageAttachmentMessage(absPaths, label = "📸 [系統附圖]", { maxImages = 4 } = {}) {
+export function buildImageAttachmentMessage(absPaths, label = "📸 [系統附圖]", { maxImages = 4, ephemeral = false } = {}) {
   let paths = (absPaths || []).filter(Boolean);
   let note = "";
   if (paths.length > maxImages) {
@@ -194,7 +194,30 @@ export function buildImageAttachmentMessage(absPaths, label = "📸 [系統附�
     if (du) { parts.push({ type: "image_url", image_url: { url: du } }); n++; }
   }
   if (n === 0) return null;
-  return { role: "user", content: parts };
+  // 2026-12-14：ephemeral = 系統附圖（browser_screenshot）只能看一輪，用完就降級成文字佔位
+  return { role: "user", content: parts, ...(ephemeral ? { _ephemeralImage: true } : {}) };
+}
+
+/**
+ * 2026-12-14：把「已用過」的系統附圖降級成文字。
+ * 問題：agent 每拍一張 screenshot 就 append 一個 image_url message，永久留在 history
+ *   → hasImages(messages) 之後每一輪都 true → 每輪都 vision 路由（選 deepseek 卻一直跑 glm）
+ *   → 而且 base64 圖每輪重送，prompt 暴漲（實測一輪 147k tokens）。
+ * 策略：每張系統附圖只給「下一次」LLM 呼叫看，之後變成 [先前附圖已省略]。
+ * @returns {number} 本次降級的圖片訊息數
+ */
+export function degradeUsedImages(messages) {
+  let n = 0;
+  for (const m of messages || []) {
+    if (!m || !m._ephemeralImage || !Array.isArray(m.content)) continue;
+    if (m._imageUsed) {
+      m.content = m.content.map(p => (p?.type === "image_url" ? { type: "text", text: "[先前附圖已省略]" } : p));
+      n++;
+    } else {
+      m._imageUsed = true; // 下一次呼叫還看得到，再一次就降級
+    }
+  }
+  return n;
 }
 
 /**
