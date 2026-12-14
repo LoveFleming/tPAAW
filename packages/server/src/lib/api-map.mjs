@@ -91,11 +91,16 @@ export async function generateApiMap({ projRoot, dataHome, paawWriteFile, callLL
   if (!Array.isArray(apis) || apis.length === 0) throw new Error("API Map 解析失敗（非 JSON array）");
   const clean = normalizeApiFeatures(apis);
   if (!clean.length) throw new Error("API Map 無有效 entry");
+  // 2026-12-14 Fleming：重跑 api-map 會把 tests 洗成空（LLM schema 是 "tests": []）
+  // → Release Manager unit 全 ✗。落庫前用 test-code-map join 回來 + 沿用舊 apiId。
+  const { prepareApiFeaturesForSave } = await import("./api-tests-link.mjs");
+  const prepared = await prepareApiFeaturesForSave(projRoot, clean);
+  const finalApis = prepared.apis;
   const now = new Date().toISOString();
-  saveApiFeatures(projRoot, clean);
-  writeDoc(projRoot, "fileApiMap", { files: buildFileApiMap(clean), updatedAt: now });
-  if (paawWriteFile) { try { await paawWriteFile("api-map.json", JSON.stringify(clean, null, 2)); } catch {} }
-  return { apis: clean, stats: tsStats };
+  saveApiFeatures(projRoot, finalApis);
+  writeDoc(projRoot, "fileApiMap", { files: buildFileApiMap(finalApis), updatedAt: now });
+  if (paawWriteFile) { try { await paawWriteFile("api-map.json", JSON.stringify(finalApis, null, 2)); } catch {} }
+  return { apis: finalApis, stats: tsStats, testsLinked: prepared.linked, idsReused: prepared.reusedIds };
 }
 
 // （formatForAI 由呼叫者注入 tree-sitter-parser 的實作）

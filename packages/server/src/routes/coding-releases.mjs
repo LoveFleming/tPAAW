@@ -773,6 +773,19 @@ export default async function releaseRoutes(req, res, next) {
     };
   };
 
+  // ── POST relink-api-tests — 重跑 api-map 後 unit 全 ✗ 的一鍵修復（2026-12-14）──
+  // 不重跑 LLM，直接把 test-code-map 的測試檔 join 回 coding.db api_features.tests。
+  if (url === "/api/coding-releases/relink-api-tests" && method === "POST") {
+    if (!projectPath || !existsSync(projectPath)) return res.status(400).json({ error: "path required" }); // nosemgrep: detect-non-literal-fs-filename — local-first
+    try {
+      const { relinkApiTests } = await import("../lib/api-tests-link.mjs");
+      const r = await relinkApiTests(projectPath);
+      return res.json({ ok: true, ...r });
+    } catch (e) {
+      return res.status(500).json({ error: "relink failed", detail: e.message });
+    }
+  }
+
   // ── GET api-status — 前後端 API 清點 + 測試狀態 + baseline 後變更（2026-11-03 Fleming：Release Manager 一鍵看現狀）──
   if (url === "/api/coding-releases/api-status" && method === "GET") {
     if (!projectPath || !existsSync(projectPath)) return res.status(400).json({ error: "path required" }); // nosemgrep: detect-non-literal-fs-filename — local-first

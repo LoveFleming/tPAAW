@@ -144,6 +144,21 @@ export default function ReleaseManagerPanel({ rootPath, theme: tk, onOpenEMDashb
     finally { setEvApiBusy(false); }
   };
 
+  // 2026-12-14 Fleming：重跑 api-map 後 unit 全 ✗ 的一鍵修復 — 不重跑 LLM，用 test-code-map 重連
+  const [relinkBusy, setRelinkBusy] = useState(false);
+  const relinkTests = async () => {
+    if (!rootPath || relinkBusy) return;
+    setRelinkBusy(true);
+    try {
+      const r = await fetch(`${API_BASE}/api/coding-releases/relink-api-tests?path=${encodeURIComponent(rootPath)}`, { method: "POST" }).then(r => r.json());
+      if (r.ok) {
+        setToast({ ok: true, text: `🔗 已重連：${r.withTests}/${r.apis} API 有測試（補 ${r.filled} 筆，來源 ${r.source || "—"}）` });
+        await loadEvApi();
+      } else setToast({ ok: false, text: String(r.error || r.detail || "failed") });
+    } catch (e: any) { setToast({ ok: false, text: e.message }); }
+    finally { setRelinkBusy(false); }
+  };
+
   // 2026-11-21 Fleming：Release Info 卡 — RR 下拉選單（預設最近一次 release/draft）+ ↻ refresh + 重新產生
   const [rrOptions, setRrOptions] = useState<any[]>([]);   // 全部 RR（最新在前）
   const [selRR, setSelRR] = useState<string>("");          // 選中的 RR id
@@ -703,6 +718,10 @@ export default function ReleaseManagerPanel({ rootPath, theme: tk, onOpenEMDashb
                         <div className="border-t px-3 py-2" style={{ borderColor: tk.borderLight }} data-testid="rm-evidence-matrix">
                           <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
                             <span className="text-[11px] font-bold text-stone-700">⚖️ {t("rm.ev.title")}</span>
+                            <button onClick={relinkTests} disabled={relinkBusy} title="重跑 API Map 後 unit 全 ✗ 的修復：不重跑 LLM，用 test-code-map 把測試重連回 API"
+                              className="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 hover:bg-stone-200 text-stone-600 font-bold disabled:opacity-50" data-testid="rm-relink-tests">
+                              {relinkBusy ? "⏳" : "🔗"} 重連測試
+                            </button>
                             <span className="ml-auto flex gap-1.5 text-[10px] font-mono">
                               <span className="px-1.5 py-0.5 rounded bg-stone-100 text-stone-700 font-bold">API {evApi.summary.changedApis}</span>
                               <span className="px-1.5 py-0.5 rounded bg-green-50 text-green-700 font-bold" title={evApi.summary.testRun ? `${evApi.summary.testRun.id || ""} ${evApi.summary.testRun.status || ""} @ ${String(evApi.summary.testRun.at || "").slice(0, 16)}` : "無 test run 紀錄"}>🧪 {evApi.summary.testRun ? `${evApi.summary.testRun.passed ?? "?"}${evApi.summary.testRun.failed ? `/${evApi.summary.testRun.failed}✗` : ""}` : "—"} · Files ✓{evApi.summary.withTests}</span>

@@ -281,15 +281,19 @@ export async function mergeAndSaveApiMap(root, paaw, rawEntries) {
   const { todayStamp } = await import("./feature-registry.mjs");
   const prefix = `A${todayStamp()}-`;
   const clean = normalizeApiMapEntries(rawEntries, prefix);
+  // 2026-12-14：沿用舊 apiId + 用 test-code-map 補回 tests（重跑不再把 unit 洗成 ✗）
+  const { prepareApiFeaturesForSave } = await import("./api-tests-link.mjs");
+  const prepared = await prepareApiFeaturesForSave(root, clean);
+  const finalApis = prepared.apis;
   const { saveApiFeatures, buildFileApiMap } = await import("./coding-db/api-features.repo.mjs");
   const { writeDoc } = await import("./coding-db/docs.repo.mjs");
   const now = new Date().toISOString();
-  saveApiFeatures(root, clean);
-  writeDoc(root, "fileApiMap", { files: buildFileApiMap(clean), updatedAt: now });
-  const json = JSON.stringify(clean, null, 2);
+  saveApiFeatures(root, finalApis);
+  writeDoc(root, "fileApiMap", { files: buildFileApiMap(finalApis), updatedAt: now });
+  const json = JSON.stringify(finalApis, null, 2);
   if (paaw) await paaw.writeFile("api-map.json", json);
   else writeFileSync(join(root, ".paaw", "api-map.json"), json);
-  return clean;
+  return finalApis;
 }
 
 /**

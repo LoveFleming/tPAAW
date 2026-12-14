@@ -1468,11 +1468,16 @@ export default async function projectRoute(req, res) {
                   });
                 }
                 if (!clean.length) throw new Error("API Map 無有效 entry");
+                // 2026-12-14 Fleming：LLM schema 把 tests 固定成 []，全量替換 → 重跑就讓 unit 全 ✗。
+                // 落庫前用 test-code-map join 回 tests，並沿用舊 apiId（entry 對 entry）。
+                const { prepareApiFeaturesForSave } = await import("../lib/api-tests-link.mjs");
+                const prepared = await prepareApiFeaturesForSave(root, clean);
+                const finalApis = prepared.apis;
                 const { saveApiFeatures, buildFileApiMap } = await import("../lib/coding-db/api-features.repo.mjs");
-                saveApiFeatures(root, clean);
-                writeDoc(root, "fileApiMap", { files: buildFileApiMap(clean), updatedAt: now });
-                await paaw.writeFile("api-map.json", JSON.stringify(clean, null, 2));
-                cuLog(step.id, `Saved ${clean.length} API features + file→API reverse index`);
+                saveApiFeatures(root, finalApis);
+                writeDoc(root, "fileApiMap", { files: buildFileApiMap(finalApis), updatedAt: now });
+                await paaw.writeFile("api-map.json", JSON.stringify(finalApis, null, 2));
+                cuLog(step.id, `Saved ${finalApis.length} API features + file→API reverse index（tests linked ${prepared.linked}, ids reused ${prepared.reusedIds}）`);
               } catch (apiErr) {
                 cuLog(step.id, `api-map failed: ${apiErr.message}`);
                 sendEvent("step_error", { step: step.id, name: step.name, error: apiErr.message });
