@@ -2254,5 +2254,11 @@
   "companion.tellMe": "伝えたいこと",
   "companion.prefPlaceholder": "何か知っておいてほしいことは？",
   "companion.cancel": "キャンセル",
-  "companion.send": "送信"
+  "companion.send": "送信",
+  "companion.chat": "ちょっとおしゃべり",
+  "companion.joke": "笑い話をどうぞ",
+  "companion.perspective": "別の視点で",
+  "companion.sayPlaceholder": "伝えたいこと…",
+  "companion.scenePrev": "前の風景",
+  "companion.sceneNext": "次の風景"
 }

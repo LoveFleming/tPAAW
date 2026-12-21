@@ -2254,5 +2254,11 @@
   "companion.tellMe": "Tell you something",
   "companion.prefPlaceholder": "Anything you'd like me to know?",
   "companion.cancel": "Cancel",
-  "companion.send": "Send"
+  "companion.send": "Send",
+  "companion.chat": "Chat with me",
+  "companion.joke": "Tell me a joke",
+  "companion.perspective": "Another angle",
+  "companion.sayPlaceholder": "Want to tell you…",
+  "companion.scenePrev": "Previous scene",
+  "companion.sceneNext": "Next scene"
 }

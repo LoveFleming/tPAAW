@@ -2254,5 +2254,11 @@
   "companion.tellMe": "想跟你說",
   "companion.prefPlaceholder": "有什麼想讓我知道的嗎？",
   "companion.cancel": "取消",
-  "companion.send": "送出"
+  "companion.send": "送出",
+  "companion.chat": "陪我聊一下",
+  "companion.joke": "講個笑話",
+  "companion.perspective": "換個角度想想",
+  "companion.sayPlaceholder": "想跟你說…",
+  "companion.scenePrev": "上一張風景",
+  "companion.sceneNext": "下一張風景"
 }

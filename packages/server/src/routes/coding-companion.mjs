@@ -210,6 +210,59 @@ export default async function companionRoute(req, res) {
     return json(200, { action: "speak", id, message: parsed.message });
   }
 
+  // ── POST /api/coding/companion/chat — 手動聊天（三入口 + 底部輸入；必回，不允許沉默）──
+  if (url === "/api/coding/companion/chat" && method === "POST") {
+    const body = await readJson();
+    if (!body?.crewId) return json(400, { error: "Missing crewId" });
+    let crewId;
+    try { crewId = sanitizeId(String(body.crewId)); } catch { return json(400, { error: "Bad crewId" }); }
+    const kind = ["chat", "joke", "perspective"].includes(body.kind) ? body.kind : "chat";
+    const message = String(body.message || "").trim().slice(0, 500);
+
+    const crew = await loadCrew(crewId);
+    if (!crew) return json(404, { error: "Crew not found", crewId });
+
+    const mem = await loadMemory();
+    const context = buildContextBlock({
+      crew,
+      cwd: body.cwd ? String(body.cwd).slice(0, 300) : null,
+      recentChat: Array.isArray(body.recentChat) ? body.recentChat.slice(-6) : [],
+      locale: body.locale ? String(body.locale).slice(0, 10) : null,
+      mem,
+    });
+
+    const kindPrompt = kind === "joke"
+      ? "使用者想聽你講個笑話。請分享一個輕鬆、符合你個性的笑話或幽默小故事。"
+      : kind === "perspective"
+        ? "使用者想聽你「換個角度想想」。請針對最近的工作或對話，提出一個不同的切入觀點。"
+        : "使用者想跟你聊兩句。請自然回應。";
+
+    const result = await callProjectLLM({
+      messages: [
+        { role: "system", content: buildSystemPrompt(crew) },
+        { role: "user", content: `${context}\n\n${kindPrompt}${message ? `\n使用者說：「${message}」` : ""}\n\n請直接回應（這是手動對話，不要選擇沉默）。只輸出 JSON：{\"action\":\"speak\",\"message\":\"…\"}` },
+      ],
+      temperature: 0.9,
+      maxTokens: 500,
+      thinking: "off",
+      disableThinking: true,
+    }, { caller: "companion", agentId: "companion", maxRetries: 1, timeoutMs: 45_000 });
+
+    let parsed = parseCompanionJson(result?.content);
+    if (parsed.action !== "speak") {
+      // 手動對話宽松：LLM 沒包 JSON 但有輸出 → 直接當回覆（不讓使用者拿到空手）
+      const raw = String(result?.content || "").trim().slice(0, 200);
+      if (raw) parsed = { action: "speak", message: raw };
+    }
+    if (parsed.action !== "speak") return json(502, { error: "Companion empty reply" });
+
+    const id = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+    mem.messages.push({ id, agentId: crewId, message: parsed.message, reaction: null, feedback: message || null, kind, createdAt: new Date().toISOString() });
+    if (mem.messages.length > MAX_MESSAGES) mem.messages = mem.messages.slice(-MAX_MESSAGES);
+    await saveMemory(mem);
+    return json(200, { action: "speak", id, message: parsed.message });
+  }
+
   // ── POST /api/coding/companion/feedback ──
   if (url === "/api/coding/companion/feedback" && method === "POST") {
     const body = await readJson();

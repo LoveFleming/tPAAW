@@ -3082,8 +3082,10 @@ const sendChat = useCallback(async () => {
               const hasProject = !!rootPath;
               const isCrewActive = activeMainTab?.type === "ai-crew" && activeMainTab?.crewId === activeCrew;
               return (
-              <div key={activeCrew} className="absolute inset-0 flex flex-col min-w-0 bg-white"
+              // 2026-12-21 Fleming：companion panel 整個靠右 → root 改橫列，header（含 ModelSelector）只跨左欄（對稱）
+              <div key={activeCrew} className="absolute inset-0 flex min-w-0 bg-white"
                 style={{ visibility: isCrewActive ? "visible" : "hidden", zIndex: isCrewActive ? 1 : 0, pointerEvents: isCrewActive ? "auto" : "none" }}>
+                <div className="flex-1 flex flex-col min-h-0 min-w-0">
                 {/* Profile header */}
                 <div className="shrink-0 px-4 py-3 relative" style={{ borderBottom: `1px solid ${tk.borderLight}`, background: `linear-gradient(135deg, ${tk.accent}11 0%, ${tk.accentBg} 100%)` }}>
                   <div className="flex items-center gap-3">
@@ -3405,7 +3407,8 @@ const sendChat = useCallback(async () => {
                   </div>
                 </div>
                 </div>
-                {/* 🧑‍🤝‍🧑 AI Companion Panel（2026-12-21 spec v2）— 最右側陪伴欄：active agent 大照 + LLM 動態陪伴訊息 */}
+                </div>
+                {/* 🧑‍🤝‍🧑 AI Companion Panel（2026-12-21 spec v3）— 整個靠右、全高：頭像+泡泡+三入口+風景窗+輸入框 */}
                 <AICompanionPanel
                   crewId={activeCrew}
                   agentKey={activeCrew}

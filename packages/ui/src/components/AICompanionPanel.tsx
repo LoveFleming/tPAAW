@@ -1,30 +1,34 @@
 /**
- * AICompanionPanel — AI 夥伴陪伴區（2026-12-21 Fleming spec v2）
+ * AICompanionPanel — AI 夥伴陪伴區（2026-12-21 Fleming spec v3：PAAW-Companion.html 版型）
  *
- * 「好朋友不需要一直說話，知道他在身邊就很好。」
+ * 由上到下：
+ * - 圓形置中照片（clamp(88px, 14vh, 116px)，切 agent 淡入；優先 Active Agent 原圖）
+ * - 暖米色對話泡泡（朝上尖角；無訊息 = 整組隱藏）+ 回饋列 ❤/☺/👎/💬（💬 聚焦底部輸入）
+ * - 三個輕量入口：陪我聊一下 / 講個笑話 / 換個角度想想（直接交給夥伴 LLM，不進 Coding Agent）
+ * - 風景窗（3 張內嵌 base64，手動切換、記住選擇、不觸發模型）
+ * - 底部「想跟你說…」輸入框（Enter 送出 / Shift+Enter 換行 / IME 組字保護）
  *
- * - 右側欄：active agent 大照片（4:5）+ 偶爾出現的 LLM 動態陪伴訊息（禁止罐頭 pool）
- * - 訊息 30~60 秒自動淡出；♡/☺/👎/💬 輕量回饋；💬 原地展開偏好輸入
- * - 全域 cooldown（跨 agent 共用）、背景 tab 不觸發、使用者打字中不觸發、reduced-motion 友善
- * - 零 LLM 失敗 fallback：失敗/沉默 = 安靜
- * - Typography 鐵律：陪伴訊息與 chat 內文同款（text-sm leading-relaxed，14px）— 不另立字體系統
+ * v3 變更（Fleming 2026-12-21 22:30）：
+ * - 移除標題列 + 齒輪 + 設定頁；只留低調收合鈕（沿用 workspace 收合入口）
+ * - 版型改為附檔 HTML 的比例；泡泡文字仍吃 Chat Message 內文 token（text-sm leading-relaxed）
  */
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import API_BASE from "../api";
 import { useI18n } from "../i18n";
+import { SCENES } from "./companionScenes";
 
 // ── localStorage keys（全域共用：cooldown 跨 agent）──
 const LS_SETTINGS = "paaw.companion.settings";
 const LS_STATE = "paaw.companion.state";
-const MIN_W = 220, MAX_W = 320, DEF_W = 260;
+const LS_SCENE = "paaw.companion.scene";
+const MIN_W = 220, MAX_W = 340, DEF_W = 300;
 
-type Freq = "low" | "normal";
-interface CompSettings { showPhoto: boolean; messages: boolean; frequency: Freq; focusMode: boolean; width: number; collapsed: boolean; }
+interface CompSettings { width: number; collapsed: boolean; }
 interface CompState { lastTrigger: number; nextAt: number; }
 interface Bubble { id: string; message: string; }
 
-const DEFAULT_SETTINGS: CompSettings = { showPhoto: true, messages: true, frequency: "normal", focusMode: false, width: DEF_W, collapsed: false };
+const DEFAULT_SETTINGS: CompSettings = { width: DEF_W, collapsed: false };
 
 function loadJson<T>(key: string, fallback: T): T {
   try { const v = JSON.parse(localStorage.getItem(key) || ""); return { ...fallback, ...v }; } catch { return fallback; }
@@ -34,49 +38,61 @@ function saveJson(key: string, v: unknown) { try { localStorage.setItem(key, JSO
 const prefersReducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
+const BUBBLE_BG = "#fcf6ed";
+const BUBBLE_BORDER = "#e8daca";
+
 interface Props {
-  crewId: string;            // e.g. "coding.developer"
-  agentKey: string;          // 穩定的 active agent 識別（切換 → 照片淡入 + 丟棄舊生成）
-  avatarUrl?: string | null; // 既有 crew profile photo（原圖）
+  crewId: string;
+  agentKey: string;
+  avatarUrl?: string | null;
   fallbackEmoji?: string;
   accent: string;
   borderLight: string;
   bgMuted?: string;
-  onRecentChat?: () => { role: "user" | "assistant"; text: string }[]; // 最近對話摘要（截斷由 server 做）
-  viewportOk?: boolean;      // 外層空間不足（< 1280px）→ 強制收合成 rail
+  onRecentChat?: () => { role: "user" | "assistant"; text: string }[];
+  viewportOk?: boolean;
 }
 
 export default function AICompanionPanel({
   crewId, agentKey, avatarUrl, fallbackEmoji = "🤖", accent, borderLight, bgMuted, onRecentChat, viewportOk = true,
 }: Props) {
   const { t: tt, locale } = useI18n();
-  const [settings, setSettings] = useState<CompSettings>(() => loadJson(LS_SETTINGS, DEFAULT_SETTINGS));
+  const [settings, setSettings] = useState<CompSettings>(() => {
+    // 舊版 settings 有已移除欄位 — loadJson merge 只取需要的大小事項
+    const v = loadJson(LS_SETTINGS, DEFAULT_SETTINGS);
+    return { width: Math.max(MIN_W, Math.min(MAX_W, v.width || DEF_W)), collapsed: !!v.collapsed };
+  });
   const [bubble, setBubble] = useState<Bubble | null>(null);
   const [reaction, setReaction] = useState<"like" | "funny" | "dislike" | null>(null);
-  const [prefOpen, setPrefOpen] = useState(false);
-  const [prefText, setPrefText] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [inputText, setInputText] = useState("");
+  const [busy, setBusy] = useState(false); // 手動聊天中（失敗保留輸入可重試）
   const [photoKey, setPhotoKey] = useState(agentKey);
   const [photoUrl, setPhotoUrl] = useState(avatarUrl);
-  const [memView, setMemView] = useState<{ messages: { id: string; message: string; reaction: string | null; createdAt: string }[]; prefs: { text: string }[] } | null>(null);
+  const [sceneIdx, setSceneIdx] = useState<number>(() => {
+    try { const n = Number(localStorage.getItem(LS_SCENE)); return Number.isInteger(n) && n >= 0 && n < SCENES.length ? n : 0; } catch { return 0; }
+  });
   const hideTimerRef = useRef<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const hoverRef = useRef(false);
   const composingRef = useRef(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const feedbackTargetRef = useRef<string | null>(null); // 💬 按下 → 下一則輸入是對這句話的偏好補充
   const agentKeyRef = useRef(agentKey);
-  const recentChatRef = useRef(onRecentChat); // 用 ref 取最新對話，避免 prop 身分變動重置觸發 timer
+  const recentChatRef = useRef(onRecentChat);
   recentChatRef.current = onRecentChat;
 
   const collapsed = settings.collapsed || !viewportOk;
 
   useEffect(() => { saveJson(LS_SETTINGS, settings); }, [settings]);
+  useEffect(() => { try { localStorage.setItem(LS_SCENE, String(sceneIdx)); } catch {} }, [sceneIdx]);
 
-  // 切 agent：照片 200ms 淡入（key 重掛）、丟棄舊 agent 的生成結果
+  // 切 agent：照片 200ms 淡入、丟棄舊 agent 的生成結果
   useEffect(() => {
     if (agentKey !== agentKeyRef.current) {
       agentKeyRef.current = agentKey;
       abortRef.current?.abort();
-      setBubble(null); setReaction(null); setPrefOpen(false); setMenuOpen(false); setMemView(null);
+      setBubble(null); setReaction(null);
+      feedbackTargetRef.current = null;
       setPhotoUrl(avatarUrl);
       setPhotoKey(agentKey + "|" + Date.now().toString(36));
     } else if (avatarUrl !== photoUrl && agentKey === agentKeyRef.current) {
@@ -84,79 +100,103 @@ export default function AICompanionPanel({
     }
   }, [agentKey, avatarUrl]);
 
-  // ── 訊息自動消失（hover / 回饋輸入中暫停）──
+  // ── 主動訊息自動消失（hover 暫停；手動聊天的泡泡不計時消失）──
   const scheduleHide = useCallback((id: string, ms: number) => {
     if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
     hideTimerRef.current = window.setTimeout(() => {
-      if (hoverRef.current || prefOpen) { scheduleHide(id, 10_000); return; }
+      if (hoverRef.current) { scheduleHide(id, 10_000); return; }
       setBubble(b => (b?.id === id ? null : b));
     }, ms);
-  }, [prefOpen]);
+  }, []);
 
-  // ── 顯示泡泡 ──
-  const showBubble = useCallback((id: string, message: string) => {
+  const showBubble = useCallback((id: string, message: string, autoHideMs?: number) => {
     setBubble({ id, message });
     setReaction(null);
-    const dur = 30_000 + Math.floor(Math.random() * 30_000); // 30~60s
-    scheduleHide(id, prefersReducedMotion() ? dur : dur);
+    if (autoHideMs) scheduleHide(id, autoHideMs);
   }, [scheduleHide]);
 
-  // ── 觸發：每 60s 檢查一次；nextAt 到了且條件允許才生成 ──
+  // ── 主動觸發：每 60s 檢查；cooldown normal 45~90min ──
   useEffect(() => {
     const tick = async () => {
-      if (document.hidden) return;                                     // 背景 tab 不觸發、不補送
-      if (!settings.messages || settings.focusMode) return;
+      if (document.hidden) return;
       const st: CompState = loadJson(LS_STATE, { lastTrigger: 0, nextAt: 0 });
       if (Date.now() < st.nextAt) return;
       const el = document.activeElement as HTMLElement | null;
-      if (el && (el.tagName === "TEXTAREA" || el.tagName === "INPUT" || el.isContentEditable)) return; // 打字中不打擾
-      // 本次機會用掉（silence 不 retry — spec §6）
-      const base = settings.frequency === "low" ? 5400_000 : 2700_000; // low: 90~150min / normal: 45~90min
-      const next = Date.now() + Math.round(base * (1 + Math.random()));
-      saveJson(LS_STATE, { lastTrigger: Date.now(), nextAt: next });
-
-      const ac = new AbortController();
-      abortRef.current?.abort();
-      abortRef.current = ac;
-      const firedAgent = agentKeyRef.current;
-      try {
-        const res = await fetch(`${API_BASE}/api/coding/companion/generate`, {
-          method: "POST", headers: { "Content-Type": "application/json" }, signal: ac.signal,
-          body: JSON.stringify({ crewId, cwd: undefined, locale, recentChat: recentChatRef.current?.() ?? [] }),
-        });
-        if (!res.ok) return;                        // LLM 失敗 → 安靜略過
-        const data = await res.json();
-        if (ac.signal.aborted || agentKeyRef.current !== firedAgent) return; // 切 agent 丟棄舊結果
-        if (data?.action === "speak" && data.id) showBubble(data.id, String(data.message));
-      } catch { /* 安靜 */ }
+      if (el && (el.tagName === "TEXTAREA" || el.tagName === "INPUT" || el.isContentEditable)) return;
+      const base = 2700_000;
+      saveJson(LS_STATE, { lastTrigger: Date.now(), nextAt: Date.now() + Math.round(base * (1 + Math.random())) });
+      await runCompanion("/api/coding/companion/generate", {});
     };
     const iv = window.setInterval(tick, 60_000);
-    const onVis = () => { if (!document.hidden) tick(); }; // 回前景只做檢查（nextAt 沒到就不會送）
+    const onVis = () => { if (!document.hidden) tick(); };
     document.addEventListener("visibilitychange", onVis);
     return () => { window.clearInterval(iv); document.removeEventListener("visibilitychange", onVis); };
-  }, [settings.messages, settings.focusMode, settings.frequency, crewId, locale, showBubble]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [crewId, locale]);
+
+  // ── 共用 LLM 呼叫（generate = 可沉默；chat = 必回）──
+  const runCompanion = useCallback(async (path: string, bodyExtra: Record<string, unknown>, opts?: { manual?: boolean }) => {
+    const ac = new AbortController();
+    abortRef.current?.abort();
+    abortRef.current = ac;
+    const firedAgent = agentKeyRef.current;
+    if (opts?.manual) setBusy(true);
+    try {
+      const res = await fetch(`${API_BASE}${path}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: ac.signal,
+        body: JSON.stringify({ crewId, locale, recentChat: recentChatRef.current?.() ?? [], ...bodyExtra }),
+      });
+      if (!res.ok) return null; // 失敗 → 安靜（手動：保留輸入可重試）
+      const data = await res.json();
+      if (ac.signal.aborted || agentKeyRef.current !== firedAgent) return null;
+      if (data?.id && typeof data.message === "string") {
+        showBubble(data.id, data.message, opts?.manual ? undefined : 30_000 + Math.floor(Math.random() * 30_000));
+        return data;
+      }
+      return null;
+    } catch { return null; } finally { if (opts?.manual) setBusy(false); }
+  }, [crewId, locale, showBubble]);
 
   // ── 回饋 ──
   const sendReaction = async (r: "like" | "funny" | "dislike") => {
-    const next = reaction === r ? null : r; // 再點一次 = 取消
+    const next = reaction === r ? null : r;
     setReaction(next);
     if (!bubble) return;
     try { await fetch(`${API_BASE}/api/coding/companion/feedback`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: bubble.id, reaction: next }) }); } catch {}
   };
-  const sendPreference = async () => {
-    const text = prefText.trim();
-    if (!text) { setPrefOpen(false); return; }
-    setPrefText(""); setPrefOpen(false);
-    try { await fetch(`${API_BASE}/api/coding/companion/preference`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) }); } catch {}
+
+  // ── 手動聊天（三入口 + 底部輸入）──
+  const quickAction = async (kind: "chat" | "joke" | "perspective") => {
+    if (busy) return;
+    if (kind === "perspective") {
+      const rc = recentChatRef.current?.() ?? [];
+      if (!rc.length) { feedbackTargetRef.current = null; inputRef.current?.focus(); return; } // 無上下文 → 先補充想討論的事
+    }
+    await runCompanion("/api/coding/companion/chat", { kind, message: "" }, { manual: true });
   };
 
-  // ── 寬度拖曳 ──
+  const submitInput = async () => {
+    const text = inputText.trim();
+    if (!text || busy) return;
+    // 💬 聚焦後的輸入 = 對目前這句話的偏好補充（只存偏好，不另開 LLM）
+    const target = feedbackTargetRef.current;
+    if (target && bubble?.id === target) {
+      feedbackTargetRef.current = null;
+      setInputText("");
+      try { await fetch(`${API_BASE}/api/coding/companion/preference`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) }); } catch {}
+      return;
+    }
+    const ok = await runCompanion("/api/coding/companion/chat", { kind: "chat", message: text }, { manual: true });
+    if (ok) setInputText(""); // 失敗保留輸入（spec）
+  };
+
+  // ── 寬度拖曳（左緣，沿用）──
   const dragRef = useRef<{ startX: number; startW: number } | null>(null);
   const onDragStart = (e: React.MouseEvent) => {
     dragRef.current = { startX: e.clientX, startW: settings.width };
     const move = (ev: MouseEvent) => {
       if (!dragRef.current) return;
-      const w = dragRef.current.startW - (ev.clientX - dragRef.current.startX); // 面板在右側：往左拖變寬
+      const w = dragRef.current.startW - (ev.clientX - dragRef.current.startX);
       setSettings(s => ({ ...s, width: Math.max(MIN_W, Math.min(MAX_W, w)) }));
     };
     const up = () => { dragRef.current = null; window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); };
@@ -164,20 +204,8 @@ export default function AICompanionPanel({
     e.preventDefault();
   };
 
-  // ── 記憶檢視 / 清除 ──
-  const viewMemory = async () => {
-    try {
-      const r = await fetch(`${API_BASE}/api/coding/companion/memory`);
-      if (r.ok) { setMemView(await r.json()); setMenuOpen(false); }
-    } catch {}
-  };
-  const clearMemory = async () => {
-    if (!window.confirm(tt("companion.clearConfirm"))) return;
-    try { await fetch(`${API_BASE}/api/coding/companion/memory`, { method: "DELETE" }); } catch {}
-    setMemView(null);
-  };
-
   const reduced = prefersReducedMotion();
+  const scene = SCENES[sceneIdx];
 
   // ── 收合 rail ──
   if (collapsed) {
@@ -201,146 +229,110 @@ export default function AICompanionPanel({
       <div onMouseDown={onDragStart} title={tt("companion.resize")}
         className="absolute left-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-stone-300/50 z-10" />
 
-      {/* header：收合 + 設定 */}
-      <div className="flex items-center justify-between px-3 pt-2.5 pb-1 shrink-0">
-        <span className="text-[10px] tracking-wide text-stone-400 font-medium">{tt("companion.panelTitle")}</span>
-        <div className="flex items-center gap-1">
-          <button onClick={() => setMenuOpen(v => !v)} title={tt("companion.settings")}
-            className="w-7 h-7 flex items-center justify-center rounded-lg text-stone-400 hover:text-stone-600 hover:bg-stone-200/60 transition-colors" style={{ fontSize: 12 }}>⚙</button>
-          <button onClick={() => setSettings(s => ({ ...s, collapsed: true }))} title={tt("companion.collapse")}
-            className="w-7 h-7 flex items-center justify-center rounded-lg text-stone-400 hover:text-stone-600 hover:bg-stone-200/60 transition-colors" style={{ fontSize: 12 }}>▶</button>
-        </div>
-      </div>
+      {/* 低調收合鈕（無標題列、無齒輪 — spec v3） */}
+      <button onClick={() => setSettings(s => ({ ...s, collapsed: true }))} title={tt("companion.collapse")}
+        className="absolute right-1.5 top-1.5 z-20 w-6 h-6 flex items-center justify-center rounded-lg text-stone-300 hover:text-stone-500 hover:bg-stone-200/60 transition-colors" style={{ fontSize: 11 }}>▶</button>
 
-      {/* 設定 popover */}
-      {menuOpen && (
-        <div className="absolute right-2 top-9 z-30 w-56 rounded-xl border bg-white shadow-lg p-3 space-y-2" style={{ borderColor: borderLight }}>
-          <label className="flex items-center justify-between text-xs text-stone-600 cursor-pointer">
-            <span>{tt("companion.showPhoto")}</span>
-            <input type="checkbox" checked={settings.showPhoto} onChange={e => setSettings(s => ({ ...s, showPhoto: e.target.checked }))} />
-          </label>
-          <label className="flex items-center justify-between text-xs text-stone-600 cursor-pointer">
-            <span>{tt("companion.messages")}</span>
-            <input type="checkbox" checked={settings.messages} onChange={e => setSettings(s => ({ ...s, messages: e.target.checked }))} />
-          </label>
-          <label className="flex items-center justify-between text-xs text-stone-600 cursor-pointer">
-            <span>{tt("companion.frequency")}</span>
-            <select value={settings.frequency} onChange={e => setSettings(s => ({ ...s, frequency: e.target.value as Freq }))} className="text-xs border rounded px-1 py-0.5" style={{ borderColor: borderLight }}>
-              <option value="low">{tt("companion.freqLow")}</option>
-              <option value="normal">{tt("companion.freqNormal")}</option>
-            </select>
-          </label>
-          <label className="flex items-center justify-between text-xs text-stone-600 cursor-pointer">
-            <span>{tt("companion.focusMode")}</span>
-            <input type="checkbox" checked={settings.focusMode} onChange={e => setSettings(s => ({ ...s, focusMode: e.target.checked }))} />
-          </label>
-          <div className="pt-1 border-t flex gap-2" style={{ borderColor: borderLight }}>
-            <button onClick={viewMemory} className="flex-1 text-[11px] px-2 py-1 rounded-lg border text-stone-500 hover:bg-stone-50" style={{ borderColor: borderLight }}>{tt("companion.viewMemory")}</button>
-            <button onClick={clearMemory} className="flex-1 text-[11px] px-2 py-1 rounded-lg border text-stone-400 hover:text-rose-500 hover:border-rose-200" style={{ borderColor: borderLight }}>{tt("companion.clearMemory")}</button>
-          </div>
-        </div>
-      )}
-
-      {/* 記憶檢視 */}
-      {memView && (
-        <div className="mx-3 mb-3 rounded-xl border bg-white p-3 text-[11px] text-stone-500 overflow-y-auto" style={{ borderColor: borderLight, maxHeight: 260 }}>
-          <div className="flex items-center justify-between mb-2">
-            <span className="font-semibold text-stone-600">{tt("companion.memoryTitle")}</span>
-            <button onClick={() => setMemView(null)} className="text-stone-400 hover:text-stone-600">✕</button>
-          </div>
-          {memView.prefs.length > 0 && (
-            <div className="mb-2">
-              <div className="font-medium text-stone-400 mb-1">{tt("companion.prefsTitle")}</div>
-              {memView.prefs.slice().reverse().map((p, i) => <div key={i} className="mb-1">💚 {p.text}</div>)}
-            </div>
-          )}
-          <div className="font-medium text-stone-400 mb-1">{tt("companion.recentTitle")}</div>
-          {memView.messages.length === 0 ? <div className="text-stone-300">{tt("companion.emptyMemory")}</div> :
-            memView.messages.slice().reverse().map(m => (
-              <div key={m.id} className="mb-1.5">
-                {m.reaction === "like" ? "❤ " : m.reaction === "funny" ? "☺ " : m.reaction === "dislike" ? "👎 " : ""}
-                {m.message}
-              </div>
-            ))}
-        </div>
-      )}
-
-      {/* 大照片（4:5、fade-in 200ms、不加文字不疊按鈕） */}
-      {settings.showPhoto && (
-        <div className="px-3 pt-1 shrink-0">
+      {/* 中段：獨立捲動 */}
+      <div className="flex-1 min-h-0 overflow-y-auto px-3.5 pt-4" style={{ scrollbarWidth: "thin" }}>
+        {/* 圓形置中照片（clamp 88–116px 隨視高） */}
+        <div className="flex justify-center shrink-0">
           <div key={photoKey} className={reduced ? "" : "companion-photo-fade"}>
             {photoUrl ? (
-              <img src={photoUrl} alt="" className="w-full object-cover object-[center_top]"
-                style={{ aspectRatio: "4 / 5", borderRadius: 11, border: `1px solid ${borderLight}` }} />
+              <img src={photoUrl} alt="" className="object-cover"
+                style={{ width: "clamp(88px, 14vh, 116px)", height: "clamp(88px, 14vh, 116px)", borderRadius: "50%", border: `2px solid ${borderLight}` }} />
             ) : (
-              <div className="w-full flex items-center justify-center" style={{ aspectRatio: "4 / 5", borderRadius: 11, backgroundColor: accent + "14", border: `1px solid ${borderLight}` }}>
-                <span style={{ fontSize: 44 }}>{fallbackEmoji}</span>
+              <div className="flex items-center justify-center"
+                style={{ width: "clamp(88px, 14vh, 116px)", height: "clamp(88px, 14vh, 116px)", borderRadius: "50%", backgroundColor: accent + "14", border: `2px solid ${borderLight}` }}>
+                <span style={{ fontSize: 40 }}>{fallbackEmoji}</span>
               </div>
             )}
           </div>
         </div>
-      )}
 
-      {/* 友善訊息泡泡（淡入 400ms / 淡出 600ms；無訊息 = 自然留白） */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-3 pt-3" style={{ scrollbarWidth: "thin" }}>
+        {/* 暖米色泡泡（無訊息 = 泡泡 + 回饋列整組隱藏，風景區多一些空間） */}
         {bubble && (
           <div className={reduced ? "" : "companion-bubble-in"}>
-            <div className="relative rounded-xl px-3.5 py-3"
-              style={{ backgroundColor: "#f7f1e8", border: "1px solid rgba(180,164,140,0.35)", color: "#57534e" }}>
-              {/* 指向照片的小尖角 */}
-              <div className="absolute left-5 -top-[6px] w-3 h-3 rotate-45" style={{ backgroundColor: "#f7f1e8", borderLeft: "1px solid rgba(180,164,140,0.35)", borderTop: "1px solid rgba(180,164,140,0.35)" }} />
-              <p className="text-sm leading-relaxed text-left whitespace-pre-wrap">{bubble.message}</p>
+            <div className="relative mt-4" style={{ backgroundColor: BUBBLE_BG, border: `1px solid ${BUBBLE_BORDER}`, borderRadius: 13, padding: "11px 14px" }}>
+              {/* 朝上尖角（置中，指向照片） */}
+              <div className="absolute left-1/2 -translate-x-1/2 -top-[6px] w-[11px] h-[11px] rotate-45"
+                style={{ backgroundColor: BUBBLE_BG, borderLeft: `1px solid ${BUBBLE_BORDER}`, borderTop: `1px solid ${BUBBLE_BORDER}` }} />
+              <p className="text-sm leading-relaxed text-left whitespace-pre-wrap" style={{ color: "#57534e" }}>{bubble.message}</p>
             </div>
 
-            {/* 回饋列（低調：secondary color、28px 點擊區、無計數） */}
-            {!prefOpen && (
-              <div className="flex items-center gap-1 mt-1.5 px-1">
-                <button onClick={() => sendReaction("like")} title={tt("companion.like")}
-                  className="w-7 h-7 flex items-center justify-center rounded-lg transition-colors hover:bg-stone-200/60"
-                  style={{ fontSize: 14, color: reaction === "like" ? accent : "#a8a29e" }}>❤</button>
-                <button onClick={() => sendReaction("funny")} title={tt("companion.funny")}
-                  className="w-7 h-7 flex items-center justify-center rounded-lg transition-colors hover:bg-stone-200/60"
-                  style={{ fontSize: 14, color: reaction === "funny" ? accent : "#a8a29e" }}>☺</button>
-                <button onClick={() => sendReaction("dislike")} title={tt("companion.dislike")}
-                  className="w-7 h-7 flex items-center justify-center rounded-lg transition-colors hover:bg-stone-200/60"
-                  style={{ fontSize: 14, color: reaction === "dislike" ? accent : "#a8a29e" }}>👎</button>
-                <button onClick={() => setPrefOpen(true)} title={tt("companion.tellMe")}
-                  className="w-7 h-7 flex items-center justify-center rounded-lg transition-colors hover:bg-stone-200/60"
-                  style={{ fontSize: 14, color: "#a8a29e" }}>💬</button>
-              </div>
-            )}
-
-            {/* 💬 偏好輸入（原地展開、送出收合、IME 三層保護） */}
-            {prefOpen && (
-              <div className="mt-1.5 rounded-xl border bg-white p-2" style={{ borderColor: borderLight }}>
-                <textarea
-                  value={prefText}
-                  onChange={e => setPrefText(e.target.value.slice(0, 300))}
-                  onCompositionStart={() => { composingRef.current = true; }}
-                  onCompositionEnd={() => { composingRef.current = false; }}
-                  onKeyDown={e => {
-                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !composingRef.current) { e.preventDefault(); sendPreference(); }
-                    if (e.key === "Escape") setPrefOpen(false);
-                  }}
-                  autoFocus
-                  rows={2}
-                  placeholder={tt("companion.prefPlaceholder")}
-                  className="w-full text-sm leading-relaxed resize-none outline-none bg-transparent text-stone-700 placeholder:text-stone-300"
-                />
-                <div className="flex justify-end gap-2 mt-1">
-                  <button onClick={() => setPrefOpen(false)} className="text-[11px] px-2 py-1 rounded-lg text-stone-400 hover:text-stone-600">{tt("companion.cancel")}</button>
-                  <button onClick={sendPreference} disabled={!prefText.trim()}
-                    className="text-[11px] px-2.5 py-1 rounded-lg border disabled:opacity-40"
-                    style={{ borderColor: accent + "55", color: accent }}>{tt("companion.send")}</button>
-                </div>
-              </div>
-            )}
+            {/* 回饋列：❤/☺/👎 可取消改選；💬 聚焦底部輸入補充偏好 */}
+            <div className="flex items-center justify-center gap-1 mt-1.5">
+              <button onClick={() => sendReaction("like")} title={tt("companion.like")}
+                className="w-7 h-7 flex items-center justify-center rounded-lg transition-colors hover:bg-stone-200/60"
+                style={{ fontSize: 14, color: reaction === "like" ? accent : "#a8a29e" }}>❤</button>
+              <button onClick={() => sendReaction("funny")} title={tt("companion.funny")}
+                className="w-7 h-7 flex items-center justify-center rounded-lg transition-colors hover:bg-stone-200/60"
+                style={{ fontSize: 14, color: reaction === "funny" ? accent : "#a8a29e" }}>☺</button>
+              <button onClick={() => sendReaction("dislike")} title={tt("companion.dislike")}
+                className="w-7 h-7 flex items-center justify-center rounded-lg transition-colors hover:bg-stone-200/60"
+                style={{ fontSize: 14, color: reaction === "dislike" ? accent : "#a8a29e" }}>👎</button>
+              <button onClick={() => { feedbackTargetRef.current = bubble.id; inputRef.current?.focus(); }} title={tt("companion.tellMe")}
+                className="w-7 h-7 flex items-center justify-center rounded-lg transition-colors hover:bg-stone-200/60"
+                style={{ fontSize: 14, color: feedbackTargetRef.current === bubble.id ? accent : "#a8a29e" }}>💬</button>
+            </div>
           </div>
         )}
+
+        {/* 三個輕量入口 — 點一下直接交給目前夥伴，不傳給 Coding Agent */}
+        <div className="mt-4 space-y-1.5 shrink-0">
+          {([
+            { kind: "chat", icon: "💬", label: tt("companion.chat") },
+            { kind: "joke", icon: "😄", label: tt("companion.joke") },
+            { kind: "perspective", icon: "🔄", label: tt("companion.perspective") },
+          ] as const).map(a => (
+            <button key={a.kind} onClick={() => quickAction(a.kind)} disabled={busy}
+              className="w-full flex items-center gap-2.5 rounded-xl border bg-white px-3 text-left text-sm text-stone-600 transition-colors hover:bg-stone-50 disabled:opacity-40"
+              style={{ borderColor: "#e4e2db", minHeight: 36 }}>
+              <span aria-hidden="true">{a.icon}</span>
+              <span className="flex-1">{a.label}</span>
+              <span className="text-stone-300 text-xs">›</span>
+            </button>
+          ))}
+        </div>
+
+        {/* 風景窗 — 手動切換、記住選擇、不觸發模型 */}
+        <div className="mt-4 shrink-0">
+          <img src={scene.src} alt={scene.name} aria-label={scene.name}
+            className="w-full object-cover" style={{ height: "clamp(122px, 22vh, 200px)", borderRadius: 11 }} />
+          <div className="flex items-center mt-1.5 text-[13px]" style={{ color: "#696a63" }}>
+            <button onClick={() => setSceneIdx(i => (i - 1 + SCENES.length) % SCENES.length)} title={tt("companion.scenePrev")} aria-label={tt("companion.scenePrev")}
+              className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-stone-200/60 transition-colors">‹</button>
+            <span className="flex-1 text-center" aria-live="polite">{scene.name}</span>
+            <button onClick={() => setSceneIdx(i => (i + 1) % SCENES.length)} title={tt("companion.sceneNext")} aria-label={tt("companion.sceneNext")}
+              className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-stone-200/60 transition-colors">›</button>
+          </div>
+        </div>
+
+        <div className="h-2" />
       </div>
 
-      {/* 底部留白收尾 */}
-      <div className="h-3 shrink-0" />
+      {/* 底部固定輸入框 — Enter 送出 / Shift+Enter 換行 / IME 組字保護 */}
+      <div className="shrink-0 px-3 pb-3 pt-1">
+        <div className="flex items-end rounded-xl border bg-white" style={{ borderColor: "#d5d8d0", padding: "5px 6px 5px 10px" }}>
+          <textarea
+            ref={inputRef}
+            value={inputText}
+            onChange={e => setInputText(e.target.value.slice(0, 500))}
+            onCompositionStart={() => { composingRef.current = true; }}
+            onCompositionEnd={() => { composingRef.current = false; }}
+            onKeyDown={e => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !composingRef.current) { e.preventDefault(); submitInput(); }
+            }}
+            rows={1}
+            placeholder={tt("companion.sayPlaceholder")}
+            aria-label={tt("companion.sayPlaceholder")}
+            className="flex-1 min-w-0 text-sm leading-relaxed resize-none outline-none bg-transparent text-stone-700 placeholder:text-stone-300"
+            style={{ padding: "3px 0", maxHeight: 108, overflowY: "auto" }} />
+          <button onClick={submitInput} disabled={busy || !inputText.trim()} title={tt("companion.send")} aria-label={tt("companion.send")}
+            className="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg transition-colors disabled:opacity-30"
+            style={{ color: accent }}>➤</button>
+        </div>
+      </div>
     </div>
   );
 }
