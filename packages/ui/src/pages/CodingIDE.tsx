@@ -62,6 +62,7 @@ import ApiMapSidebar from "../components/ApiMapSidebar";
 import ApiTesterTabs from "../components/ApiTesterTabs";
 import ApiRequestTabSheet, { type ApiRequestTabSheetHandle } from "../components/ApiRequestTabSheet";
 import AgentSideChat, { type AgentSideChatHandle } from "../components/AgentSideChat";
+import AICompanionPanel from "../components/AICompanionPanel"; // 2026-12-21：AI 夥伴陪伴區（spec v2 — LLM 動態訊息 + 輕量回饋）
 import { useColResize, ColResizer } from "../components/ColResizer"; // 2026-10-09：side chat 左右 splitter
 import CrewManager from "../components/CrewManager";
 import { useAutoGrowTextarea } from "../components/ui/shared"; // 2026-12-02：輸入框隨内容長高
@@ -113,6 +114,13 @@ export default function CodingIDE() {
   // ⛶ 專注模式（2026-09-01 Fleming 要求）— Coding App 鋪滿整個視窗（蓋掉 PAAW header/sidebar），Esc 或再按一次縮回
   const [focusMode, setFocusMode] = useState(false);
   const [aiPanelWidth, setAiPanelWidth] = useState(360);
+  // 🧑‍🤝‍🧑 AI Companion（2026-12-21 spec v2）：視窗寬度不足（<1280px）自動收合成 rail（保留展開入口）
+  const [companionViewportOk, setCompanionViewportOk] = useState(() => (typeof window === "undefined" ? true : window.innerWidth >= 1280));
+  useEffect(() => {
+    const onRz = () => setCompanionViewportOk(window.innerWidth >= 1280);
+    window.addEventListener("resize", onRz);
+    return () => window.removeEventListener("resize", onRz);
+  }, []);
   const [terminalHeight, setTerminalHeight] = useState(200);
   const [showTerminal, setShowTerminal] = useState(false);
   const [showAiPanel, setShowAiPanel] = useState(false);
@@ -256,6 +264,10 @@ export default function CodingIDE() {
   // ── AI Chat State (per-crew conversations) ──
   const [crewConversations, setCrewConversations] = useState<Record<string, ChatMessage[]>>({});
   const chatMessages = useMemo(() => activeCrew ? (crewConversations[activeCrew] || []) : [], [activeCrew, crewConversations]);
+  // companion 只拿「最近對話摘要」（role + 前 150 字，server 端再截）— 不送完整 history/code
+  const companionRecentChat = useCallback(() =>
+    chatMessages.slice(-4).map(m => ({ role: m.role === "user" ? ("user" as const) : ("assistant" as const), text: String(m.content || "") })),
+    [chatMessages]);
     // ── 審批歷史（2026-10-11 E）：決策留存於 <RU>/.paaw/exec-approval-log.jsonl，reload 後仍看得到 ──
   const [approvalHistory, setApprovalHistory] = useState<{ id: string; command: string; reason?: string; agentId?: string | null; decided?: string | null; at?: string }[]>([]);
   // 2026-10-13：審批是「某個 agent 發起的」→ 只在那個 crew 的視窗顯示（以前任何 crew 都看得到別人的審批紀錄）
@@ -3393,6 +3405,18 @@ const sendChat = useCallback(async () => {
                   </div>
                 </div>
                 </div>
+                {/* 🧑‍🤝‍🧑 AI Companion Panel（2026-12-21 spec v2）— 最右側陪伴欄：active agent 大照 + LLM 動態陪伴訊息 */}
+                <AICompanionPanel
+                  crewId={activeCrew}
+                  agentKey={activeCrew}
+                  avatarUrl={profile?.imageUrl ? `${API_BASE}${profile.imageUrl}` : null}
+                  fallbackEmoji={crew?.emoji || "🤖"}
+                  accent={tk.accent}
+                  borderLight={tk.borderLight}
+                  bgMuted={tk.bgMuted}
+                  onRecentChat={companionRecentChat}
+                  viewportOk={companionViewportOk}
+                />
                 </div>
               </div>
               );

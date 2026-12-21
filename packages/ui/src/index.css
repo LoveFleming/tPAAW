@@ -182,3 +182,15 @@ pre { tab-size: 2; }
 div.absolute.inset-0:has(> div.fixed.z-\[9999\]) {
   z-index: 9998 !important;
 }
+
+/* ── AI Companion Panel（2026-12-21 spec v2）──────────────────────────
+   照片切換 200ms 淡入 / 泡泡 400ms 淡入。
+   prefers-reduced-motion 由 component 判斷後直接不掛 class，這裡只管動畫本身。 */
+@keyframes companionPhotoIn { from { opacity: 0; } to { opacity: 1; } }
+.companion-photo-fade { animation: companionPhotoIn 200ms ease-out; }
+
+@keyframes companionBubbleIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.companion-bubble-in { animation: companionBubbleIn 400ms ease-out; }
