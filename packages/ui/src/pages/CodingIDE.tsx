@@ -3408,6 +3408,7 @@ const sendChat = useCallback(async () => {
                 </div>
                 </div>
                 </div>
+                </div>
                 {/* 🧑‍🤝‍🧑 AI Companion Panel（2026-12-21 spec v3）— 整個靠右、全高：頭像+泡泡+三入口+風景窗+輸入框 */}
                 <AICompanionPanel
                   crewId={activeCrew}
@@ -3420,7 +3421,6 @@ const sendChat = useCallback(async () => {
                   onRecentChat={companionRecentChat}
                   viewportOk={companionViewportOk}
                 />
-                </div>
               </div>
               );
             })()}
