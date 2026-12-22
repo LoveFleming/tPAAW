@@ -40,7 +40,7 @@ export default function MyCornerShelf({ accent = "#385844" }: Props) {
   const { t } = useI18n();
   const {
     items, layers, canUndo, storageOk, hasGift, undo, saveItem, updateItem, removeItem, highlightId,
-    surpriseLog, replaySurprise,
+    surpriseLog, replaySurprise, runSurprise,
   } = useStudio();
 
   const rackRef = useRef<HTMLDivElement>(null);
@@ -278,6 +278,15 @@ export default function MyCornerShelf({ accent = "#385844" }: Props) {
             <div className="studio-modal-head">
               <h3>✨ {t("studio.surpriseLogTitle")}</h3>
               <button type="button" className="studio-x" onClick={() => setLogOpen(false)} aria-label={t("studio.close")}>✕</button>
+            </div>
+            {/* 試播（2026-12-22：驚喜預覽工具列移除後的手動入口；P2 也拿來當測試樁） */}
+            <div className="studio-log-try">
+              {(Object.keys(SURPRISE_ICON) as Array<keyof typeof SURPRISE_ICON>).map(k => (
+                <button key={k} type="button" className="studio-log-try-btn" onClick={() => { runSurprise(k as never); setLogOpen(false); }}>
+                  {SURPRISE_ICON[k]} {t(SURPRISE_LABEL[k])}
+                </button>
+              ))}
+              <button type="button" className="studio-log-try-btn is-random" onClick={() => { runSurprise("random"); setLogOpen(false); }}>✦ {t("studio.surpriseRandom")}</button>
             </div>
             <div className="studio-log">
               {surpriseLog.length === 0 && <p className="studio-log-empty">{t("studio.surpriseLogEmpty")}</p>}

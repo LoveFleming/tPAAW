@@ -202,6 +202,15 @@
 }
 /* 驚喜紀錄清單 */
 .studio-log { display: flex; flex-direction: column; max-height: 320px; overflow: auto; padding: 0 2px; }
+/* 試播排：手動觸發驚喜（P2 測試樁） */
+.studio-log-try { display: flex; flex-wrap: wrap; gap: 5px; padding: 2px 2px 10px; border-bottom: 1px dashed #d8d2c2; margin-bottom: 8px; }
+.studio-log-try-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 9px; border-radius: 999px; background: #f3f2ec; color: #393933; font-size: 11px;
+}
+.studio-log-try-btn:hover { background: #e8e5da; }
+.studio-log-try-btn.is-random { background: #385844; color: #fff; }
+.studio-log-try-btn.is-random:hover { background: #2d4636; }
 .studio-log-empty { font-size: 12px; color: #706c61; text-align: center; margin: 14px 0; }
 .studio-log-item {
   display: flex;
@@ -531,6 +540,10 @@
   .studio-foot-btn { background: #3b352e; color: #d8d2c4; }
   .studio-foot-btn:hover { background: #4a4239; }
   .studio-count { background: #5a7a63; }
+  .studio-log-try { border-color: #423b33; }
+  .studio-log-try-btn { background: #3b352e; color: #d8d2c4; }
+  .studio-log-try-btn:hover { background: #4a4239; }
+  .studio-log-try-btn.is-random { background: #5a7a63; }
   .studio-log-item:hover { background: #3b352e; }
   .studio-log-item small { color: #8f8878; }
   .studio-surprise { background: #2c2a24; border-color: #3d3a31; }
