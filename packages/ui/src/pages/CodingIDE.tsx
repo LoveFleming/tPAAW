@@ -140,9 +140,8 @@ export default function CodingIDE() {
   // ⛶ 專注模式（2026-09-01 Fleming 要求）— Coding App 鋪滿整個視窗（蓋掉 PAAW header/sidebar），Esc 或再按一次縮回
   const [focusMode, setFocusMode] = useState(false);
   // 2026-12-22 Fleming：一鍵切回專注模式 — 右欄夥伴照消失、左欄切回 Files Explorer（純 Coding 佈局）
-  // 2026-12-22 Fleming：重整 PAAW 預設就是專注模式（兩角不開）— 沒設定過視為 off，只有明確選過 "0" 才開工作室
-  const [studioOff, setStudioOff] = useState(() => { try { return localStorage.getItem("paaw.studio.off") !== "0"; } catch { return true; } });
-  useEffect(() => { try { localStorage.setItem("paaw.studio.off", studioOff ? "1" : "0"); } catch {} }, [studioOff]);
+  // 2026-12-22 Fleming：重整一律回專注模式（兩角不開）— 不讀舊值（測試期間 localStorage 已被寫成 0 導致重整仍開）
+  const [studioOff, setStudioOff] = useState(true);
   useEffect(() => {
     if (studioOff) setSidebarTab("files");
     else setSidebarTab("corner"); // 2026-12-22 Fleming 回報：切回工作室時我的一角要跟著回來
