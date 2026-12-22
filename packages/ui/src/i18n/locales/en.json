@@ -2320,5 +2320,7 @@
   "studio.resize": "Drag to resize",
   "studio.partnerLabel": "Partner",
   "studio.focusClean": "Focus mode (hide studio)",
-  "studio.backToStudio": "Back to studio (companions + my corner)"
+  "studio.backToStudio": "Back to studio (companions + my corner)",
+  "studio.surpriseLogTitle": "Surprise log",
+  "studio.surpriseLogEmpty": "No surprises yet — back to work 🌱"
 }

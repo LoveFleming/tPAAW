@@ -2320,5 +2320,7 @@
   "studio.resize": "拖曳調整寬度",
   "studio.partnerLabel": "夥伴",
   "studio.focusClean": "專注模式（收起工作室佈局）",
-  "studio.backToStudio": "切回工作室（夥伴照＋我的一角）"
+  "studio.backToStudio": "切回工作室（夥伴照＋我的一角）",
+  "studio.surpriseLogTitle": "驚喜紀錄",
+  "studio.surpriseLogEmpty": "還沒有驚喜，先去忙吧 🌱"
 }

@@ -29,19 +29,29 @@ interface EditorState {
 
 const DECOR_PICKER = DECOR_CATALOG;
 
+/** 驚喜紀錄用（2026-12-22）：icon 與 i18n key 對照 */
+const SURPRISE_ICON: Record<string, string> = { butterfly: "🦋", fireflies: "✨", note: "📝", joke: "😄", gift: "🎁" };
+const SURPRISE_LABEL: Record<string, string> = {
+  butterfly: "studio.surpriseButterfly", fireflies: "studio.surpriseFireflies",
+  note: "studio.surpriseNote", joke: "studio.surpriseJoke", gift: "studio.surpriseGift",
+};
+
 export default function MyCornerShelf({ accent = "#385844" }: Props) {
   const { t } = useI18n();
   const {
     items, layers, canUndo, storageOk, hasGift, undo, saveItem, updateItem, removeItem, highlightId,
+    surpriseLog, replaySurprise,
   } = useStudio();
 
   const rackRef = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
   const [dragLayer, setDragLayer] = useState<number | null>(null);
   const dragRef = useRef<{
     id: string; startX: number; startY: number; moved: boolean; el: HTMLElement;
     w: number; origX: number; targetLayer: number;
+    isNote: boolean; origY: number; targetY: number;
   } | null>(null);
   const justDraggedRef = useRef(false);
 
@@ -111,6 +121,7 @@ export default function MyCornerShelf({ accent = "#385844" }: Props) {
     dragRef.current = {
       id: item.id, startX: e.clientX, startY: e.clientY, moved: false, el: e.currentTarget,
       w: item.w, origX: item.x, targetLayer: item.layer,
+      isNote: item.kind === "note", origY: item.y ?? 16, targetY: item.y ?? 16,
     };
   };
 
@@ -128,6 +139,14 @@ export default function MyCornerShelf({ accent = "#385844" }: Props) {
       d.targetLayer = row;
       setDragLayer(row);
     }
+    // 2026-12-22 Fleming：便利貼可拖高一點 — 垂直位置跟著手（4–70% 層高）
+    if (d.isNote) {
+      const rows2 = rackRef.current?.querySelectorAll(".studio-row");
+      const r = rows2?.[d.targetLayer]?.getBoundingClientRect();
+      if (r && r.height > 0) {
+        d.targetY = Math.min(70, Math.max(4, ((r.bottom - e.clientY) / r.height) * 100 - 8));
+      }
+    }
   };
 
   const endDrag = (e: React.PointerEvent<HTMLButtonElement>, item: ShelfItem) => {
@@ -142,7 +161,9 @@ export default function MyCornerShelf({ accent = "#385844" }: Props) {
     justDraggedRef.current = true;
     const width = rowWidth();
     const dxPct = ((e.clientX - d.startX) / width) * 100;
-    updateItem(item.id, { x: d.origX + dxPct, layer: d.targetLayer });
+    updateItem(item.id, d.isNote
+      ? { x: d.origX + dxPct, layer: d.targetLayer, y: d.targetY }
+      : { x: d.origX + dxPct, layer: d.targetLayer });
   };
 
   const onItemKeyDown = (e: React.KeyboardEvent, item: ShelfItem) => {
@@ -152,6 +173,12 @@ export default function MyCornerShelf({ accent = "#385844" }: Props) {
       updateItem(item.id, { x: item.x + (e.key === "ArrowRight" ? step : -step) });
     } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
       e.preventDefault();
+      if (e.shiftKey && item.kind === "note") {
+        // Shift+↑/↓：便條在層內升高/降低（2026-12-22）
+        const y = Math.min(70, Math.max(4, (item.y ?? 16) + (e.key === "ArrowUp" ? 6 : -6)));
+        updateItem(item.id, { y });
+        return;
+      }
       const next = item.layer + (e.key === "ArrowDown" ? 1 : -1);
       if (next >= 0 && next < layers) updateItem(item.id, { layer: next });
     }
@@ -204,7 +231,10 @@ export default function MyCornerShelf({ accent = "#385844" }: Props) {
                   style={{
                     left: `${item.x}%`,
                     width: `${item.w}%`,
-                    ...(item.kind === "note" ? { ["--paper" as string]: NOTE_COLORS[(item.color ?? 0) as NoteColorIndex] } : {}),
+                    ...(item.kind === "note" ? {
+                      ["--paper" as string]: NOTE_COLORS[(item.color ?? 0) as NoteColorIndex],
+                      ...(item.y != null ? { bottom: `${item.y}%` } : {}),
+                    } : {}),
                   }}
                   title={label}
                   aria-label={label}
@@ -233,9 +263,34 @@ export default function MyCornerShelf({ accent = "#385844" }: Props) {
         {items.length === 0 && <div className="studio-empty">{t("studio.emptyShelf")}</div>}
       </div>
 
-      <div className="studio-hint" role="status">
-        {storageOk ? t("studio.hintDrag") : t("studio.hintNoStore")}
+      {/* 2026-12-22 Fleming：底排提示字拿掉 → 功能列：驚喜紀錄（回味重播）；儲存失敗才提示 */}
+      <div className="studio-hint studio-foot" role="status">
+        {!storageOk && <span className="studio-foot-warn">{t("studio.hintNoStore")}</span>}
+        <button type="button" className="studio-foot-btn" onClick={() => setLogOpen(true)} title={t("studio.surpriseLogTitle")}>
+          ✨ {t("studio.surpriseLogTitle")}{surpriseLog.length > 0 && <span className="studio-count">{surpriseLog.length}</span>}
+        </button>
       </div>
+
+      {/* 驚喜紀錄：點一下回味重播 */}
+      {logOpen && (
+        <div className="studio-modal-backdrop" onPointerDown={e => { if (e.target === e.currentTarget) setLogOpen(false); }}>
+          <div className="studio-modal" role="dialog" aria-modal="true" aria-label={t("studio.surpriseLogTitle")}>
+            <div className="studio-modal-head">
+              <h3>✨ {t("studio.surpriseLogTitle")}</h3>
+              <button type="button" className="studio-x" onClick={() => setLogOpen(false)} aria-label={t("studio.close")}>✕</button>
+            </div>
+            <div className="studio-log">
+              {surpriseLog.length === 0 && <p className="studio-log-empty">{t("studio.surpriseLogEmpty")}</p>}
+              {surpriseLog.map((en, i) => (
+                <button key={i} type="button" className="studio-log-item" onClick={() => { replaySurprise(en.kind); setLogOpen(false); }}>
+                  <span>{SURPRISE_ICON[en.kind]} {t(SURPRISE_LABEL[en.kind])}</span>
+                  <small>{new Date(en.at).toLocaleString()}</small>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 擺飾挑選：九件三欄縮圖（火箭需禮物取得） */}
       {pickerOpen && (

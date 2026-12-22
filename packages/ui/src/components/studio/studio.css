@@ -173,6 +173,48 @@
   border-top: 1px solid #e6ddcc;
   background: #fbf7ef;
 }
+/* 2026-12-22 Fleming：底排改成功能列 — 左：儲存警示（只在失敗時）；右：驚喜紀錄 */
+.studio-hint.studio-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 32px;
+}
+.studio-foot-warn { color: #94422a; margin-right: auto; }
+.studio-foot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: #f3f2ec;
+  color: #393933;
+  font-size: 11px;
+}
+.studio-foot-btn:hover { background: #e8e5da; }
+.studio-count {
+  font-size: 10px;
+  background: #385844;
+  color: #fff;
+  border-radius: 8px;
+  padding: 0 5px;
+}
+/* 驚喜紀錄清單 */
+.studio-log { display: flex; flex-direction: column; max-height: 320px; overflow: auto; padding: 0 2px; }
+.studio-log-empty { font-size: 12px; color: #706c61; text-align: center; margin: 14px 0; }
+.studio-log-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  text-align: left;
+}
+.studio-log-item:hover { background: #eceadf; }
+.studio-log-item small { color: #8b8577; font-size: 10px; white-space: nowrap; }
 
 /* ── 彈窗（挑選擺飾 / 編輯）────────────────────────────── */
 
@@ -485,7 +527,12 @@
   .studio-x { background: #3d372f; color: #d8d2c4; }
   .studio-grid button { background: #37312a; border-color: #4a4239; color: #e2dccd; }
   .studio-grid button:hover:not(:disabled) { background: #423a31; }
-  .studio-hint, .studio-count, .studio-field-label { color: #b3ab9b; }
+  .studio-hint, .studio-field-label { color: #b3ab9b; }
+  .studio-foot-btn { background: #3b352e; color: #d8d2c4; }
+  .studio-foot-btn:hover { background: #4a4239; }
+  .studio-count { background: #5a7a63; }
+  .studio-log-item:hover { background: #3b352e; }
+  .studio-log-item small { color: #8f8878; }
   .studio-surprise { background: #2c2a24; border-color: #3d3a31; }
   .studio-surprise button.studio-surprise-item, .studio-surprise-toggle { background: #37342c; border-color: #4a463b; color: #dcd8c8; }
   .studio-card { background: #efe6d2f2; }

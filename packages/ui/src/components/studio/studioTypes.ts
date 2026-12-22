@@ -40,6 +40,8 @@ export interface ShelfItem {
   w: number;
   /** 架層索引（0 = 最上層） */
   layer: number;
+  /** 便條垂直位置：距層底百分比（4–70；越大越高。2026-12-22 Fleming：便利貼可拖高一點） */
+  y?: number;
   /** 署名夥伴（便條／禮物） */
   author?: string;
   /** 禮物 id：同一 giftId 只定位既有物件，不重複收取 */

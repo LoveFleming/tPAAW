@@ -110,6 +110,9 @@ export const clampX = (x: number, w: number) => Math.min(98 - w / 2, Math.max(2 
 /** 編輯器存檔用的草稿（不含 id / createdAt） */
 export type ShelfDraft = Omit<ShelfItem, "id" | "createdAt">;
 
+/** 驚喜紀錄（回味用；P2 會接 LLM 事件的觸發來源） */
+export interface SurpriseLogEntry { kind: SurpriseKind; at: number; }
+
 const prefersReduced = () =>
   typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
@@ -138,6 +141,9 @@ interface StudioContextValue {
   night: boolean;
   setNight: (v: boolean) => void;
   runSurprise: (kind: SurpriseKind | "random") => void;
+  /** 2026-12-22 Fleming：驚喜留下來可以回味 — 最近 30 次紀錄（kind + 時間） */
+  surpriseLog: SurpriseLogEntry[];
+  replaySurprise: (kind: SurpriseKind) => void;
   clearSurprise: () => void;
   reducedMotion: boolean;
   toast: string | null;
@@ -177,6 +183,9 @@ export function StudioProvider({ focusMode, projectKey, workHint, agentKey, chil
   const [canUndo, setCanUndo] = useState(false);
   const [partnerId, setPartnerIdState] = useState<string>(DEFAULT_PARTNER_ID);
   const [effect, setEffect] = useState<SurpriseEffect | null>(null);
+  const [surpriseLog, setSurpriseLog] = useState<SurpriseLogEntry[]>(() => {
+    try { return JSON.parse(localStorage.getItem("paaw.studio.surpriseLog") || "[]"); } catch { return []; }
+  });
   const [night, setNight] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [revealToken, setRevealToken] = useState(0);
@@ -253,7 +262,13 @@ export function StudioProvider({ focusMode, projectKey, workHint, agentKey, chil
     seqRef.current += 1;
     setNight(false);
     setEffect({ seq: seqRef.current, kind: picked });
+    setSurpriseLog(prev => {
+      const next = [{ kind: picked, at: Date.now() }, ...prev].slice(0, 30);
+      try { localStorage.setItem("paaw.studio.surpriseLog", JSON.stringify(next)); } catch {}
+      return next;
+    });
   }, []);
+  const replaySurprise = useCallback((kind: SurpriseKind) => { runSurprise(kind); }, [runSurprise]);
 
   const addDecor = useCallback((decorId: string, defaultW: number) => {
     const id = `decor-${decorId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -394,6 +409,8 @@ export function StudioProvider({ focusMode, projectKey, workHint, agentKey, chil
     night,
     setNight,
     runSurprise,
+    replaySurprise,
+    surpriseLog,
     clearSurprise,
     reducedMotion,
     toast,
