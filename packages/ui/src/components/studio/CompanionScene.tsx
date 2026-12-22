@@ -74,8 +74,7 @@ export default function CompanionScene() {
       data-studio-companion
     >
       <div className="studio-scene-grip" onMouseDown={onDragStart} title={t("studio.resize")} aria-hidden="true" />
-      {/* 2026-12-22 Fleming：人太滿 → 整張照完整呈現（不裁切），上下/左右留白由模糊場景延伸填滿 */}
-      <img className="studio-scene-bg" key={`bg-${partner.id}`} src={partner.photo} alt="" aria-hidden="true" draggable={false} />
+      {/* 2026-12-22 晚：遠景版照片（handoff 指定 cover + 58% 60%，不加放大層） */}
       <div
         className="studio-scene-btn"
         title={`${partner.name} · ${partner.scene}`}
