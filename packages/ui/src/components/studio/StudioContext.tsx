@@ -149,6 +149,8 @@ interface StudioContextValue {
   reducedMotion: boolean;
   toast: string | null;
   say: (msg: string) => void;
+  /** 目前 agent（手动能能问 LLM 惊喜需要 crewId） */
+  agentKey?: string | null;
   // ── 引導到架子 ──
   revealToken: number;
   highlightId: string | null;
@@ -382,7 +384,7 @@ export function StudioProvider({ focusMode, projectKey, workHint, agentKey, stud
           });
           if (r.ok) {
             const d = await r.json();
-            if (d?.action === "show" && ["butterfly", "fireflies", "note", "joke"].includes(d.kind)) {
+            if (d?.action === "show" && ["butterfly", "fireflies", "note", "joke", "gift"].includes(d.kind)) {
               runSurprise(d.kind, { note: d.note || undefined, corner: d.corner === "left" ? "left" : "right" });
             }
           }
@@ -451,6 +453,7 @@ export function StudioProvider({ focusMode, projectKey, workHint, agentKey, stud
     reducedMotion,
     toast,
     say,
+    agentKey,
     revealToken,
     highlightId,
     revealShelf,

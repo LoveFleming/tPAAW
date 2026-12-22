@@ -10,6 +10,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "../../../i18n";
+import API_BASE from "../../../api";
 import { useStudio } from "../StudioContext";
 import type { SurpriseKind } from "../studioTypes";
 import "../studio.css";
@@ -21,8 +22,9 @@ interface Props {
 
 export default function SurpriseToolbar({ hidden }: Props) {
   const { t } = useI18n();
-  const { runSurprise, partner, reducedMotion } = useStudio();
+  const { runSurprise, partner, reducedMotion, agentKey, say } = useStudio();
   const [open, setOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
   const openedOnceRef = useRef(false);
   const openTimerRef = useRef<number | null>(null);
 
@@ -52,6 +54,34 @@ export default function SurpriseToolbar({ hidden }: Props) {
     runSurprise(kind);
   };
 
+  // 手動觸發點：force 繞過冷卻/夜間靜音，直接問 LLM 要不要給驚喜（驗證 prompt 與 LLM 有沒有運作）
+  const askLLM = async () => {
+    cancelOpening();
+    if (asking) return;
+    setAsking(true);
+    try {
+      const r = await fetch(`${API_BASE}/api/coding/companion/surprise`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ crewId: agentKey || "coding.architect", force: true }),
+      });
+      if (r.ok) {
+        const d = await r.json();
+        if (d?.action === "show" && ["butterfly", "fireflies", "note", "joke", "gift"].includes(d.kind)) {
+          runSurprise(d.kind, { note: d.note || undefined, corner: d.corner === "left" ? "left" : "right" });
+        } else {
+          say(t("studio.surpriseManualSilence"));
+        }
+      } else {
+        say(t("studio.surpriseManualFail"));
+      }
+    } catch {
+      say(t("studio.surpriseManualFail"));
+    } finally {
+      setAsking(false);
+    }
+  };
+
   if (hidden) return null;
 
   return (
@@ -59,6 +89,7 @@ export default function SurpriseToolbar({ hidden }: Props) {
       {open ? (
         <>
           <button type="button" className="studio-surprise-item is-random" onClick={() => fire("random")}>✦ {t("studio.surpriseRandom")}</button>
+          <button type="button" className="studio-surprise-item is-random" onClick={askLLM} disabled={asking} title={t("studio.surpriseAskLLMHint")}>🪄 {t("studio.surpriseAskLLM")}{asking ? "…" : ""}</button>
           <button type="button" className="studio-surprise-item" onClick={() => fire("butterfly")}>{t("studio.surpriseButterfly")}</button>
           <button type="button" className="studio-surprise-item" onClick={() => fire("fireflies")}>{t("studio.surpriseFireflies")}</button>
           <button type="button" className="studio-surprise-item" onClick={() => fire("note")}>{partner.name} {t("studio.surpriseNote")}</button>

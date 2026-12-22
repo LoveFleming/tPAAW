@@ -180,15 +180,27 @@ export default function SurpriseOverlay() {
     clearSurprise();
   };
 
-  const placeRocket = () => {
-    const { id, isNew } = addGift({
-      giftId: DEMO_GIFT_ID,
-      event: DEMO_GIFT_EVENT,
-      text: DEMO_GIFT_TEXT,
-      author: partner.name,
-    });
-    revealShelf(id);
-    say(isNew ? t("studio.giftPlaced") : t("studio.giftAlready"));
+  const placeGift = () => {
+    // LLM 小程式禮物（驚喜 prompt 2026-12-23：善用飾品寫小程式）；沒有 LLM 文字時退回示範火箭
+    if (effect?.note) {
+      const { id, isNew } = addGift({
+        giftId: "partner:handmade-program", // 夢件限定飾品：重複收下會提示已經有了
+        event: t("studio.giftLLMEvent"),
+        text: effect.note,
+        author: partner.name,
+      });
+      revealShelf(id);
+      say(isNew ? t("studio.giftPlaced") : t("studio.giftAlready"));
+    } else {
+      const { id, isNew } = addGift({
+        giftId: DEMO_GIFT_ID,
+        event: DEMO_GIFT_EVENT,
+        text: DEMO_GIFT_TEXT,
+        author: partner.name,
+      });
+      revealShelf(id);
+      say(isNew ? t("studio.giftPlaced") : t("studio.giftAlready"));
+    }
     clearSurprise();
   };
 
@@ -202,7 +214,7 @@ export default function SurpriseOverlay() {
   const body = kind === "note"
     ? (effect?.note || partner.note)
     : kind === "gift"
-      ? DEMO_GIFT_TEXT
+      ? (effect?.note || DEMO_GIFT_TEXT)
       : (effect?.note || DEMO_JOKES[jokeIdx % DEMO_JOKES.length]);
 
   return (
@@ -227,7 +239,7 @@ export default function SurpriseOverlay() {
               )}
               {kind === "gift" && (
                 <>
-                  <button type="button" onClick={placeRocket}>{t("studio.giftPlace")}</button>
+                  <button type="button" onClick={placeGift}>{t("studio.giftPlace")}</button>
                   <button type="button" onClick={clearSurprise}>{t("studio.noteDismiss")}</button>
                 </>
               )}

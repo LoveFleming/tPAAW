@@ -29,7 +29,7 @@ const MEM_FILE = join(MEM_DIR, "memory.json");
 const SURPRISE_FILE = join(MEM_DIR, "surprise.json");
 
 // ── P2 驚喜狀態（2026-12-22）：cooldown 與紀錄在程式端，LLM 只建議不強制 ──
-const SURPRISE_KINDS = ["butterfly", "fireflies", "note", "joke"];
+const SURPRISE_KINDS = ["butterfly", "fireflies", "note", "joke", "gift"];
 const SURPRISE_COOLDOWN_MS = 60 * 60 * 1000;   // 全域冷卻：每小時最多 1 次
 const SURPRISE_LOG_MAX = 30;
 async function loadSurpriseState() {
@@ -244,13 +244,14 @@ export default async function companionRoute(req, res) {
 - fireflies：右側場景變暗、螢火蟲光點飄起（無文字，純氣氛）
 - note：你親手寫的一張便條（note 必填，≤120 字，真誠、像朋友留的字條，不是客服）
 - joke：一個符合你個性的短笑話（note 必填，≤120 字）
+- gift：善用飾品、親手寫的一個小程式，當成禮物送上使用者的木架（note 必填，≤120 字，描述這個小程式飾品是什麼、會做什麼小巧思）
 
 corner 只在 note/joke 有意義：right=從右側你的照片區浮出、left=從左側使用者的木架區浮出。
 
 只輸出 JSON（不要 markdown、不要任何其他文字）：
 {"action":"silence"}
 或
-{"action":"show","kind":"butterfly|fireflies|note|joke","corner":"left|right","note":"kind=note/joke 時必填"}` },
+{"action":"show","kind":"butterfly|fireflies|note|joke|gift","corner":"left|right","note":"kind=note/joke/gift 時必填"}` },
         { role: "user", content: `${ctx}\n\n請決定：此刻要沉默還是給一個小驚喜。只輸出 JSON。` },
       ],
       temperature: 0.9,
@@ -276,7 +277,7 @@ corner 只在 note/joke 有意義：right=從右側你的照片區浮出、left=
             corner: d.corner === "left" ? "left" : "right",
             note: sanitizeNoteText(d.note),
           };
-          if ((d.kind === "note" || d.kind === "joke") && !decision.note) decision = { action: "silence" };
+          if ((d.kind === "note" || d.kind === "joke" || d.kind === "gift") && !decision.note) decision = { action: "silence" };
         }
       }
     } catch { /* 格式錯 = silence */ }
