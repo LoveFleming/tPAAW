@@ -142,7 +142,10 @@ export default function CodingIDE() {
   // 2026-12-22 Fleming：一鍵切回專注模式 — 右欄夥伴照消失、左欄切回 Files Explorer（純 Coding 佈局）
   const [studioOff, setStudioOff] = useState(() => { try { return localStorage.getItem("paaw.studio.off") === "1"; } catch { return false; } });
   useEffect(() => { try { localStorage.setItem("paaw.studio.off", studioOff ? "1" : "0"); } catch {} }, [studioOff]);
-  useEffect(() => { if (studioOff) setSidebarTab("files"); }, [studioOff]);
+  useEffect(() => {
+    if (studioOff) setSidebarTab("files");
+    else setSidebarTab("corner"); // 2026-12-22 Fleming 回報：切回工作室時我的一角要跟著回來
+  }, [studioOff]);
   const [aiPanelWidth, setAiPanelWidth] = useState(360);
   // 🧑‍🤝‍🧑 三夥伴工作室（2026-12-22）：≤900px 走單側抽屜，一次只開一側
   const [studioNarrow, setStudioNarrow] = useState(() => (typeof window === "undefined" ? false : window.innerWidth <= 900));
