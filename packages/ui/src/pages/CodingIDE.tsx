@@ -133,7 +133,8 @@ export default function CodingIDE() {
   // 左欄寬度：clamp(258px, 20vw, 340px)（spec §1）
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     if (typeof window === "undefined") return 258;
-    return Math.round(Math.min(340, Math.max(258, window.innerWidth * 0.2)));
+    // 2026-12-22 Fleming：左欄稍微窄一點（20vw/258-340 → 16vw/240-300）
+    return Math.round(Math.min(300, Math.max(240, window.innerWidth * 0.16)));
   });
   // Sidebar 視圖：檔案樹 vs Release Unit 樹（2026-08-22，North Star：RU 是導航第一原則）
   const [fileTreeHidden, setFileTreeHidden] = useState(false);
