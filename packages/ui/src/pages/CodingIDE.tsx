@@ -2834,7 +2834,7 @@ const sendChat = useCallback(async () => {
         )}
         {/* 🧘 2026-12-22 Fleming：一鍵切回專注模式（純 Coding 佈局：右欄夥伴照收起、左欄回 Files Explorer）— 跟 ⛶ 版面控制放一起 */}
         <button onClick={() => setStudioOff(v => !v)}
-          className="flex items-center gap-1.5 text-xs px-2 py-1 rounded transition-colors shrink-0"
+          className="ml-auto flex items-center gap-1.5 text-xs px-2 py-1 rounded transition-colors shrink-0"
           style={{ backgroundColor: studioOff ? tk.toolbarActive : "transparent", color: studioOff ? tk.accent : tk.toolbarTextMuted }}
           onMouseEnter={e => { if (!studioOff) e.currentTarget.style.backgroundColor = tk.toolbarHover; }}
           onMouseLeave={e => { e.currentTarget.style.backgroundColor = studioOff ? tk.toolbarActive : "transparent"; }}
@@ -2842,7 +2842,7 @@ const sendChat = useCallback(async () => {
           aria-pressed={studioOff}>{studioOff ? "🌿" : "🧘"}</button>
         {/* ⛶ 專注模式（2026-09-01 Fleming 要求）— 鋪滿整個視窗，蓋掉 PAAW sidebar/header，再按一次或 Esc 縮回 */}
         <button onClick={() => setFocusMode(v => !v)}
-          className="ml-auto flex items-center gap-1.5 text-xs px-2 py-1 rounded transition-colors shrink-0"
+          className="flex items-center gap-1.5 text-xs px-2 py-1 rounded transition-colors shrink-0"
           style={{ backgroundColor: focusMode ? tk.toolbarActive : "transparent", color: focusMode ? tk.accent : tk.toolbarTextMuted }}
           onMouseEnter={e => { if (!focusMode) e.currentTarget.style.backgroundColor = tk.toolbarHover; }}
           onMouseLeave={e => { e.currentTarget.style.backgroundColor = focusMode ? tk.toolbarActive : "transparent"; }}
