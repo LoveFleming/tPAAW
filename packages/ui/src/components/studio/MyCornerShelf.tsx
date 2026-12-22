@@ -211,6 +211,10 @@ export default function MyCornerShelf({ accent = "#385844" }: Props) {
         <button type="button" onClick={undo} disabled={!canUndo} title={t("studio.undo")}>↶ {t("studio.undo")}</button>
         <button type="button" onClick={() => openNoteEditor()}>＋ {t("studio.addNote")}</button>
         <button type="button" onClick={() => setPickerOpen(true)}>＋ {t("studio.addDecor")}</button>
+        {/* 2026-12-22 Fleming：驚喜紀錄移上來，放擺飾鈕旁邊 */}
+        <button type="button" className="studio-foot-btn" onClick={() => setLogOpen(true)} title={t("studio.surpriseLogTitle")}>
+          ✨ {t("studio.surpriseLogTitle")}{surpriseLog.length > 0 && <span className="studio-count">{surpriseLog.length}</span>}
+        </button>
       </div>
 
       <div className="studio-rack" ref={rackRef} style={{ ["--studio-layers" as string]: layers }}>
@@ -263,13 +267,12 @@ export default function MyCornerShelf({ accent = "#385844" }: Props) {
         {items.length === 0 && <div className="studio-empty">{t("studio.emptyShelf")}</div>}
       </div>
 
-      {/* 2026-12-22 Fleming：底排提示字拿掉 → 功能列：驚喜紀錄（回味重播）；儲存失敗才提示 */}
-      <div className="studio-hint studio-foot" role="status">
-        {!storageOk && <span className="studio-foot-warn">{t("studio.hintNoStore")}</span>}
-        <button type="button" className="studio-foot-btn" onClick={() => setLogOpen(true)} title={t("studio.surpriseLogTitle")}>
-          ✨ {t("studio.surpriseLogTitle")}{surpriseLog.length > 0 && <span className="studio-count">{surpriseLog.length}</span>}
-        </button>
-      </div>
+      {/* 2026-12-22 Fleming：驚喜紀錄移到上方工具列；底部只在儲存失敗時提示，櫃子佔滿剩餘高度 */}
+      {!storageOk && (
+        <div className="studio-hint studio-foot" role="status">
+          <span className="studio-foot-warn">{t("studio.hintNoStore")}</span>
+        </div>
+      )}
 
       {/* 驚喜紀錄：點一下回味重播 */}
       {logOpen && (
