@@ -638,6 +638,9 @@ const setChatMessages = useCallback((fn: (prev: ChatMessage[]) => ChatMessage[])
     return () => document.removeEventListener("click", handler);
   }, []);
 
+// 2026-12-22 Fleming：右欄夥伴情境照只在這三個 AI tab 出現（architect→曉薇 / developer→Priya / tester→Divya）
+const STUDIO_PARTNER_TABS = ["coding.architect", "coding.developer", "coding.tester"];
+
   // ── Coding Crew Definitions (dynamic from project crew API) ──
   // 2026-09-29：mode "chat"→"agent" — crew chat 恢復 ⚡ Tool Calls 面板 + interrupt/watchdog 生命週期
   // （chat 模式 isAgentMode=false → tool log 永不填充、面板永不顯示；請求 payload 兩模式完全相同）
@@ -3895,7 +3898,7 @@ const sendChat = useCallback(async () => {
         </div>
 
         {/* 🧑‍🤝‍🧑 右欄：三夥伴整張直幅情境照（三欄 layout 第三欄；2026-12-22 Fleming：全螢幕也要保留） */}
-        {!studioNarrow && <CompanionScene />}
+        {!studioNarrow && STUDIO_PARTNER_TABS.includes(activeCrew || "") && <CompanionScene />}
       </div>
 
       {/* ── Quick Open Modal (Cmd+P) ── */}

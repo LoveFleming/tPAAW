@@ -34,7 +34,7 @@ function loadWidth(): number {
 
 export default function CompanionScene() {
   const { t } = useI18n();
-  const { partner, cyclePartner, night } = useStudio();
+  const { partner, night } = useStudio();
   const [width, setWidth] = useState<number>(() => loadWidth());
   const [custom, setCustom] = useState<boolean>(() => {
     try { return !!localStorage.getItem(LS_WIDTH); } catch { return false; }
@@ -74,16 +74,17 @@ export default function CompanionScene() {
       data-studio-companion
     >
       <div className="studio-scene-grip" onMouseDown={onDragStart} title={t("studio.resize")} aria-hidden="true" />
-      <button
-        type="button"
+      {/* 2026-12-22 Fleming：人太滿 → 整張照完整呈現（不裁切），上下/左右留白由模糊場景延伸填滿 */}
+      <img className="studio-scene-bg" key={`bg-${partner.id}`} src={partner.photo} alt="" aria-hidden="true" draggable={false} />
+      <div
         className="studio-scene-btn"
-        onClick={cyclePartner}
-        title={`${t("studio.switchPartner")}：${partner.name} · ${partner.scene}`}
-        aria-label={`${t("studio.switchPartner")}：${partner.name}（${partner.role}）`}
+        title={`${partner.name} · ${partner.scene}`}
+        aria-label={`${partner.name}（${partner.role}）`}
+        data-studio-companion-name={partner.name}
       >
-        {/* key 讓切換夥伴時重新淡入，取消舊請求由 context 負責 */}
+        {/* key 讓切換夥伴時重新淡入；2026-12-22 Fleming：夥伴跟著 AI tab 走，點照片不再輪播 */}
         <img key={partner.id} src={partner.photo} alt="" draggable={false} />
-      </button>
+      </div>
     </div>
   );
 }
