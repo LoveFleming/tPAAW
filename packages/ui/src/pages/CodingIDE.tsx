@@ -62,7 +62,13 @@ import ApiMapSidebar from "../components/ApiMapSidebar";
 import ApiTesterTabs from "../components/ApiTesterTabs";
 import ApiRequestTabSheet, { type ApiRequestTabSheetHandle } from "../components/ApiRequestTabSheet";
 import AgentSideChat, { type AgentSideChatHandle } from "../components/AgentSideChat";
-import AICompanionPanel from "../components/AICompanionPanel"; // 2026-12-21：AI 夥伴陪伴區（spec v2 — LLM 動態訊息 + 輕量回饋）
+// 🧑‍🤝‍🧑 2026-12-22 三夥伴工作室 P1：右欄改成整張直幅情境照、左欄新增「我的一角」、中央下方掛驚喜預覽
+import { StudioProvider, useStudio } from "../components/studio/StudioContext";
+import CompanionScene from "../components/studio/CompanionScene";
+import MyCornerShelf from "../components/studio/MyCornerShelf";
+import SurpriseToolbar from "../components/studio/surprise/SurpriseToolbar";
+import SurpriseOverlay from "../components/studio/surprise/SurpriseOverlay";
+import { StudioNarrowControls, StudioNarrowDrawer, type StudioDrawerSide } from "../components/studio/StudioNarrow";
 import { useColResize, ColResizer } from "../components/ColResizer"; // 2026-10-09：side chat 左右 splitter
 import CrewManager from "../components/CrewManager";
 import { useAutoGrowTextarea } from "../components/ui/shared"; // 2026-12-02：輸入框隨内容長高
@@ -74,6 +80,23 @@ import FileViewer from "../pages/FileViewer";
 import { uiAlert, uiAlertError, uiConfirm } from "../components/ui/uiFeedback";
 // ┚ Tool Log 列（2026-10-24 Fleming：長指令摺疊、只顯示前後摘要 — heredoc 整段攤開看不到 agent 在幹嘛）
 import { ApiHeader, ApiHistoryItem, ApiResponse, BlameLine, CREW_TO_AGENT, ChatMessage, CodingEvent, EMPTY_TOOL_LOG, EditorTabContent, FsItem, GitCommit, GitFileStatus, MainTab, MainTabType, OpenTab, TREE_NOOP, ToolLogRow, _chatScrollCache, crewToAgentId, escapeHtml, fmtTime, getFileIcon, getHljsLang, getLanguage, highlightMatch, safeStr } from './coding-ide-helpers'; // 2026-11-07 抽出（types+helpers+EditorTabContent）
+
+/**
+ * StudioRevealBridge — 收下便條／火箭後，把左欄切回「我的一角」並亮起落點。
+ * 只認 revealToken 變化，避免父層 re-render 重複切分頁。
+ */
+function StudioRevealBridge({ onReveal }: { onReveal: () => void }) {
+  const { revealToken } = useStudio();
+  const lastRef = useRef(0);
+  const cbRef = useRef(onReveal);
+  cbRef.current = onReveal;
+  useEffect(() => {
+    if (revealToken === lastRef.current) return;
+    lastRef.current = revealToken;
+    if (revealToken > 0) cbRef.current();
+  }, [revealToken]);
+  return null;
+}
 
 export default function CodingIDE() {
   const { info: themeInfo } = useTheme();
@@ -108,19 +131,47 @@ export default function CodingIDE() {
   }), [themeInfo]);
 
   // ── Layout State ──
-  const [sidebarWidth, setSidebarWidth] = useState(258);
+  // 左欄寬度：clamp(258px, 20vw, 340px)（spec §1）
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    if (typeof window === "undefined") return 258;
+    return Math.round(Math.min(340, Math.max(258, window.innerWidth * 0.2)));
+  });
   // Sidebar 視圖：檔案樹 vs Release Unit 樹（2026-08-22，North Star：RU 是導航第一原則）
   const [fileTreeHidden, setFileTreeHidden] = useState(false);
   // ⛶ 專注模式（2026-09-01 Fleming 要求）— Coding App 鋪滿整個視窗（蓋掉 PAAW header/sidebar），Esc 或再按一次縮回
   const [focusMode, setFocusMode] = useState(false);
   const [aiPanelWidth, setAiPanelWidth] = useState(360);
-  // 🧑‍🤝‍🧑 AI Companion（2026-12-21 spec v2）：視窗寬度不足（<1280px）自動收合成 rail（保留展開入口）
-  const [companionViewportOk, setCompanionViewportOk] = useState(() => (typeof window === "undefined" ? true : window.innerWidth >= 1280));
+  // 🧑‍🤝‍🧑 三夥伴工作室（2026-12-22）：≤900px 走單側抽屜，一次只開一側
+  const [studioNarrow, setStudioNarrow] = useState(() => (typeof window === "undefined" ? false : window.innerWidth <= 900));
+  const [studioDrawer, setStudioDrawer] = useState<StudioDrawerSide>(null);
   useEffect(() => {
-    const onRz = () => setCompanionViewportOk(window.innerWidth >= 1280);
+    const onRz = () => {
+      const narrow = window.innerWidth <= 900;
+      setStudioNarrow(narrow);
+      if (!narrow) setStudioDrawer(null);
+    };
     window.addEventListener("resize", onRz);
     return () => window.removeEventListener("resize", onRz);
   }, []);
+  useEffect(() => {
+    if (!studioNarrow || !studioDrawer) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setStudioDrawer(null); };
+    // 點抽屜以外的地方（含中央工作區）就收起；抽屜本身與兩顆叫出按鈕不算
+    const onDown = (e: MouseEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (!el) return;
+      if (el.closest("[data-studio-drawer]") || el.closest("[data-studio-drawer-toggle]")) return;
+      setStudioDrawer(null);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDown, true);
+    };
+  }, [studioNarrow, studioDrawer]);
+  useEffect(() => { if (focusMode) setStudioDrawer(null); }, [focusMode]);
+
   const [terminalHeight, setTerminalHeight] = useState(200);
   const [showTerminal, setShowTerminal] = useState(false);
   const [showAiPanel, setShowAiPanel] = useState(false);
@@ -265,6 +316,7 @@ export default function CodingIDE() {
   const [crewConversations, setCrewConversations] = useState<Record<string, ChatMessage[]>>({});
   const chatMessages = useMemo(() => activeCrew ? (crewConversations[activeCrew] || []) : [], [activeCrew, crewConversations]);
   // companion 只拿「最近對話摘要」（role + 前 150 字，server 端再截）— 不送完整 history/code
+  // 2026-12-22 P1：陪伴面板改成純情境照，這裡先留著給 P2 的 LLM 陪伴契約（去敏摘要）使用
   const companionRecentChat = useCallback(() =>
     chatMessages.slice(-4).map(m => ({ role: m.role === "user" ? ("user" as const) : ("assistant" as const), text: String(m.content || "") })),
     [chatMessages]);
@@ -1294,7 +1346,17 @@ const setChatMessages = useCallback((fn: (prev: ChatMessage[]) => ChatMessage[])
   // 每個 RU 記住自己的樹展開狀態，切換不重置
   // ═══════════════════════════════════════════════
   const [releaseUnits, setReleaseUnits] = useState<{ id: string; path: string; label: string; exists?: boolean }[]>([]);
-  const [sidebarTab, setSidebarTab] = useState<"ru" | "files">("ru");
+  const [sidebarTab, setSidebarTab] = useState<"ru" | "files" | "corner">(() => {
+    // 記住上次選擇；第一次進來預設「我的一角」（spec §2）
+    try {
+      const saved = localStorage.getItem("paaw.studio.sidebarTab");
+      if (saved === "ru" || saved === "files" || saved === "corner") return saved;
+    } catch {}
+    return "corner";
+  });
+  useEffect(() => {
+    try { localStorage.setItem("paaw.studio.sidebarTab", sidebarTab); } catch {}
+  }, [sidebarTab]);
   const ruTreeCacheRef = useRef<Map<string, { expandedDirs: Set<string>; dirContents: Record<string, FsItem[]> }>>(new Map());
 
   // 載入 RU registry（GET /api/ru/workspaces）
@@ -2205,6 +2267,13 @@ const sendChat = useCallback(async () => {
   // RENDER
   // ═══════════════════════════════════════════════
   return (
+    <StudioProvider
+      focusMode={focusMode}
+      projectKey={rootPath || ""}
+      workHint={activeMainTab?.label}
+      agentKey={activeCrew}
+    >
+    <StudioRevealBridge onReveal={() => { setFileTreeHidden(false); setSidebarTab("corner"); }} />
     <div className={cn("h-full w-full coding-app-root", focusMode && "fixed inset-0 z-[9999]")}>
     {/* EM Orchestration Floating Panel */}
     {(emRunning || emLog.length > 0) && (
@@ -2751,6 +2820,12 @@ const sendChat = useCallback(async () => {
             </div>
           );
         })}
+        {/* 🧑‍🤝‍🧑 窄螢幕：兩顆按鈕叫出單側抽屜（≤900px） */}
+        {studioNarrow && !focusMode && (
+          <div className="ml-auto flex items-center gap-1 shrink-0">
+            <StudioNarrowControls drawer={studioDrawer} onToggle={side => setStudioDrawer(cur => (cur === side ? null : side))} />
+          </div>
+        )}
         {/* ⛶ 專注模式（2026-09-01 Fleming 要求）— 鋪滿整個視窗，蓋掉 PAAW sidebar/header，再按一次或 Esc 縮回 */}
         <button onClick={() => setFocusMode(v => !v)}
           className="ml-auto flex items-center gap-1.5 text-xs px-2 py-1 rounded transition-colors shrink-0"
@@ -2762,21 +2837,28 @@ const sendChat = useCallback(async () => {
       </div>
 
       {/* ── Main Content ── */}
-      <div className="flex-1 flex min-h-0">
-        {/* ── File Explorer（可隱藏）── */}
-        {!fileTreeHidden && (<>
-        <div className="flex flex-col shrink-0 select-none" style={{ width: sidebarWidth, backgroundColor: "#fff" }}>
-          {/* ── Sidebar tabs：① Release Unit ② Files Explorer（未選 RU 鎖定）── */}
-          <div className="flex items-stretch gap-0.5 px-1 pt-1 shrink-0" style={{ borderBottom: `1px solid ${tk.borderLight}` }}>
+      <div className="flex-1 flex min-h-0 relative">
+        {/* ── File Explorer / 我的一角（可隱藏；窄螢幕改成左抽屜）── */}
+        {!fileTreeHidden && !focusMode && (!studioNarrow || studioDrawer === "left") && (<>
+        <div className={cn("flex flex-col shrink-0 select-none", studioNarrow && "absolute inset-y-0 left-0 z-40 shadow-2xl")}
+          data-studio-drawer={studioNarrow && studioDrawer === "left" ? "left" : undefined}
+          style={{ width: sidebarWidth, maxWidth: "100%", backgroundColor: "#fff" }}>
+          {/* ── Sidebar tabs：① Release Unit ② Files Explorer ③ 我的一角 ── */}
+          <div className="flex items-stretch gap-0 px-1 pt-1 shrink-0 overflow-x-auto" style={{ borderBottom: `1px solid ${tk.borderLight}`, scrollbarWidth: "none" }}>
             <button onClick={() => setSidebarTab("ru")}
-              className={`flex items-center gap-1 px-2.5 py-1.5 text-xs shrink-0 transition-colors ${sidebarTab === "ru" ? "text-stone-800 font-semibold" : "text-stone-400 hover:text-stone-600"}`}
+              className={`flex items-center gap-1 px-1.5 py-1.5 text-[11px] shrink-0 transition-colors ${sidebarTab === "ru" ? "text-stone-800 font-semibold" : "text-stone-400 hover:text-stone-600"}`}
               style={{ borderBottom: `2px solid ${sidebarTab === "ru" ? tk.accent : "transparent"}` }}
               title={tt("ru.tabTooltip")}>📦 {tt("ru.tabRu", "Release Unit")}{releaseUnits.length > 0 && <span className="text-[10px] font-normal text-stone-400">{releaseUnits.length}</span>}</button>
             <button onClick={() => { if (rootPath) setSidebarTab("files"); }}
               disabled={!rootPath}
-              className={`flex items-center gap-1 px-2.5 py-1.5 text-xs shrink-0 transition-colors ${sidebarTab === "files" && rootPath ? "text-stone-800 font-semibold" : rootPath ? "text-stone-400 hover:text-stone-600" : "text-stone-300 cursor-not-allowed"}`}
+              className={`flex items-center gap-1 px-1.5 py-1.5 text-[11px] shrink-0 max-w-[92px] transition-colors ${sidebarTab === "files" && rootPath ? "text-stone-800 font-semibold" : rootPath ? "text-stone-400 hover:text-stone-600" : "text-stone-300 cursor-not-allowed"}`}
               style={{ borderBottom: `2px solid ${sidebarTab === "files" && rootPath ? tk.accent : "transparent"}` }}
-              title={rootPath ? tt("ru.tabFiles", "Files Explorer") : tt("ru.filesDisabled")}>🗂 {tt("ru.tabFiles", "Files Explorer")}</button>
+              title={rootPath ? tt("ru.tabFiles", "Files Explorer") : tt("ru.filesDisabled")}>🗂 <span className="truncate">{tt("studio.tabFiles", "Files Explorer")}</span></button>
+            {/* 2026-12-22 三夥伴工作室：我的一角（預設分頁，切換不破壞檔案樹展開/選取/捲動） */}
+            <button onClick={() => setSidebarTab("corner")}
+              className={`flex items-center gap-1 px-1.5 py-1.5 text-[11px] shrink-0 transition-colors ${sidebarTab === "corner" ? "text-stone-800 font-semibold" : "text-stone-400 hover:text-stone-600"}`}
+              style={{ borderBottom: `2px solid ${sidebarTab === "corner" ? tk.accent : "transparent"}` }}
+              title={tt("studio.tabCorner")}>🌿 {tt("studio.tabCorner")}</button>
           </div>
           <div className="px-2 py-0" style={{ borderBottom: `1px solid ${tk.borderLight}` }}>
             {/* Git branch indicator */}
@@ -2791,8 +2873,9 @@ const sendChat = useCallback(async () => {
               </div>
             )}
           </div>
-          <div className="flex-1 overflow-y-auto" style={{ scrollbarWidth: "thin" }}>
-            {sidebarTab === "files" && rootPath ? (
+          {/* 兩頁共用左欄：檔案樹保持掛載（隱藏）→ 切回不破壞展開/選取/捲動 */}
+          <div className={sidebarTab === "corner" ? "hidden" : "flex-1 min-h-0 overflow-y-auto"} style={{ scrollbarWidth: "thin" }}>
+            {sidebarTab !== "ru" && rootPath ? (
               <SidebarFileTree
                 projectRoot={rootPath}
                 activeFilePath={activeMainTab?.filePath || activeTabId}
@@ -2839,6 +2922,10 @@ const sendChat = useCallback(async () => {
               </div>
             )}
           </div>
+          {/* 我的一角（2026-12-22）：CSS 四層原木架、拖曳、復原 40 步、localStorage */}
+          <div className={sidebarTab === "corner" ? "flex-1 min-h-0" : "hidden"}>
+            <MyCornerShelf accent={tk.accent} />
+          </div>
           {/* ── .paaw/ Project Knowledge removed (agents maintain via API) ── */}
         </div>
 
@@ -2880,6 +2967,8 @@ const sendChat = useCallback(async () => {
             {/* Show hint only when dashboard is the sole tab */}
             {mainTabs.length === 1 && mainTabs[0].id === DASHBOARD_TAB_ID && <div className="px-4 py-1.5 text-xs text-stone-300">{tt("vibe.noFilesOpen")}</div>}
           </div>
+          {/* ✨ 驚喜預覽工具列（中央分頁下方，日常預設藏起來；專注模式收起） */}
+          <SurpriseToolbar hidden={focusMode} />
           {/* ── Content Area ── */}
           <div className="flex-1 flex min-h-0 overflow-hidden relative">
 
@@ -3409,18 +3498,6 @@ const sendChat = useCallback(async () => {
                 </div>
                 </div>
                 </div>
-                {/* 🧑‍🤝‍🧑 AI Companion Panel（2026-12-21 spec v3）— 整個靠右、全高：頭像+泡泡+三入口+風景窗+輸入框 */}
-                <AICompanionPanel
-                  crewId={activeCrew}
-                  agentKey={activeCrew}
-                  avatarUrl={profile?.imageUrl ? `${API_BASE}${profile.imageUrl}` : null}
-                  fallbackEmoji={crew?.emoji || "🤖"}
-                  accent={tk.accent}
-                  borderLight={tk.borderLight}
-                  bgMuted={tk.bgMuted}
-                  onRecentChat={companionRecentChat}
-                  viewportOk={companionViewportOk}
-                />
               </div>
               );
             })()}
@@ -3816,6 +3893,9 @@ const sendChat = useCallback(async () => {
 
           {/* Terminal — moved to main tab, bottom panel removed */}
         </div>
+
+        {/* 🧑‍🤝‍🧑 右欄：三夥伴整張直幅情境照（三欄 layout 的第三欄；專注模式收起） */}
+        {!focusMode && !studioNarrow && <CompanionScene />}
       </div>
 
       {/* ── Quick Open Modal (Cmd+P) ── */}
@@ -4077,8 +4157,17 @@ const sendChat = useCallback(async () => {
         </div>
       )}
 
+      {/* 🧑‍🤝‍🧑 窄螢幕右側夥伴抽屜（一次只開一側） */}
+      {studioNarrow && !focusMode && (
+        <StudioNarrowDrawer open={studioDrawer === "right"} onClose={() => setStudioDrawer(null)} />
+      )}
+
+      {/* ✨ 驚喜動畫層（透明 overlay；pointer-events:none、aria-hidden） */}
+      <SurpriseOverlay />
+
     </div>
     </div>
+    </StudioProvider>
   );
 }
 
