@@ -375,34 +375,20 @@
   padding: 0;
   border: 0;
   background: #2b2018;
-  overflow: hidden;
-}
-/* 2026-12-22 Fleming：鞋子被截斷 → 改成全身 fit（contain）＋兩側同圖柔焦補滿 */
-.studio-scene-btn::before {
-  content: "";
-  position: absolute;
-  inset: -6%;
-  background-image: var(--scene-photo);
-  background-size: cover;
-  background-position: center;
-  filter: blur(20px) brightness(0.62) saturate(0.85);
-  z-index: 0;
 }
 .studio-scene-btn:focus-visible { outline: 2px solid #7aa88a; outline-offset: -3px; }
 .studio-scene-btn img {
   position: relative;
-  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
-  /* 2026-12-22 Smile 版：全身完整（含鞋子）— contain 貼底，避免上下被裁 */
-  object-fit: contain;
-  object-position: center bottom;
+  /* 2026-12-22 MacBook 正放版：handoff 指定 cover + 52% 59%（直視使用者、筆電與桌緣平行） */
+  object-fit: cover;
+  object-position: 52% 59%;
   transition: filter 1s ease, opacity 0.28s ease;
 }
 /* 螢火蟲：右側場景稍微轉暗（spec §4） */
 .studio-scene.is-night .studio-scene-btn img { filter: brightness(0.52) saturate(0.9); }
-.studio-scene.is-night .studio-scene-btn::before { filter: blur(20px) brightness(0.34) saturate(0.8); }
 .studio-scene-grip {
   position: absolute;
   left: 0;

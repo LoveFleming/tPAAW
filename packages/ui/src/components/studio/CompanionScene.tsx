@@ -80,7 +80,6 @@ export default function CompanionScene() {
         title={`${partner.name} · ${partner.scene}`}
         aria-label={`${partner.name}（${partner.role}）`}
         data-studio-companion-name={partner.name}
-        style={{ ["--scene-photo" as string]: `url("${partner.photo}")` }}
       >
         {/* key 讓切換夥伴時重新淡入；2026-12-22 Fleming：夥伴跟著 AI tab 走，點照片不再輪播 */}
         <img key={partner.id} src={partner.photo} alt="" draggable={false} />
