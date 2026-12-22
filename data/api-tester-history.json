@@ -1,5 +1,41 @@
 [
   {
+    "id": "req-1797327204165",
+    "ts": "2026-12-15T09:33:24.165Z",
+    "method": "POST",
+    "url": "http://localhost:4418/api/auth/login",
+    "status": 200,
+    "elapsed": 47,
+    "headers": [
+      {
+        "key": "Content-Type",
+        "value": "application/json",
+        "enabled": true
+      }
+    ],
+    "body": "{\"username\":\"king\",\"password\":\"loveking\"}",
+    "streamMode": false,
+    "response": {
+      "status": 200,
+      "statusText": "OK",
+      "headers": {
+        "access-control-allow-headers": "Content-Type",
+        "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+        "access-control-allow-origin": "*",
+        "connection": "keep-alive",
+        "content-type": "application/json",
+        "date": "Tue, 15 Dec 2026 09:33:24 GMT",
+        "keep-alive": "timeout=5",
+        "set-cookie": "ls_auth=eyJ1Ijoia2luZyIsImYiOiIyYzQ5MTA3ZjVlMjgxMGEyIiwiaWF0IjoxNzk3MzI3MjA0MTU3fQ.2b2ad5e8c173a6135117833c568e3640bf54465f0a566a6e2cf13f8927573e68; Path=/; HttpOnly; SameSite=Lax",
+        "transfer-encoding": "chunked"
+      },
+      "body": "{\"ok\":true,\"user\":\"king\"}",
+      "elapsed": 47,
+      "size": 25
+    },
+    "source": "human"
+  },
+  {
     "id": "req-1794117341138",
     "ts": "2026-11-08T05:55:41.139Z",
     "method": "GET",

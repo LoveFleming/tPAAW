@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-07T07:00:14.346Z",
-  "headSha": "6627c958a",
+  "generatedAt": "2026-12-21T13:53:06.019Z",
+  "headSha": "2b4db4094",
   "tableHashes": {
-    "features": "7d3009359b6e5be4",
+    "features": "769ea210b63d5192",
     "apis": "346716912e8b6b31",
     "tests": "479e16b0ff54352f",
-    "changes": "7204cea87c367a33",
-    "knowledgeGaps": "041f1300d911cd9a"
+    "changes": "6ee158eede7635b9",
+    "knowledgeGaps": "8e26031feab8bd0c"
   },
   "root": null,
   "summary": {
@@ -254,12 +254,12 @@
         }
       ],
       "testCount": 37,
-      "changeCount": 82,
-      "lastChangeAt": "2026-12-02T17:43:46+08:00",
+      "changeCount": 80,
+      "lastChangeAt": "2026-12-14T14:37:56+08:00",
       "knowledgeGaps": [
         "no-runbook"
       ],
-      "_h": "954f4f335b885a92"
+      "_h": "53185ae1ba57159d"
     },
     {
       "id": "F20261107-002",
@@ -410,12 +410,12 @@
         }
       ],
       "testCount": 10,
-      "changeCount": 2,
-      "lastChangeAt": "2026-11-29T09:06:28+08:00",
+      "changeCount": 4,
+      "lastChangeAt": "2026-12-10T15:24:14+08:00",
       "knowledgeGaps": [
         "no-runbook"
       ],
-      "_h": "443aa0c22fa91d2c"
+      "_h": "86354d49e8268978"
     },
     {
       "id": "F20261109-005",
@@ -671,12 +671,12 @@
         }
       ],
       "testCount": 34,
-      "changeCount": 32,
-      "lastChangeAt": "2026-12-02T19:07:54+08:00",
+      "changeCount": 37,
+      "lastChangeAt": "2026-12-14T08:00:31+08:00",
       "knowledgeGaps": [
         "no-runbook"
       ],
-      "_h": "e84ec93e58557205"
+      "_h": "4c5239d712bdfa2c"
     },
     {
       "id": "F-018",
@@ -830,12 +830,12 @@
       "tests": [],
       "testCount": 0,
       "changeCount": 22,
-      "lastChangeAt": "2026-12-03T15:25:57+08:00",
+      "lastChangeAt": "2026-12-07T15:19:09+08:00",
       "knowledgeGaps": [
         "no-tests",
         "no-runbook"
       ],
-      "_h": "a88df264acaad02c"
+      "_h": "baf6606b457b918e"
     },
     {
       "id": "F20261107-011",
@@ -1161,13 +1161,13 @@
         }
       ],
       "testCount": 86,
-      "changeCount": 71,
-      "lastChangeAt": "2026-11-30T15:26:16+08:00",
+      "changeCount": 74,
+      "lastChangeAt": "2026-12-14T14:37:56+08:00",
       "knowledgeGaps": [
         "no-api-mapped",
         "no-runbook"
       ],
-      "_h": "7c4bc5a16f5ac145"
+      "_h": "9907072cb87dc586"
     },
     {
       "id": "F20261107-018",
@@ -1246,13 +1246,13 @@
         }
       ],
       "testCount": 8,
-      "changeCount": 2,
+      "changeCount": 1,
       "lastChangeAt": "2026-11-29T09:18:31+08:00",
       "knowledgeGaps": [
         "no-api-mapped",
         "no-runbook"
       ],
-      "_h": "994636aa78a00aae"
+      "_h": "7d83c3087913a3a5"
     },
     {
       "id": "F-022",
@@ -1406,13 +1406,13 @@
       "tests": [],
       "testCount": 0,
       "changeCount": 113,
-      "lastChangeAt": "2026-12-03T15:53:56+08:00",
+      "lastChangeAt": "2026-12-14T14:37:56+08:00",
       "knowledgeGaps": [
         "no-tests",
         "no-api-mapped",
         "no-runbook"
       ],
-      "_h": "22f5c5eba6b5d874"
+      "_h": "bcc6b5f0218d6706"
     },
     {
       "id": "F20261107-023",
@@ -1469,14 +1469,14 @@
         }
       ],
       "testCount": 0,
-      "changeCount": 11,
+      "changeCount": 10,
       "lastChangeAt": "2026-11-29T09:18:31+08:00",
       "knowledgeGaps": [
         "no-tests",
         "no-api-mapped",
         "no-runbook"
       ],
-      "_h": "656d72af750e03ee"
+      "_h": "15df71a8b7a1a588"
     },
     {
       "id": "F20261109-002",
@@ -1653,12 +1653,12 @@
         }
       ],
       "testCount": 46,
-      "changeCount": 8,
-      "lastChangeAt": "2026-11-28T08:36:01+08:00",
+      "changeCount": 11,
+      "lastChangeAt": "2026-12-14T07:51:57+08:00",
       "knowledgeGaps": [
         "no-runbook"
       ],
-      "_h": "ced56aae9082335e"
+      "_h": "3dd78c2f5012629e"
     },
     {
       "id": "F20261107-004",
@@ -1717,14 +1717,14 @@
         }
       ],
       "testCount": 0,
-      "changeCount": 5,
+      "changeCount": 4,
       "lastChangeAt": "2026-11-29T09:18:31+08:00",
       "knowledgeGaps": [
         "no-tests",
         "no-api-mapped",
         "no-runbook"
       ],
-      "_h": "3fa9d3b1c9a8d4d3"
+      "_h": "443f4d74d8414d52"
     },
     {
       "id": "F20261107-005",
@@ -1843,12 +1843,12 @@
         }
       ],
       "testCount": 19,
-      "changeCount": 11,
-      "lastChangeAt": "2026-12-02T19:07:54+08:00",
+      "changeCount": 13,
+      "lastChangeAt": "2026-12-14T08:00:31+08:00",
       "knowledgeGaps": [
         "no-runbook"
       ],
-      "_h": "54e2fac5ec6539f6"
+      "_h": "fc6082dd5bcfc3da"
     },
     {
       "id": "F20261107-006",
@@ -1969,12 +1969,12 @@
         }
       ],
       "testCount": 5,
-      "changeCount": 0,
-      "lastChangeAt": null,
+      "changeCount": 2,
+      "lastChangeAt": "2026-12-13T22:18:14+08:00",
       "knowledgeGaps": [
         "no-runbook"
       ],
-      "_h": "809db7967c6802b8"
+      "_h": "5a641a62279657d9"
     },
     {
       "id": "F20261016-001",
@@ -2506,11 +2506,11 @@
       ],
       "testCount": 8,
       "changeCount": 8,
-      "lastChangeAt": "2026-12-02T19:07:54+08:00",
+      "lastChangeAt": "2026-12-14T08:00:31+08:00",
       "knowledgeGaps": [
         "no-runbook"
       ],
-      "_h": "573b8fd39af31ad5"
+      "_h": "c30dcc4681246f12"
     },
     {
       "id": "F-030",
@@ -2623,13 +2623,13 @@
       "apiCount": 4,
       "tests": [],
       "testCount": 0,
-      "changeCount": 0,
-      "lastChangeAt": null,
+      "changeCount": 1,
+      "lastChangeAt": "2026-12-07T15:19:09+08:00",
       "knowledgeGaps": [
         "no-tests",
         "no-runbook"
       ],
-      "_h": "ac73f043d23512ba"
+      "_h": "25fc0c40553939e6"
     },
     {
       "id": "F20261016-025",
@@ -2898,13 +2898,13 @@
       "apiCount": 41,
       "tests": [],
       "testCount": 0,
-      "changeCount": 46,
-      "lastChangeAt": "2026-12-02T17:43:46+08:00",
+      "changeCount": 45,
+      "lastChangeAt": "2026-12-14T14:37:56+08:00",
       "knowledgeGaps": [
         "no-tests",
         "no-runbook"
       ],
-      "_h": "96009cdd73c1f987"
+      "_h": "d161566b32f68c17"
     },
     {
       "id": "F-028",
@@ -3085,11 +3085,11 @@
       ],
       "testCount": 6,
       "changeCount": 26,
-      "lastChangeAt": "2026-11-29T09:18:31+08:00",
+      "lastChangeAt": "2026-12-14T14:37:56+08:00",
       "knowledgeGaps": [
         "no-runbook"
       ],
-      "_h": "ad2895cb67807712"
+      "_h": "bc718d630600c432"
     },
     {
       "id": "F20261016-037",
@@ -3321,12 +3321,12 @@
         }
       ],
       "testCount": 3,
-      "changeCount": 0,
-      "lastChangeAt": null,
+      "changeCount": 3,
+      "lastChangeAt": "2026-12-14T07:51:57+08:00",
       "knowledgeGaps": [
         "no-runbook"
       ],
-      "_h": "fcd5f7454c330cc1"
+      "_h": "443df03660794dbe"
     },
     {
       "id": "F-035",
@@ -3454,14 +3454,14 @@
       "apiCount": 0,
       "tests": [],
       "testCount": 0,
-      "changeCount": 84,
-      "lastChangeAt": "2026-12-03T15:25:57+08:00",
+      "changeCount": 80,
+      "lastChangeAt": "2026-12-14T14:37:56+08:00",
       "knowledgeGaps": [
         "no-tests",
         "no-api-mapped",
         "no-runbook"
       ],
-      "_h": "d8f27dc21f4e023d"
+      "_h": "1abc37d6e80bc0f6"
     },
     {
       "id": "F-031",
@@ -3498,14 +3498,14 @@
       "apiCount": 0,
       "tests": [],
       "testCount": 0,
-      "changeCount": 0,
-      "lastChangeAt": null,
+      "changeCount": 1,
+      "lastChangeAt": "2026-12-13T20:53:11+08:00",
       "knowledgeGaps": [
         "no-tests",
         "no-api-mapped",
         "no-runbook"
       ],
-      "_h": "918676e8adb2b664"
+      "_h": "5671970fc3c9b6fc"
     },
     {
       "id": "F20261016-052",
@@ -3654,14 +3654,14 @@
       "apiCount": 0,
       "tests": [],
       "testCount": 0,
-      "changeCount": 0,
-      "lastChangeAt": null,
+      "changeCount": 4,
+      "lastChangeAt": "2026-12-14T07:51:57+08:00",
       "knowledgeGaps": [
         "no-tests",
         "no-api-mapped",
         "no-runbook"
       ],
-      "_h": "f9e427be73eefb2d"
+      "_h": "6b1b4671372cbb87"
     },
     {
       "id": "F20261016-059",
@@ -3748,13 +3748,13 @@
         }
       ],
       "testCount": 5,
-      "changeCount": 0,
-      "lastChangeAt": null,
+      "changeCount": 1,
+      "lastChangeAt": "2026-12-13T20:53:11+08:00",
       "knowledgeGaps": [
         "no-api-mapped",
         "no-runbook"
       ],
-      "_h": "c33ff7ee18c4561d"
+      "_h": "5f0a1248e8302a6a"
     },
     {
       "id": "F-058",
@@ -4119,13 +4119,13 @@
       "tests": [],
       "testCount": 0,
       "changeCount": 8,
-      "lastChangeAt": "2026-12-02T19:07:54+08:00",
+      "lastChangeAt": "2026-12-14T08:00:31+08:00",
       "knowledgeGaps": [
         "no-tests",
         "no-api-mapped",
         "no-runbook"
       ],
-      "_h": "e87a076f839c3b0e"
+      "_h": "b490cd7d87c75ede"
     },
     {
       "id": "F-007",
@@ -4210,13 +4210,13 @@
         }
       ],
       "testCount": 2,
-      "changeCount": 3,
-      "lastChangeAt": "2026-11-28T08:36:01+08:00",
+      "changeCount": 7,
+      "lastChangeAt": "2026-12-14T07:56:38+08:00",
       "knowledgeGaps": [
         "no-api-mapped",
         "no-runbook"
       ],
-      "_h": "a2cfb6f5e2038d09"
+      "_h": "4c9a54bafbdd1585"
     },
     {
       "id": "F-012",
@@ -4239,12 +4239,12 @@
       "tests": [],
       "testCount": 0,
       "changeCount": 21,
-      "lastChangeAt": "2026-12-03T15:25:57+08:00",
+      "lastChangeAt": "2026-12-07T15:19:09+08:00",
       "knowledgeGaps": [
         "no-tests",
         "no-runbook"
       ],
-      "_h": "786fc93afd04c055"
+      "_h": "464a869aea241f32"
     },
     {
       "id": "F-016",
@@ -4276,13 +4276,13 @@
       "apiCount": 12,
       "tests": [],
       "testCount": 0,
-      "changeCount": 3,
+      "changeCount": 2,
       "lastChangeAt": "2026-11-09T20:40:48+08:00",
       "knowledgeGaps": [
         "no-tests",
         "no-runbook"
       ],
-      "_h": "e1e67b68cd0f6896"
+      "_h": "c5092076df4335fd"
     },
     {
       "id": "F-017",
@@ -4315,12 +4315,12 @@
       ],
       "testCount": 7,
       "changeCount": 5,
-      "lastChangeAt": "2026-11-19T20:50:44+08:00",
+      "lastChangeAt": "2026-12-07T15:03:43+08:00",
       "knowledgeGaps": [
         "no-api-mapped",
         "no-runbook"
       ],
-      "_h": "59c8f411263d5d10"
+      "_h": "c506c8a61b383f05"
     },
     {
       "id": "F-020",
@@ -4460,14 +4460,14 @@
       "apiCount": 0,
       "tests": [],
       "testCount": 0,
-      "changeCount": 3,
-      "lastChangeAt": "2026-11-19T21:27:29+08:00",
+      "changeCount": 4,
+      "lastChangeAt": "2026-12-07T15:03:43+08:00",
       "knowledgeGaps": [
         "no-tests",
         "no-api-mapped",
         "no-runbook"
       ],
-      "_h": "96f40f3f1ed9a384"
+      "_h": "ee1c447fe6ffcfdc"
     },
     {
       "id": "F-033",
@@ -4856,14 +4856,14 @@
       "apiCount": 0,
       "tests": [],
       "testCount": 0,
-      "changeCount": 1,
-      "lastChangeAt": "2026-11-29T09:18:31+08:00",
+      "changeCount": 3,
+      "lastChangeAt": "2026-12-13T22:18:14+08:00",
       "knowledgeGaps": [
         "no-tests",
         "no-api-mapped",
         "no-runbook"
       ],
-      "_h": "d906b721e71c1571"
+      "_h": "4a4b71f2b2951fec"
     },
     {
       "id": "F-060",
@@ -10675,6 +10675,245 @@
   ],
   "changes": [
     {
+      "hash": "2b4db4094",
+      "date": "2026-12-14T14:37:56+08:00",
+      "subject": "fix(rr): 重跑 api-map 後 unit test 全 ✗ — 落庫前用 test-code-map 重連 + apiId 沿用",
+      "kind": "fix",
+      "files": 7,
+      "featureIds": [
+        "F-019",
+        "F20261016-031",
+        "F20261016-049",
+        "F20261107-001",
+        "F20261107-017",
+        "F20261107-022"
+      ],
+      "_h": "5bec20c78b808408"
+    },
+    {
+      "hash": "4df896265",
+      "date": "2026-12-14T08:23:01+08:00",
+      "subject": "test(vision): 鎖住系統附圖生命週期 + model 冷卻表（11 tests）",
+      "kind": "chore",
+      "files": 1,
+      "featureIds": [],
+      "_h": "ecc875211e31d200"
+    },
+    {
+      "hash": "81fc41af0",
+      "date": "2026-12-14T08:00:31+08:00",
+      "subject": "fix(vision): screenshot 附圖只給一輪看 — 不再每輪 vision 路由",
+      "kind": "fix",
+      "files": 2,
+      "featureIds": [
+        "F-006",
+        "F20261016-020",
+        "F20261107-005",
+        "F20261109-005"
+      ],
+      "_h": "56e604144ee51f46"
+    },
+    {
+      "hash": "172c3882f",
+      "date": "2026-12-14T07:56:38+08:00",
+      "subject": "fix(llm): 選 deepseek 卻每輪先打 glm — vision 路由 + 429 冷卻",
+      "kind": "fix",
+      "files": 3,
+      "featureIds": [
+        "F-006",
+        "F-010",
+        "F20261016-020",
+        "F20261107-005",
+        "F20261109-005"
+      ],
+      "_h": "ce4b275ecaf43361"
+    },
+    {
+      "hash": "c0c387f06",
+      "date": "2026-12-14T07:51:57+08:00",
+      "subject": "fix(llm-log): model/status 篩選 + 筆數改原始數字",
+      "kind": "fix",
+      "files": 2,
+      "featureIds": [
+        "F20261016-044",
+        "F20261016-058",
+        "F20261107-022",
+        "F20261109-002",
+        "F20261109-005"
+      ],
+      "_h": "ec076ec319421860"
+    },
+    {
+      "hash": "05e91d189",
+      "date": "2026-12-13T22:18:14+08:00",
+      "subject": "fix(llm-cost): 牌價改官方價 + cache read 分開計價 + 清掉測試 log",
+      "kind": "fix",
+      "files": 3,
+      "featureIds": [
+        "F-010",
+        "F-059",
+        "F20261016-010",
+        "F20261016-044",
+        "F20261016-058",
+        "F20261107-022",
+        "F20261109-002",
+        "F20261109-005"
+      ],
+      "_h": "1a1691f52a3f52f4"
+    },
+    {
+      "hash": "a00c52735",
+      "date": "2026-12-13T20:59:40+08:00",
+      "subject": "fix(llm-log): 分頁顯示全部呼叫（舊版固定只抓 200 筆，footer 還把 200 當總數）",
+      "kind": "fix",
+      "files": 2,
+      "featureIds": [
+        "F20261016-058",
+        "F20261107-022"
+      ],
+      "_h": "f6c16a36d5495d85"
+    },
+    {
+      "hash": "7248bb51b",
+      "date": "2026-12-13T20:53:11+08:00",
+      "subject": "fix(reports): 成本改用 provider 實計 + 修三張報表資料錯誤",
+      "kind": "fix",
+      "files": 15,
+      "featureIds": [
+        "F-010",
+        "F-059",
+        "F20261016-010",
+        "F20261016-044",
+        "F20261016-051",
+        "F20261016-058",
+        "F20261016-062",
+        "F20261107-005",
+        "F20261107-022",
+        "F20261109-002",
+        "F20261109-005"
+      ],
+      "_h": "2bc52abcec6b3e86"
+    },
+    {
+      "hash": "25994fa9e",
+      "date": "2026-12-11T11:18:21+08:00",
+      "subject": "fix(cu): API Map 分批再切細 + 逾時自動對半切批（公司 4 批仍有一批 timeout）",
+      "kind": "fix",
+      "files": 1,
+      "featureIds": [],
+      "_h": "41885c62c97dda01"
+    },
+    {
+      "hash": "08422762c",
+      "date": "2026-12-11T09:00:14+08:00",
+      "subject": "fix(release): PAAW 重啟後 Release Info 卡在「產生中」不會結束",
+      "kind": "fix",
+      "files": 2,
+      "featureIds": [
+        "F20261107-017"
+      ],
+      "_h": "974239b0572a05d4"
+    },
+    {
+      "hash": "27da1fe2c",
+      "date": "2026-12-10T16:24:51+08:00",
+      "subject": "fix(release): Release Info LLM timeout 2 分鐘 → 10 分鐘（公司慢 model）",
+      "kind": "fix",
+      "files": 1,
+      "featureIds": [
+        "F20261107-017"
+      ],
+      "_h": "b5bd5cf25d86e8b9"
+    },
+    {
+      "hash": "d1954a824",
+      "date": "2026-12-10T16:18:15+08:00",
+      "subject": "fix(release): Release Manager 文件生成改用 RM model selector 選的 model",
+      "kind": "fix",
+      "files": 8,
+      "featureIds": [
+        "F-019",
+        "F20261016-049",
+        "F20261107-001",
+        "F20261107-017",
+        "F20261107-022"
+      ],
+      "_h": "e9fa7b93645faf01"
+    },
+    {
+      "hash": "1b567e055",
+      "date": "2026-12-10T16:13:15+08:00",
+      "subject": "feat(cu): 每日定時全量只跑有新 commit 的 RU（省 token）",
+      "kind": "feat",
+      "files": 6,
+      "featureIds": [
+        "F20261109-005"
+      ],
+      "_h": "5dc6f7d7e377d4ef"
+    },
+    {
+      "hash": "fc4f83b0a",
+      "date": "2026-12-10T15:24:14+08:00",
+      "subject": "fix(docs): Prod Spec / DFO 分段生成（公司端 timeout 修正）",
+      "kind": "fix",
+      "files": 14,
+      "featureIds": [
+        "F20261016-031",
+        "F20261016-049",
+        "F20261107-001",
+        "F20261107-002",
+        "F20261107-017",
+        "F20261107-022"
+      ],
+      "_h": "4621a65b414a3e9c"
+    },
+    {
+      "hash": "da313fdf7",
+      "date": "2026-12-08T15:36:35+08:00",
+      "subject": "api-map 分批生成（504 修正）：tree-sitter 信號分小批逐批 LLM + 批次狀態持久化 + 只重跑失敗批/指定批 + 每批 timeout 可調",
+      "kind": "other",
+      "files": 26,
+      "featureIds": [
+        "F20261016-031",
+        "F20261107-001",
+        "F20261107-022"
+      ],
+      "_h": "4e4560e7e115b7f2"
+    },
+    {
+      "hash": "8e0c1abff",
+      "date": "2026-12-07T15:19:09+08:00",
+      "subject": "feat(api-tester): Postman 式 Save / Save As + 修存 collection",
+      "kind": "feat",
+      "files": 8,
+      "featureIds": [
+        "F-012",
+        "F-048",
+        "F20261016-049",
+        "F20261107-002",
+        "F20261107-009",
+        "F20261107-022"
+      ],
+      "_h": "961b8b938ad591aa"
+    },
+    {
+      "hash": "c287a42a4",
+      "date": "2026-12-07T15:03:43+08:00",
+      "subject": "fix(llm): HTML 回應不再炸 JSON.parse — 可行動錯誤 + fallback 啟動；UI API Map 元件不再硬編 4097",
+      "kind": "fix",
+      "files": 6,
+      "featureIds": [
+        "F-010",
+        "F-017",
+        "F-029",
+        "F20261016-049",
+        "F20261107-005",
+        "F20261107-022",
+        "F20261109-005"
+      ],
+      "_h": "43dc4bf16698d49a"
+    },
+    {
       "hash": "6627c958a",
       "date": "2026-12-06T11:53:34+08:00",
       "subject": "skill: install frontend-design (UI/UX design direction skill, adapted from anthropics/skills)",
@@ -13071,222 +13310,6 @@
         "F20261107-022"
       ],
       "_h": "a94036395726dab3"
-    },
-    {
-      "hash": "dfc62b10b",
-      "date": "2026-11-07T07:15:54+08:00",
-      "subject": "feat(rm): evidence matrix by commit line + API status auto AI summary + remove .paaw/releases badge",
-      "kind": "feat",
-      "files": 6,
-      "featureIds": [
-        "F-019",
-        "F20261016-049",
-        "F20261107-001",
-        "F20261107-022"
-      ],
-      "_h": "7068734d14ce7acd"
-    },
-    {
-      "hash": "9a3d2104b",
-      "date": "2026-11-06T21:16:49+08:00",
-      "subject": "API Tester 改版：Postman 式多 request tab + APIs 平面列表 + AI 新增 payload（2026-11-06 Fleming）",
-      "kind": "other",
-      "files": 8,
-      "featureIds": [
-        "F-012",
-        "F20261016-049",
-        "F20261107-009",
-        "F20261107-022"
-      ],
-      "_h": "818d06060f84f581"
-    },
-    {
-      "hash": "121d6dfe5",
-      "date": "2026-11-06T20:53:40+08:00",
-      "subject": "fix(rm): rm.aiVerify 拿掉重複 emoji（按鈕已內建 🔍）",
-      "kind": "fix",
-      "files": 4,
-      "featureIds": [],
-      "_h": "721c18cfb608cced"
-    },
-    {
-      "hash": "67a38f7b5",
-      "date": "2026-11-06T20:51:06+08:00",
-      "subject": "fix(rm): API 現況移除「變更」欄與 baseline 後變更 chip（Fleming 2026-11-06）",
-      "kind": "fix",
-      "files": 1,
-      "featureIds": [
-        "F20261016-049",
-        "F20261107-022"
-      ],
-      "_h": "bca65522a52182f5"
-    },
-    {
-      "hash": "b191cdcc7",
-      "date": "2026-11-06T20:40:22+08:00",
-      "subject": "fix(rm): header 按鈕換行 + commit 下拉可縮 — 修按鈕被遮住（Fleming 2026-11-06）",
-      "kind": "fix",
-      "files": 1,
-      "featureIds": [
-        "F20261016-049",
-        "F20261107-022"
-      ],
-      "_h": "fea2dd24431ea1bb"
-    },
-    {
-      "hash": "d68e76c2c",
-      "date": "2026-11-06T20:31:37+08:00",
-      "subject": "chore(deps): npm audit fix — undici 升 6.29.1（3 high 修掉：TLS 驗證繞過 + DoS）",
-      "kind": "chore",
-      "files": 1,
-      "featureIds": [],
-      "_h": "dc0f74b13e095add"
-    },
-    {
-      "hash": "89cd9c690",
-      "date": "2026-11-06T19:52:51+08:00",
-      "subject": "feat(rm): 大簡化 — 只留 Evidence Matrix（按 severity 排序）+ AI 實際查證按鈕 + report 選 commit 基準（Fleming 2026-11-06）",
-      "kind": "feat",
-      "files": 5,
-      "featureIds": [
-        "F20261016-049",
-        "F20261107-022"
-      ],
-      "_h": "c03287744c05da9c"
-    },
-    {
-      "hash": "1060cb3f1",
-      "date": "2026-11-06T19:22:22+08:00",
-      "subject": "feat(rm): 移除 Evidence Matrix Gaps（Exception Review）區塊（Fleming 2026-11-06）",
-      "kind": "feat",
-      "files": 1,
-      "featureIds": [
-        "F20261016-049",
-        "F20261107-022"
-      ],
-      "_h": "98cefe9c15771f47"
-    },
-    {
-      "hash": "1436ee0d1",
-      "date": "2026-11-05T21:15:07+08:00",
-      "subject": "feat(cu): feature-map v2 step 復活接回 CU pipeline（2026-11-05）— Slim CU 拔掉 step 後 organizeFeatureMapV2 成死碼，新專案（learning-space）生不出 FEATURES.json → features 0 → Evide",
-      "kind": "feat",
-      "files": 2,
-      "featureIds": [
-        "F20261016-031",
-        "F20261107-001",
-        "F20261107-022"
-      ],
-      "_h": "f829d371cc5c52e4"
-    },
-    {
-      "hash": "4dcf9cc1e",
-      "date": "2026-11-05T21:08:32+08:00",
-      "subject": "fix(cu): scan.json 寫檔前剝 LLM code fence — learning-space 實例：LLM 輸出含 ```json 圍籬+尾部散文 → JSON.parse 失敗 → features 匯入 0 筆（Evidence Matrix 全空根因之一）",
-      "kind": "fix",
-      "files": 1,
-      "featureIds": [
-        "F20261016-031",
-        "F20261107-001"
-      ],
-      "_h": "2c3f4f78e69085e8"
-    },
-    {
-      "hash": "05af6486e",
-      "date": "2026-11-05T20:22:39+08:00",
-      "subject": "feat(rm): 移除品質債現況區塊（Fleming 2026-11-05）",
-      "kind": "feat",
-      "files": 1,
-      "featureIds": [
-        "F20261016-049",
-        "F20261107-022"
-      ],
-      "_h": "35624bc8f3d14c03"
-    },
-    {
-      "hash": "cbdd6bdcd",
-      "date": "2026-11-05T20:16:36+08:00",
-      "subject": "feat(rm): 移除現況報告卡（Fleming 2026-11-05）— READY/stats/Tests/風險顯示拿掉；產生 Review Report 與 API 現況按鈕搬到頁面 header，功能不丟",
-      "kind": "feat",
-      "files": 1,
-      "featureIds": [
-        "F20261016-049",
-        "F20261107-022"
-      ],
-      "_h": "6c5d502eb7157672"
-    },
-    {
-      "hash": "152ee7d53",
-      "date": "2026-11-04T20:56:11+08:00",
-      "subject": "fix: 殘留未定義變數四處 — no-undef 靜態掃描（SQLite v2 大改範圍 53 檔）",
-      "kind": "fix",
-      "files": 4,
-      "featureIds": [
-        "F-006",
-        "F-016",
-        "F20261016-020",
-        "F20261016-031",
-        "F20261016-071",
-        "F20261107-001",
-        "F20261107-005",
-        "F20261107-017",
-        "F20261109-005",
-        "F20261121-012"
-      ],
-      "_h": "38492471431960c2"
-    },
-    {
-      "hash": "cdfef5ce1",
-      "date": "2026-11-04T18:00:58+08:00",
-      "subject": "fix(release-unit): featuresData 未定義導致 RU model 重建必炸 — 2026-11-01 rename 漏改（Release Manager 恆降級根因）",
-      "kind": "fix",
-      "files": 1,
-      "featureIds": [
-        "F20261107-019"
-      ],
-      "_h": "2f03cacabef41391"
-    },
-    {
-      "hash": "0cf29dc80",
-      "date": "2026-11-03T21:28:46+08:00",
-      "subject": "feat(rm): Release Manager 簡化 + API 現況一鍵清點（2026-11-03 Fleming）",
-      "kind": "feat",
-      "files": 6,
-      "featureIds": [
-        "F-019",
-        "F20261016-049",
-        "F20261107-001",
-        "F20261107-022"
-      ],
-      "_h": "a4b269a46af23932"
-    },
-    {
-      "hash": "2d6ec6a14",
-      "date": "2026-11-03T19:36:56+08:00",
-      "subject": "fix(tools): 🔴 reference_read 多掛載支援 — 原本只取第一個存在的 File Mount（configuredDirs.find），第二個以後的掛載 AI 完全讀不到（Fleming 回報「只能讀到第一個目錄」）。改成 refBases 全載入：list 列出所有掛載（by 目錄名）、pa",
-      "kind": "fix",
-      "files": 1,
-      "featureIds": [
-        "F-006",
-        "F20261016-020",
-        "F20261107-005",
-        "F20261109-005"
-      ],
-      "_h": "67d20420daaced89"
-    },
-    {
-      "hash": "c588d5057",
-      "date": "2026-11-03T11:12:25+08:00",
-      "subject": "fix(cu): 🔴 bulk ui-map backend-only 提前 return 真兇修正 — 純後端專案 ui-map 標 done 後 return 結束整個 CU run，code-intelligence/test-intelligence/error-codes/c4 全部不跑（公司端 api-m",
-      "kind": "fix",
-      "files": 3,
-      "featureIds": [
-        "F-017",
-        "F20261016-031",
-        "F20261107-001",
-        "F20261107-017"
-      ],
-      "_h": "b945cb7b05656a22"
     }
   ],
   "knowledgeGaps": {
@@ -13565,11 +13588,11 @@
       },
       {
         "file": "data/config/backup.json",
-        "commits": 5
+        "commits": 6
       },
       {
         "file": "data/notes/notebooks.json",
-        "commits": 3
+        "commits": 4
       },
       {
         "file": "packages/modules/coding/crews/coding.developer.json",
@@ -13596,8 +13619,8 @@
         "commits": 3
       },
       {
-        "file": "data/api-tester-history.json",
-        "commits": 2
+        "file": "packages/server/src/lib/api-map-batch.mjs",
+        "commits": 3
       }
     ]
   }

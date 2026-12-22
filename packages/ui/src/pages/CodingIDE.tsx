@@ -2821,7 +2821,7 @@ const sendChat = useCallback(async () => {
           );
         })}
         {/* 🧑‍🤝‍🧑 窄螢幕：兩顆按鈕叫出單側抽屜（≤900px） */}
-        {studioNarrow && !focusMode && (
+        {studioNarrow && (
           <div className="ml-auto flex items-center gap-1 shrink-0">
             <StudioNarrowControls drawer={studioDrawer} onToggle={side => setStudioDrawer(cur => (cur === side ? null : side))} />
           </div>
@@ -2839,7 +2839,7 @@ const sendChat = useCallback(async () => {
       {/* ── Main Content ── */}
       <div className="flex-1 flex min-h-0 relative">
         {/* ── File Explorer / 我的一角（可隱藏；窄螢幕改成左抽屜）── */}
-        {!fileTreeHidden && !focusMode && (!studioNarrow || studioDrawer === "left") && (<>
+        {!fileTreeHidden && (!studioNarrow || studioDrawer === "left") && (<>
         <div className={cn("flex flex-col shrink-0 select-none", studioNarrow && "absolute inset-y-0 left-0 z-40 shadow-2xl")}
           data-studio-drawer={studioNarrow && studioDrawer === "left" ? "left" : undefined}
           style={{ width: sidebarWidth, maxWidth: "100%", backgroundColor: "#fff" }}>
@@ -3894,8 +3894,8 @@ const sendChat = useCallback(async () => {
           {/* Terminal — moved to main tab, bottom panel removed */}
         </div>
 
-        {/* 🧑‍🤝‍🧑 右欄：三夥伴整張直幅情境照（三欄 layout 的第三欄；專注模式收起） */}
-        {!focusMode && !studioNarrow && <CompanionScene />}
+        {/* 🧑‍🤝‍🧑 右欄：三夥伴整張直幅情境照（三欄 layout 第三欄；2026-12-22 Fleming：全螢幕也要保留） */}
+        {!studioNarrow && <CompanionScene />}
       </div>
 
       {/* ── Quick Open Modal (Cmd+P) ── */}
@@ -4158,7 +4158,7 @@ const sendChat = useCallback(async () => {
       )}
 
       {/* 🧑‍🤝‍🧑 窄螢幕右側夥伴抽屜（一次只開一側） */}
-      {studioNarrow && !focusMode && (
+      {studioNarrow && (
         <StudioNarrowDrawer open={studioDrawer === "right"} onClose={() => setStudioDrawer(null)} />
       )}
 

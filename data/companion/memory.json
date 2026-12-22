@@ -1,0 +1,72 @@
+{
+ "messages": [
+  {
+   "id": "cmxxch8zpj6bdc",
+   "agentId": "coding.developer",
+   "message": "把下方 devtools 面板收起來、iframe 拉滿整個預覽區，應該就能看到完整的 render 畫面了。要我幫你調 IDE 預覽面板的設定嗎？",
+   "reaction": null,
+   "feedback": null,
+   "createdAt": "2026-12-21T14:02:51.205Z"
+  },
+  {
+   "id": "cmxxcque5ve23b",
+   "agentId": "coding.developer",
+   "message": "話說回來，剛才那個理化錯題分析到一半被中斷了——要接著把「熱的傳播」那塊補完嗎？",
+   "reaction": null,
+   "feedback": null,
+   "createdAt": "2026-12-21T14:10:18.845Z"
+  },
+  {
+   "id": "cmxxdmxw602ebc",
+   "agentId": "coding.architect",
+   "message": "有兩個架構師在爭論要不要加快取層，爭到最後一個人說：「不然先上快取、再上快取、再上快取——這樣至少有三層，聽起來比較穩。」結果延遲變三倍，因為每層都在互相等對方。」",
+   "reaction": null,
+   "feedback": null,
+   "kind": "joke",
+   "createdAt": "2026-12-21T14:35:16.374Z"
+  },
+  {
+   "id": "cmxxe1xmy6sv8p",
+   "agentId": "coding.architect",
+   "message": "有兩個 PM 在爭論需求要不要砍，最後結論是「都留，但分階段上」。工程師問：那第一階段是哪個？PM 說：「先上線的那個。」——嗯，這叫敏捷。\n\n其實我比較好奇，為什麼架構圖畫到最後都會變成三條線加一個問號？",
+   "reaction": null,
+   "feedback": null,
+   "kind": "joke",
+   "createdAt": "2026-12-21T14:46:55.882Z"
+  },
+  {
+   "id": "cmxxe34d3tvt7l",
+   "agentId": "coding.architect",
+   "message": "晚安～今天就別再畫架構圖了，讓那三條線自己也休息一下。",
+   "reaction": null,
+   "feedback": "晚安",
+   "kind": "chat",
+   "createdAt": "2026-12-21T14:47:51.255Z"
+  },
+  {
+   "id": "cmxxul7v3uexfa",
+   "agentId": "coding.developer",
+   "message": "早上六點半，這個時間醒著的人大概都在跟昨天沒收完的尾巴奮鬥。要不要先把熱傳播那塊補完，收個乾淨的尾？",
+   "reaction": null,
+   "feedback": null,
+   "createdAt": "2026-12-21T22:29:49.455Z"
+  },
+  {
+   "id": "cmxykgf9tlrk0e",
+   "agentId": "coding.developer",
+   "message": "老師 chat 的 mermaid 驗證過了，現在換我好奇：學生端看到圖表時，會不會反而更想問「為什麼」？",
+   "reaction": null,
+   "feedback": null,
+   "createdAt": "2026-12-22T10:33:55.793Z"
+  },
+  {
+   "id": "cmxyndhwq6t96f",
+   "agentId": "coding.developer",
+   "message": "Mermaid 驗證過了，現在換我好奇：學生看到圖表，是更懂還是更想問「為什麼」？這兩種結果其實都不錯。",
+   "reaction": null,
+   "feedback": null,
+   "createdAt": "2026-12-22T11:55:38.090Z"
+  }
+ ],
+ "prefs": []
+}
