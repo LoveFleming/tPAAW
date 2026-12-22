@@ -26,6 +26,31 @@ import { sanitizeId } from "../lib/coding-security.mjs";
 
 const MEM_DIR = resolve(DATA_HOME, "companion");
 const MEM_FILE = join(MEM_DIR, "memory.json");
+const SURPRISE_FILE = join(MEM_DIR, "surprise.json");
+
+// ── P2 驚喜狀態（2026-12-22）：cooldown 與紀錄在程式端，LLM 只建議不強制 ──
+const SURPRISE_KINDS = ["butterfly", "fireflies", "note", "joke"];
+const SURPRISE_COOLDOWN_MS = 60 * 60 * 1000;   // 全域冷卻：每小時最多 1 次
+const SURPRISE_LOG_MAX = 30;
+async function loadSurpriseState() {
+  try {
+    const d = JSON.parse(await readFile(SURPRISE_FILE, "utf-8"));
+    return { lastAt: typeof d.lastAt === "number" ? d.lastAt : 0, log: Array.isArray(d.log) ? d.log : [] };
+  } catch { return { lastAt: 0, log: [] }; }
+}
+async function saveSurpriseState(st) {
+  await mkdir(MEM_DIR, { recursive: true });
+  await writeFile(SURPRISE_FILE, JSON.stringify(st, null, 1), "utf-8");
+}
+/** 深夜 23:00–08:00（台灣）靜音 */
+function isNightInTaipei(d = new Date()) {
+  const h = Number(d.toLocaleString("en-GB", { timeZone: "Asia/Taipei", hour: "2-digit", hour12: false }));
+  return h >= 23 || h < 8;
+}
+/** LLM 文字消毒：去標籤角括號與控制字元、上限 120 字（spec：No answer without evidence 的 UI 面） */
+function sanitizeNoteText(t) {
+  return String(t || "").replace(/[<>\u0000-\u001f]/g, "").trim().slice(0, 120);
+}
 const MAX_MESSAGES = 200;   // 記憶上限（spec：限制筆數）
 const MAX_PREFS = 50;
 
@@ -167,6 +192,103 @@ export default async function companionRoute(req, res) {
 
   const json = (code, data) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(data)); return true; };
   const readJson = async () => { try { return JSON.parse(await readBody(req)); } catch { return null; } };
+
+  // ── POST /api/coding/companion/surprise — P2 驚喜決策（宣告式 JSON 契約）──
+  // LLM 只輸出 {"action":"silence"} 或 {"action":"show","kind","note?","corner?"}；
+  // kind 白名單外／格式錯一律 silence；cooldown/深夜靜音在程式端；絕不執行模型輸出的任何 JS/HTML。
+  if (url === "/api/coding/companion/surprise" && method === "POST") {
+    const body = await readJson();
+    if (!body?.crewId) return json(400, { error: "Missing crewId" });
+    let crewId;
+    try { crewId = sanitizeId(String(body.crewId)); } catch { return json(400, { error: "Bad crewId" }); }
+    const force = body.force === true; // 測試用：繞過冷卻與夜間靜音（仍記錄）
+
+    const crew = await loadCrew(crewId);
+    if (!crew) return json(404, { error: "Crew not found", crewId });
+
+    // 程式端 guard：全域冷卻 + 深夜靜音（LLM 無法繞過）
+    const st = await loadSurpriseState();
+    const sinceMs = Date.now() - st.lastAt;
+    if (!force) {
+      if (sinceMs < SURPRISE_COOLDOWN_MS) return json(200, { action: "silence", reason: "cooldown" });
+      if (isNightInTaipei()) return json(200, { action: "silence", reason: "night" });
+    }
+
+    // 摘要級 context（沿用 companion 原則：不收完整 code/chat，只收截斷摘要）
+    const mem = await loadMemory();
+    const recentKinds = st.log.slice(0, 5).map(e => e.kind);
+    const ctxLines = [
+      "# 當下情境",
+      `- AI 夥伴：${crew.codename}`,
+      `- 時間：${new Date().toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false })}（台灣）`,
+      body.cwd ? `- 專案：${basename(String(body.cwd).slice(0, 300))}` : null,
+      sinceMs > 0 ? `- 距上次驚喜：${Math.round(sinceMs / 60000)} 分鐘` : "- 距上次驚喜：很久沒有",
+      recentKinds.length ? `- 最近出過的驚喜（避免連續重複）：${recentKinds.join("、")}` : null,
+    ];
+    if (Array.isArray(body.recentChat)) {
+      for (const m of body.recentChat.slice(-4)) {
+        const t = String(m?.text || "").replace(/\s+/g, " ").slice(0, 150);
+        if (t) ctxLines.push(`- ${m.role === "user" ? "使用者" : "AI"}：${t}`);
+      }
+    }
+    const ctx = ctxLines.filter(Boolean).join("\n");
+
+    const result = await callProjectLLM({
+      messages: [
+        { role: "system", content: `你是工作室的氛圍夥伴（${crew.codename}）。你要決定「此刻」要不要給使用者一個小驚喜。
+
+大多數時候請選擇沉默（action: silence）——驚喜珍貴在稀少。只有當工作氛圍真的值得（例如剛完成一段工作的餘韻、連續努力後的喘口氣、或真的有好話想說）才出手。
+
+可選的驚喜：
+- butterfly：一隻蝴蝶從右側飛到左側木架的松樹上停留（無文字，純氣氛）
+- fireflies：右側場景變暗、螢火蟲光點飄起（無文字，純氣氛）
+- note：你親手寫的一張便條（note 必填，≤120 字，真誠、像朋友留的字條，不是客服）
+- joke：一個符合你個性的短笑話（note 必填，≤120 字）
+
+corner 只在 note/joke 有意義：right=從右側你的照片區浮出、left=從左側使用者的木架區浮出。
+
+只輸出 JSON（不要 markdown、不要任何其他文字）：
+{"action":"silence"}
+或
+{"action":"show","kind":"butterfly|fireflies|note|joke","corner":"left|right","note":"kind=note/joke 時必填"}` },
+        { role: "user", content: `${ctx}\n\n請決定：此刻要沉默還是給一個小驚喜。只輸出 JSON。` },
+      ],
+      temperature: 0.9,
+      maxTokens: 300,
+      thinking: "off",
+      disableThinking: true,
+      ...(body.model ? { model: body.model } : {}),
+    }, { caller: "companion-surprise", agentId: "companion", maxRetries: 1, timeoutMs: 30_000 });
+
+    // 嚴格 schema 驗證：任何不合 = silence（絕不執行/渲染模型輸出的程式碼）
+    let decision = { action: "silence" };
+    try {
+      let raw = String(result?.content || "").trim();
+      const fence = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
+      if (fence) raw = fence[1].trim();
+      const a = raw.indexOf("{"), b = raw.lastIndexOf("}");
+      if (a >= 0 && b > a) {
+        const d = JSON.parse(raw.slice(a, b + 1));
+        if (d?.action === "show" && SURPRISE_KINDS.includes(d.kind)) {
+          decision = {
+            action: "show",
+            kind: d.kind,
+            corner: d.corner === "left" ? "left" : "right",
+            note: sanitizeNoteText(d.note),
+          };
+          if ((d.kind === "note" || d.kind === "joke") && !decision.note) decision = { action: "silence" };
+        }
+      }
+    } catch { /* 格式錯 = silence */ }
+
+    if (decision.action !== "show") return json(200, { action: "silence", reason: "model" });
+
+    st.lastAt = Date.now();
+    st.log.unshift({ kind: decision.kind, at: st.lastAt });
+    st.log = st.log.slice(0, SURPRISE_LOG_MAX);
+    await saveSurpriseState(st);
+    return json(200, { action: "show", id: `s${st.lastAt.toString(36)}`, kind: decision.kind, corner: decision.corner, note: decision.note || null });
+  }
 
   // ── POST /api/coding/companion/generate ──
   if (url === "/api/coding/companion/generate" && method === "POST") {

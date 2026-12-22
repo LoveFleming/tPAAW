@@ -11,6 +11,7 @@
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import API_BASE from "../../api";
 import { DEFAULT_PARTNER_ID, PARTNERS, partnerForAgent, type PartnerDef } from "./studioAssets";
 import { demoInitialShelf } from "./studioDemoData";
 import {
@@ -140,7 +141,7 @@ interface StudioContextValue {
   effect: SurpriseEffect | null;
   night: boolean;
   setNight: (v: boolean) => void;
-  runSurprise: (kind: SurpriseKind | "random") => void;
+  runSurprise: (kind: SurpriseKind | "random", opts?: { note?: string; corner?: "left" | "right" }) => void;
   /** 2026-12-22 Fleming：驚喜留下來可以回味 — 最近 30 次紀錄（kind + 時間） */
   surpriseLog: SurpriseLogEntry[];
   replaySurprise: (kind: SurpriseKind) => void;
@@ -163,6 +164,8 @@ export function useStudio(): StudioContextValue {
 }
 
 interface ProviderProps {
+  /** P2（2026-12-22）：工作室是否開啟（ CodingIDE 傳 !studioOff）— 關閉時不排程驚喜 */
+  studioActive?: boolean;
   /** 專注模式：立刻中止特效與主動觸發 */
   focusMode?: boolean;
   /** 專案切換鍵（rootPath）：切專案時清掉特效 */
@@ -174,7 +177,7 @@ interface ProviderProps {
   children: React.ReactNode;
 }
 
-export function StudioProvider({ focusMode, projectKey, workHint, agentKey, children }: ProviderProps) {
+export function StudioProvider({ focusMode, projectKey, workHint, agentKey, studioActive = true, children }: ProviderProps) {
   const initial = useRef<{ items: ShelfItem[]; ok: boolean } | null>(null);
   if (initial.current === null) initial.current = loadShelf(workHint);
 
@@ -248,7 +251,7 @@ export function StudioProvider({ focusMode, projectKey, workHint, agentKey, chil
     setNight(false);
   }, []);
 
-  const runSurprise = useCallback((kind: SurpriseKind | "random") => {
+  const runSurprise = useCallback((kind: SurpriseKind | "random", opts?: { note?: string; corner?: "left" | "right" }) => {
     let picked: SurpriseKind;
     if (kind === "random") {
       // 從後五項抽一項，連續兩次不重複
@@ -261,7 +264,7 @@ export function StudioProvider({ focusMode, projectKey, workHint, agentKey, chil
     }
     seqRef.current += 1;
     setNight(false);
-    setEffect({ seq: seqRef.current, kind: picked });
+    setEffect({ seq: seqRef.current, kind: picked, ...(opts?.note ? { note: opts.note.slice(0, 120) } : {}), ...(opts?.corner ? { corner: opts.corner } : {}) });
     setSurpriseLog(prev => {
       const next = [{ kind: picked, at: Date.now() }, ...prev].slice(0, 30);
       try { localStorage.setItem("paaw.studio.surpriseLog", JSON.stringify(next)); } catch {}
@@ -357,6 +360,39 @@ export function StudioProvider({ focusMode, projectKey, workHint, agentKey, chil
     if (!agentKey) return;
     setPartnerIdState(partnerForAgent(agentKey).id);
   }, [agentKey]);
+
+  // ── P2 自動驚喜排程（2026-12-22）：時間不固定 — 每 8–15 分鐘隨機問一次 LLM ──
+  // 程式端 guard 也在 server（全域冷卻每小時 ≤1、深夜靜音）；這裡只在不打擾時才問。
+  useEffect(() => {
+    let timer: number | null = null;
+    let stopped = false;
+    const schedule = () => {
+      const waitMs = (8 + Math.random() * 7) * 60 * 1000; // 8–15 分
+      timer = window.setTimeout(check, waitMs);
+    };
+    const check = async () => {
+      if (stopped) return;
+      const quiet = !studioActive || focusMode || document.hidden;
+      if (!quiet) {
+        try {
+          const r = await fetch(`${API_BASE}/api/coding/companion/surprise`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ crewId: agentKey || "coding.architect" }),
+          });
+          if (r.ok) {
+            const d = await r.json();
+            if (d?.action === "show" && ["butterfly", "fireflies", "note", "joke"].includes(d.kind)) {
+              runSurprise(d.kind, { note: d.note || undefined, corner: d.corner === "left" ? "left" : "right" });
+            }
+          }
+        } catch { /* 失敗即安靜（spec） */ }
+      }
+      schedule();
+    };
+    schedule();
+    return () => { stopped = true; if (timer) window.clearTimeout(timer); };
+  }, [studioActive, focusMode, agentKey, runSurprise]);
 
   // 清理時機：專注模式、切專案、頁面隱藏、Esc、卸載（spec §4）
   useEffect(() => {

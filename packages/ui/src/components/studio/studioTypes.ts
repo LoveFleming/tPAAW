@@ -56,6 +56,10 @@ export type SurpriseKind = "butterfly" | "fireflies" | "note" | "joke" | "gift";
 export interface SurpriseEffect {
   seq: number;
   kind: SurpriseKind;
+  /** P2（2026-12-22）：LLM 生成的便條/笑話文字（demo 沒有時走 studioDemoData） */
+  note?: string;
+  /** P2：紙卡從哪一角出 — left=使用者木架區 / right=夥伴照片區（預設） */
+  corner?: "left" | "right";
 }
 
 export interface GiftPayload {

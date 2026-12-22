@@ -50,10 +50,13 @@ export default function SurpriseOverlay() {
   const seq = effect?.seq ?? 0;
   const isCard = kind === "note" || kind === "joke" || kind === "gift";
 
-  /** 紙卡位置：右側夥伴照上方；窄螢幕沒有右欄時貼右上角 */
+  /** 紙卡位置：右側夥伴照上方；corner=left（P2）錨左側木架；窄螢幕貼右上角 */
   const measureCard = useCallback(() => {
     const vw = window.innerWidth;
-    const host = document.querySelector("[data-studio-companion]") as HTMLElement | null;
+    // P2：LLM 決定從哪一角出 — left=使用者的木架區
+    const host = (effect?.corner === "left"
+      ? document.querySelector("[data-studio-shelf]")
+      : document.querySelector("[data-studio-companion]")) as HTMLElement | null;
     if (host) {
       const r = host.getBoundingClientRect();
       const width = Math.min(300, Math.max(200, r.width - 22));
@@ -170,7 +173,8 @@ export default function SurpriseOverlay() {
 
   const acceptNote = () => {
     // 保留原意與署名；收下才動架子
-    const id = addNote({ text: `${partner.note} — ${partner.name}`, color: 0, author: partner.name });
+    const text = effect?.note || partner.note;
+    const id = addNote({ text: `${text} — ${partner.name}`, color: 0, author: partner.name });
     revealShelf(id);
     say(t("studio.noteSaved"));
     clearSurprise();
@@ -194,11 +198,12 @@ export default function SurpriseOverlay() {
       ? `${partner.name} · ${t("studio.giftTitle")}`
       : t("studio.jokeTitle");
 
+  // P2（2026-12-22）：LLM 生成的文字優先；demo 資料只是 fallback
   const body = kind === "note"
-    ? partner.note
+    ? (effect?.note || partner.note)
     : kind === "gift"
       ? DEMO_GIFT_TEXT
-      : DEMO_JOKES[jokeIdx % DEMO_JOKES.length];
+      : (effect?.note || DEMO_JOKES[jokeIdx % DEMO_JOKES.length]);
 
   return (
     <>
