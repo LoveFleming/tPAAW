@@ -2318,5 +2318,7 @@
   "studio.giftAlready": "That rocket is already on your shelf",
   "studio.switchPartner": "Click the photo to switch partner",
   "studio.resize": "Drag to resize",
-  "studio.partnerLabel": "Partner"
+  "studio.partnerLabel": "Partner",
+  "studio.focusClean": "Focus mode (hide studio)",
+  "studio.backToStudio": "Back to studio (companions + my corner)"
 }

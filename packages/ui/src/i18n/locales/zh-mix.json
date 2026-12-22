@@ -2318,5 +2318,7 @@
   "studio.giftAlready": "這枚火箭已經在架子上了",
   "studio.switchPartner": "點照片切換夥伴",
   "studio.resize": "拖曳調整寬度",
-  "studio.partnerLabel": "夥伴"
+  "studio.partnerLabel": "夥伴",
+  "studio.focusClean": "專注模式（收起工作室）",
+  "studio.backToStudio": "切回工作室（夥伴照＋我的一角）"
 }

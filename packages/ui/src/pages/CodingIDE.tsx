@@ -66,7 +66,6 @@ import AgentSideChat, { type AgentSideChatHandle } from "../components/AgentSide
 import { StudioProvider, useStudio } from "../components/studio/StudioContext";
 import CompanionScene from "../components/studio/CompanionScene";
 import MyCornerShelf from "../components/studio/MyCornerShelf";
-import SurpriseToolbar from "../components/studio/surprise/SurpriseToolbar";
 import SurpriseOverlay from "../components/studio/surprise/SurpriseOverlay";
 import { StudioNarrowControls, StudioNarrowDrawer, type StudioDrawerSide } from "../components/studio/StudioNarrow";
 import { useColResize, ColResizer } from "../components/ColResizer"; // 2026-10-09：side chat 左右 splitter
@@ -140,6 +139,10 @@ export default function CodingIDE() {
   const [fileTreeHidden, setFileTreeHidden] = useState(false);
   // ⛶ 專注模式（2026-09-01 Fleming 要求）— Coding App 鋪滿整個視窗（蓋掉 PAAW header/sidebar），Esc 或再按一次縮回
   const [focusMode, setFocusMode] = useState(false);
+  // 2026-12-22 Fleming：一鍵切回專注模式 — 右欄夥伴照消失、左欄切回 Files Explorer（純 Coding 佈局）
+  const [studioOff, setStudioOff] = useState(() => { try { return localStorage.getItem("paaw.studio.off") === "1"; } catch { return false; } });
+  useEffect(() => { try { localStorage.setItem("paaw.studio.off", studioOff ? "1" : "0"); } catch {} }, [studioOff]);
+  useEffect(() => { if (studioOff) setSidebarTab("files"); }, [studioOff]);
   const [aiPanelWidth, setAiPanelWidth] = useState(360);
   // 🧑‍🤝‍🧑 三夥伴工作室（2026-12-22）：≤900px 走單側抽屜，一次只開一側
   const [studioNarrow, setStudioNarrow] = useState(() => (typeof window === "undefined" ? false : window.innerWidth <= 900));
@@ -2829,6 +2832,14 @@ const sendChat = useCallback(async () => {
             <StudioNarrowControls drawer={studioDrawer} onToggle={side => setStudioDrawer(cur => (cur === side ? null : side))} />
           </div>
         )}
+        {/* 🧘 2026-12-22 Fleming：一鍵切回專注模式（純 Coding 佈局：右欄夥伴照收起、左欄回 Files Explorer）— 跟 ⛶ 版面控制放一起 */}
+        <button onClick={() => setStudioOff(v => !v)}
+          className="flex items-center gap-1.5 text-xs px-2 py-1 rounded transition-colors shrink-0"
+          style={{ backgroundColor: studioOff ? tk.toolbarActive : "transparent", color: studioOff ? tk.accent : tk.toolbarTextMuted }}
+          onMouseEnter={e => { if (!studioOff) e.currentTarget.style.backgroundColor = tk.toolbarHover; }}
+          onMouseLeave={e => { e.currentTarget.style.backgroundColor = studioOff ? tk.toolbarActive : "transparent"; }}
+          title={studioOff ? tt("studio.backToStudio") : tt("studio.focusClean")}
+          aria-pressed={studioOff}>{studioOff ? "🌿" : "🧘"}</button>
         {/* ⛶ 專注模式（2026-09-01 Fleming 要求）— 鋪滿整個視窗，蓋掉 PAAW sidebar/header，再按一次或 Esc 縮回 */}
         <button onClick={() => setFocusMode(v => !v)}
           className="ml-auto flex items-center gap-1.5 text-xs px-2 py-1 rounded transition-colors shrink-0"
@@ -2970,8 +2981,6 @@ const sendChat = useCallback(async () => {
             {/* Show hint only when dashboard is the sole tab */}
             {mainTabs.length === 1 && mainTabs[0].id === DASHBOARD_TAB_ID && <div className="px-4 py-1.5 text-xs text-stone-300">{tt("vibe.noFilesOpen")}</div>}
           </div>
-          {/* ✨ 驚喜預覽工具列（中央分頁下方，日常預設藏起來；專注模式收起） */}
-          <SurpriseToolbar hidden={focusMode} />
           {/* ── Content Area ── */}
           <div className="flex-1 flex min-h-0 overflow-hidden relative">
 
@@ -3898,7 +3907,7 @@ const sendChat = useCallback(async () => {
         </div>
 
         {/* 🧑‍🤝‍🧑 右欄：三夥伴整張直幅情境照（三欄 layout 第三欄；2026-12-22 Fleming：全螢幕也要保留） */}
-        {!studioNarrow && STUDIO_PARTNER_TABS.includes(activeCrew || "") && <CompanionScene />}
+        {!studioOff && !studioNarrow && STUDIO_PARTNER_TABS.includes(activeCrew || "") && <CompanionScene />}
       </div>
 
       {/* ── Quick Open Modal (Cmd+P) ── */}

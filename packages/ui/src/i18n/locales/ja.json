@@ -2318,5 +2318,7 @@
   "studio.giftAlready": "そのロケットはもう棚にあります",
   "studio.switchPartner": "写真をクリックで相棒を交代",
   "studio.resize": "ドラッグで幅を調整",
-  "studio.partnerLabel": "相棒"
+  "studio.partnerLabel": "相棒",
+  "studio.focusClean": "集中モード（スタジオを隠す）",
+  "studio.backToStudio": "スタジオに戻る（仲間＋私の一角）"
 }
