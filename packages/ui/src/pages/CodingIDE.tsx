@@ -2690,7 +2690,7 @@ const sendChat = useCallback(async () => {
 
     <div className={cn("h-full flex flex-col w-full overflow-hidden", studioV2.on && "studio-v2-frame studio-v2-surface")} style={{ backgroundColor: "#fff" }}>
       {/* ── Top Bar ── */}
-      <div className="flex items-center h-9 px-2 border-b shrink-0 select-none" style={{ backgroundColor: tk.toolbarBg, borderColor: tk.toolbarBorder }}>
+      <div className={cn("flex items-center h-9 px-2 border-b shrink-0 select-none", studioV2.on && "studio-v2-toolbar")} style={{ backgroundColor: tk.toolbarBg, borderColor: tk.toolbarBorder }}>
         {/* ── Left-side toolbar: all features with icon + name ── */}
         {/* 🗂️ File tree 顯隱切換（2026-08-16 Fleming 要求；08-19 移到最前 — 控制左側欄的開關放最左邊） */}
         <button onClick={() => setFileTreeHidden(v => !v)}
@@ -2982,9 +2982,9 @@ const sendChat = useCallback(async () => {
         </>)}
 
         {/* ── Center: Unified Tab System ── */}
-        <div className="flex-1 flex flex-col min-w-0">
+        <div className={cn("flex-1 flex flex-col min-w-0", studioV2.on && "studio-v2-tabsheet")}>
           {/* Tab Bar — all tabs (files + tools + AI crew) */}
-          <div ref={tabBarRef} className="flex items-end shrink-0 overflow-x-auto" style={{ backgroundColor: tk.bgMuted, borderBottom: `1px solid ${tk.borderLight}` }}>
+          <div ref={tabBarRef} className={cn("flex items-end shrink-0 overflow-x-auto", studioV2.on && "studio-v2-tabbar")} style={{ backgroundColor: tk.bgMuted, borderBottom: `1px solid ${tk.borderLight}` }}>
             {mainTabs.map(tab => {
               const isEditorFile = tab.type === "editor";
               const fileTab = isEditorFile ? openTabs.find(ot => ot.id === tab.filePath) : null;
@@ -3015,7 +3015,7 @@ const sendChat = useCallback(async () => {
             {mainTabs.length === 1 && mainTabs[0].id === DASHBOARD_TAB_ID && <div className="px-4 py-1.5 text-xs text-stone-300">{tt("vibe.noFilesOpen")}</div>}
           </div>
           {/* ── Content Area ── */}
-          <div className="flex-1 flex min-h-0 overflow-hidden relative">
+          <div className={cn("flex-1 flex min-h-0 overflow-hidden relative", studioV2.on && "studio-v2-content")}>
 
             {/* === EDITOR — keep all editor tabs alive (hidden) to preserve scroll === */}
             {mainTabs.filter(t => t.type === "editor" && t.filePath).map(tab => {
@@ -3217,7 +3217,7 @@ const sendChat = useCallback(async () => {
               const isCrewActive = activeMainTab?.type === "ai-crew" && activeMainTab?.crewId === activeCrew;
               return (
               // 2026-12-21 Fleming：companion panel 整個靠右 → root 改橫列，header（含 ModelSelector）只跨左欄（對稱）
-              <div key={activeCrew} className="absolute inset-0 flex min-w-0 bg-white"
+              <div key={activeCrew} className={cn("absolute inset-0 flex min-w-0 bg-white", studioV2.on && "studio-v2-chat")}
                 style={{ visibility: isCrewActive ? "visible" : "hidden", zIndex: isCrewActive ? 1 : 0, pointerEvents: isCrewActive ? "auto" : "none" }}>
                 <div className="flex-1 flex flex-col min-h-0 min-w-0">
                 {/* Profile header */}

@@ -84,7 +84,7 @@ function seedNotes(): StudioNote[] {
 function defaultStore(): StudioStore {
   return {
     sceneId: DEFAULT_SCENE_ID,
-    density: 95,
+    density: 22,
     focus: false,
     reduced: false,
     notes: seedNotes(),
@@ -128,7 +128,7 @@ function sanitizeStore(raw: any): StudioStore {
   }
   return {
     sceneId: typeof raw.sceneId === "string" ? raw.sceneId : base.sceneId,
-    density: Number.isFinite(raw.density) ? Math.min(100, Math.max(55, Number(raw.density))) : base.density,
+    density: Number.isFinite(raw.density) ? Math.min(90, Math.max(8, Number(raw.density))) : base.density,
     focus: !!raw.focus,
     reduced: !!raw.reduced,
     notes: Array.isArray(raw.notes) ? notes : base.notes,
@@ -249,7 +249,7 @@ export function useStudioV2() {
   const setFocus = useCallback((v: boolean) => setStore(s => ({ ...s, focus: v })), []);
   const setReduced = useCallback((v: boolean) => setStore(s => ({ ...s, reduced: v })), []);
   const setDensity = useCallback((v: number) => {
-    const d = Math.min(100, Math.max(55, Math.round(v)));
+    const d = Math.min(90, Math.max(8, Math.round(v)));
     setStore(s => ({ ...s, density: d }));
   }, []);
 
@@ -681,7 +681,7 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
         <div className="sv2-set">
           <span className="sv2-grow">工作區底色濃度</span>
           <input
-            type="range" min={55} max={100} step={1}
+            type="range" min={8} max={80} step={1}
             value={store.density}
             onChange={e => setDensity(Number(e.target.value))}
             aria-label="工作區底色濃度"

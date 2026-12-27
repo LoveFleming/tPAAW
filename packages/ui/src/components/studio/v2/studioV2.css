@@ -55,14 +55,45 @@
   border: 1px solid rgba(255, 255, 255, .22);
   box-shadow: 0 26px 70px rgba(10, 8, 5, .48), 0 2px 0 rgba(255, 255, 255, .18) inset;
 }
+/* 2026-12-27 Fleming：工作區只留 tab sheet，透明見景；工具列與左側欄在工作室裡收起（仍在 DOM，狀態不丟） */
 .studio-v2-frame.studio-v2-surface {
-  background-color: rgba(252, 250, 244, .95) !important;
-  background-color: color-mix(in srgb, var(--st-paper) var(--st-density, 95%), transparent) !important;
-  backdrop-filter: blur(10px);
+  background-color: transparent !important;
+  border-color: rgba(255, 255, 255, .16);
+  box-shadow: 0 24px 60px rgba(10, 8, 5, .38);
 }
-.studio-v2 .studio-v2-sidebar {
-  background-color: rgba(255, 255, 255, .72) !important;
-  background-color: color-mix(in srgb, var(--st-paper) 72%, transparent) !important;
+@media (min-width: 768px) {
+  .studio-v2 .studio-v2-toolbar,
+  .studio-v2 .studio-v2-sidebar { display: none !important; }
+}
+/* 窄螢幕：工具列不換行（橫向捲動），避免擠成三排 */
+@media (max-width: 767px) {
+  .studio-v2 .studio-v2-toolbar { overflow-x: auto; flex-wrap: nowrap; }
+  .studio-v2 .studio-v2-toolbar > * { flex-shrink: 0; }
+}
+
+/* tab sheet：極薄一層紙 + 模糊，讓字看得清楚但不擋景 */
+.studio-v2 .studio-v2-tabsheet {
+  border-radius: 14px;
+  background-color: rgba(250, 248, 240, .18) !important;
+  background-color: color-mix(in srgb, var(--st-paper) var(--st-density, 30%), transparent) !important;
+  backdrop-filter: blur(5px) saturate(1.03);
+}
+.studio-v2 .studio-v2-tabbar {
+  background-color: transparent !important;
+  border-bottom-color: rgba(90, 70, 45, .16) !important;
+}
+.studio-v2 .studio-v2-tabbar > div { background-color: transparent !important; }
+.studio-v2 .studio-v2-content,
+.studio-v2 .studio-v2-chat { background-color: transparent !important; }
+/* 面板標題列／狀態列：studio 裡不畫底色，只留細線 */
+.studio-v2 .studio-chrome {
+  background: transparent !important;
+  border-color: rgba(90, 70, 45, .16) !important;
+}
+/* 夥伴資料列原先是實色漸層橫條，工作室裡改成透明，只留一條細線 */
+.studio-v2 .studio-v2-chat > div > div:first-child {
+  background: transparent !important;
+  border-bottom-color: rgba(90, 70, 45, .16) !important;
 }
 
 /* ── 上排：場景名稱 / 看風景 / 回到工作 ── */

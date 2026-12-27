@@ -918,7 +918,7 @@ export default function EMDashboard({ rootPath, theme: tk, onStartCodeUnderstand
       {/* 2026-08-29: 兩個 view 常駐掛載，用 hidden 切換 — 保留雙方 scroll 位置與元件狀態 */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
         {/* Header — matches crew agent header layout */}
-        <div className="shrink-0 px-4 py-3 border-b relative" style={{ borderColor: tk.borderLight, background: `linear-gradient(135deg, #8b5cf611 0%, #8b5cf608 100%)` }}>
+        <div className="studio-chrome shrink-0 px-4 py-3 border-b relative" style={{ borderColor: tk.borderLight, background: `linear-gradient(135deg, #8b5cf611 0%, #8b5cf608 100%)` }}>
           <div className="flex items-center gap-3">
             {emProfile.imageUrl ? (
               <img src={`${API_BASE}${emProfile.imageUrl}`} className="w-10 h-10 rounded-full object-cover" style={{ border: "2px solid #8b5cf644" }} />
@@ -1291,7 +1291,7 @@ export default function EMDashboard({ rootPath, theme: tk, onStartCodeUnderstand
         )}
 
         {/* ── CU lifecycle slim bar — 知識庫狀態一行掌握 ── */}
-        <div className="shrink-0 flex items-center gap-2 px-4 py-1.5 border-b text-xs" style={{ borderColor: tk.borderLight, backgroundColor: tk.bgMuted }}>
+        <div className="studio-chrome shrink-0 flex items-center gap-2 px-4 py-1.5 border-b text-xs" style={{ borderColor: tk.borderLight, backgroundColor: tk.bgMuted }}>
           {cuPhase === null && (
             <span className="text-stone-400 truncate">⏳ 載入知識庫狀態…</span>
           )}
