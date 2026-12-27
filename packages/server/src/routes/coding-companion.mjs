@@ -386,6 +386,51 @@ corner 只在 note/joke 有意義：right=從右側你的照片區浮出、left=
     return json(200, { action: "speak", id, message: parsed.message });
   }
 
+  // ── POST /api/coding/companion/private-chat — My Studio 談心（私人 thread）──
+  // 隔離鐵律：不收 cwd / recentChat / 工作摘要，不讀寫 companion memory，不回寫工作日誌。
+  if (url === "/api/coding/companion/private-chat" && method === "POST") {
+    const body = await readJson();
+    if (!body?.crewId) return json(400, { error: "Missing crewId" });
+    let crewId;
+    try { crewId = sanitizeId(String(body.crewId)); } catch { return json(400, { error: "Bad crewId" }); }
+    const crew = await loadCrew(crewId);
+    if (!crew) return json(404, { error: "Crew not found", crewId });
+
+    const message = String(body.message || "").trim().slice(0, 500);
+    if (!message) return json(400, { error: "Empty message" });
+    const sceneName = String(body.sceneName || "").slice(0, 40);
+    const history = (Array.isArray(body.history) ? body.history : [])
+      .filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.text === "string")
+      .slice(-8)
+      .map(m => ({ role: m.role, content: String(m.text).slice(0, 500) }));
+
+    const result = await callProjectLLM({
+      messages: [
+        {
+          role: "system",
+          content: `${buildSystemPrompt(crew)}
+
+現在是「談心」時段：只聊天、只陪伴。你看不到使用者的工作內容、程式碼、檔案或專案，也不提供任何工作指示或工具操作。不要聲稱做了任何事、送出了什麼或儲存了什麼。如果使用者提到工作，只用朋友的角度聽，不要下指令。`,
+        },
+        ...history,
+        { role: "user", content: sceneName ? `${message}\n\n（你們現在坐在${sceneName}）` : message },
+      ],
+      temperature: 0.9,
+      maxTokens: 400,
+      thinking: "off",
+      disableThinking: true,
+    }, { caller: "companion-private", agentId: "companion", maxRetries: 1, timeoutMs: 45_000 });
+
+    const raw = String(result?.content || "").trim();
+    if (!raw) return json(502, { error: "Companion empty reply" });
+    let reply = raw;
+    try {
+      const j = JSON.parse(raw.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim());
+      if (j && typeof j.message === "string" && j.message.trim()) reply = j.message.trim();
+    } catch { /* 不是 JSON 就直接當文字 */ }
+    return json(200, { action: "speak", message: reply.slice(0, 800) });
+  }
+
   // ── POST /api/coding/companion/feedback ──
   if (url === "/api/coding/companion/feedback" && method === "POST") {
     const body = await readJson();

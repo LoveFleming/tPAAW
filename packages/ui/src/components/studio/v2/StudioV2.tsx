@@ -1,0 +1,844 @@
+/**
+ * StudioV2 — My Studio v2.0（2026-12-27 Fleming 定案）
+ *
+ * 設計原則
+ *  - 只換視覺外殼：Coding App 是同一棵元件樹、同一個 instance（不重掛、不重連、不掉草稿）
+ *  - 七個場景只換底圖與 theme tokens；themeId 不當 key
+ *  - 私人區（談心／便條／收藏／回憶）與工作區資料完全分開：
+ *      工作 Agent 拿不到這裡的內容；談心呼叫 companion/chat 時「不帶 cwd、不帶 recentChat」
+ *  - 本機儲存只用於 UI 狀態；正式帳號/授權仍走既有 per-user 機制
+ */
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import API_BASE from "../../../api";
+import {
+  DEFAULT_SCENE_ID,
+  STUDIO_SCENES,
+  sceneById,
+  sceneIndexById,
+  type StudioScene,
+} from "./studioScenes";
+import "./studioV2.css";
+
+// ── 型別 ─────────────────────────────────────────────────────────
+export interface StudioNote { id: string; text: string; at: number }
+export interface StudioWork { id: string; text: string; sceneId: string; at: number }
+export interface StudioMemory {
+  id: string;
+  text: string;
+  sceneId: string;
+  partnerName: string;
+  at: number;
+}
+export type TalkRole = "user" | "assistant" | "sys";
+export interface TalkMsg { role: TalkRole; text: string; at: number }
+export interface TalkThread { messages: TalkMsg[]; draft: string }
+
+interface StudioStore {
+  sceneId: string;
+  density: number;
+  focus: boolean;
+  reduced: boolean;
+  notes: StudioNote[];
+  works: StudioWork[];
+  memories: StudioMemory[];
+  talks: Record<string, TalkThread>;
+}
+
+const STORE_VERSION = 1;
+const LS_PREFIX = `paaw.studio.v2.v${STORE_VERSION}`;
+
+function studioUserId(): string {
+  try {
+    for (const k of ["paaw.user.id", "paaw.userId", "paaw.user"]) {
+      const raw = localStorage.getItem(k);
+      if (!raw) continue;
+      try {
+        const j = JSON.parse(raw);
+        const v = j?.id ?? j?.username ?? j?.name ?? j?.email;
+        if (v) return String(v);
+      } catch {
+        if (raw.length <= 64) return raw;
+      }
+    }
+  } catch {}
+  return "local";
+}
+
+const storeKey = () => `${LS_PREFIX}:${studioUserId()}`;
+const modeKey = () => `${LS_PREFIX}.mode`;
+
+const uid = () =>
+  (typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `x${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
+
+function seedNotes(): StudioNote[] {
+  const now = Date.now();
+  return [
+    { id: uid(), text: "點右下「便條」可以新增／編輯。", at: now },
+    { id: uid(), text: "切景不會弄丟工作草稿。", at: now + 1 },
+  ];
+}
+
+function defaultStore(): StudioStore {
+  return {
+    sceneId: DEFAULT_SCENE_ID,
+    density: 95,
+    focus: false,
+    reduced: false,
+    notes: seedNotes(),
+    works: [],
+    memories: [],
+    talks: {},
+  };
+}
+
+function sanitizeStore(raw: any): StudioStore {
+  const base = defaultStore();
+  if (!raw || typeof raw !== "object") return base;
+  const asArray = <T,>(v: any): T[] => (Array.isArray(v) ? (v as T[]) : []);
+  const notes = asArray<any>(raw.notes)
+    .filter(n => n && typeof n.text === "string")
+    .map(n => ({ id: String(n.id || uid()), text: String(n.text).slice(0, 500), at: Number(n.at) || Date.now() }));
+  const works = asArray<any>(raw.works)
+    .filter(w => w && typeof w.text === "string")
+    .map(w => ({ id: String(w.id || uid()), text: String(w.text).slice(0, 2000), sceneId: String(w.sceneId || DEFAULT_SCENE_ID), at: Number(w.at) || Date.now() }));
+  const memories = asArray<any>(raw.memories)
+    .filter(m => m && typeof m.text === "string")
+    .map(m => ({
+      id: String(m.id || uid()),
+      text: String(m.text).slice(0, 2000),
+      sceneId: String(m.sceneId || DEFAULT_SCENE_ID),
+      partnerName: String(m.partnerName || ""),
+      at: Number(m.at) || Date.now(),
+    }));
+  const talks: Record<string, TalkThread> = {};
+  if (raw.talks && typeof raw.talks === "object") {
+    for (const [k, v] of Object.entries<any>(raw.talks)) {
+      if (!v || typeof v !== "object") continue;
+      talks[k] = {
+        draft: typeof v.draft === "string" ? v.draft.slice(0, 1200) : "",
+        messages: asArray<any>(v.messages)
+          .filter(m => m && typeof m.text === "string" && ["user", "assistant", "sys"].includes(m.role))
+          .slice(-200)
+          .map(m => ({ role: m.role, text: String(m.text).slice(0, 4000), at: Number(m.at) || Date.now() })),
+      };
+    }
+  }
+  return {
+    sceneId: typeof raw.sceneId === "string" ? raw.sceneId : base.sceneId,
+    density: Number.isFinite(raw.density) ? Math.min(100, Math.max(55, Number(raw.density))) : base.density,
+    focus: !!raw.focus,
+    reduced: !!raw.reduced,
+    notes: Array.isArray(raw.notes) ? notes : base.notes,
+    works,
+    memories,
+    talks,
+  };
+}
+
+function loadStore(): StudioStore {
+  try {
+    const raw = localStorage.getItem(storeKey());
+    if (!raw) return defaultStore();
+    return sanitizeStore(JSON.parse(raw));
+  } catch {
+    return defaultStore();
+  }
+}
+
+// ── Hook：狀態 + 動作（CodingIDE 只需拿 on / scene / 動作）─────────
+export function useStudioV2() {
+  const [on, setOn] = useState<boolean>(() => {
+    try { return localStorage.getItem(modeKey()) === "1"; } catch { return false; }
+  });
+  const [store, setStore] = useState<StudioStore>(loadStore);
+  const [resting, setResting] = useState(false);
+  const [switching, setSwitching] = useState(false);
+
+  const scene = sceneById(store.sceneId);
+  const sceneIndex = sceneIndexById(store.sceneId);
+
+  useEffect(() => {
+    try { localStorage.setItem(modeKey(), on ? "1" : "0"); } catch {}
+  }, [on]);
+
+  useEffect(() => {
+    try { localStorage.setItem(storeKey(), JSON.stringify(store)); } catch {}
+  }, [store]);
+
+  // 離開 studio 時把「看風景」收起來，避免下次進來卡在全景
+  useEffect(() => { if (!on) setResting(false); }, [on]);
+
+  const enter = useCallback(() => setOn(true), []);
+  const exit = useCallback(() => { setResting(false); setOn(false); }, []);
+  const toggle = useCallback(() => setOn(v => !v), []);
+
+  /** 先解碼新圖再切換；失敗保留舊圖（spec §2） */
+  const setSceneIndex = useCallback((index: number) => {
+    const next = STUDIO_SCENES[index];
+    if (!next) return;
+    setSwitching(true);
+    const img = new Image();
+    let done = false;
+    const finish = (ok: boolean) => {
+      if (done) return;
+      done = true;
+      setSwitching(false);
+      if (ok) setStore(s => (s.sceneId === next.id ? s : { ...s, sceneId: next.id }));
+    };
+    img.onload = () => finish(true);
+    img.onerror = () => finish(false);
+    img.src = next.image;
+    // 快取命中時 onload 可能不會再觸發
+    if (img.complete && img.naturalWidth > 0) finish(true);
+  }, []);
+
+  const addNote = useCallback((text: string) => {
+    const t = text.trim().slice(0, 500);
+    if (!t) return;
+    setStore(s => ({ ...s, notes: [...s.notes, { id: uid(), text: t, at: Date.now() }] }));
+  }, []);
+  const updateNote = useCallback((id: string, text: string) => {
+    const t = text.trim().slice(0, 500);
+    if (!t) return;
+    setStore(s => ({ ...s, notes: s.notes.map(n => (n.id === id ? { ...n, text: t } : n)) }));
+  }, []);
+  /** 置頂＝移到最前（桌面只顯示最前兩張） */
+  const pinNote = useCallback((id: string) => {
+    setStore(s => {
+      const hit = s.notes.find(n => n.id === id);
+      if (!hit) return s;
+      return { ...s, notes: [hit, ...s.notes.filter(n => n.id !== id)] };
+    });
+  }, []);
+  const deleteNote = useCallback((id: string) => {
+    setStore(s => ({ ...s, notes: s.notes.filter(n => n.id !== id) }));
+  }, []);
+
+  const addWork = useCallback((text: string, sceneId: string) => {
+    const t = text.trim().slice(0, 2000);
+    if (!t) return;
+    setStore(s => ({ ...s, works: [{ id: uid(), text: t, sceneId, at: Date.now() }, ...s.works] }));
+  }, []);
+  const deleteWork = useCallback((id: string) => {
+    setStore(s => ({ ...s, works: s.works.filter(w => w.id !== id) }));
+  }, []);
+
+  const addMemory = useCallback((text: string, sceneId: string, partnerName: string) => {
+    const t = text.trim().slice(0, 2000);
+    if (!t) return;
+    setStore(s => ({ ...s, memories: [{ id: uid(), text: t, sceneId, partnerName, at: Date.now() }, ...s.memories] }));
+  }, []);
+  const deleteMemory = useCallback((id: string) => {
+    setStore(s => ({ ...s, memories: s.memories.filter(m => m.id !== id) }));
+  }, []);
+
+  const talkOf = useCallback(
+    (partnerId: string): TalkThread => store.talks[partnerId] || { messages: [], draft: "" },
+    [store.talks],
+  );
+  const setTalk = useCallback((partnerId: string, fn: (t: TalkThread) => TalkThread) => {
+    setStore(s => {
+      const cur = s.talks[partnerId] || { messages: [], draft: "" };
+      return { ...s, talks: { ...s.talks, [partnerId]: fn(cur) } };
+    });
+  }, []);
+
+  const setFocus = useCallback((v: boolean) => setStore(s => ({ ...s, focus: v })), []);
+  const setReduced = useCallback((v: boolean) => setStore(s => ({ ...s, reduced: v })), []);
+  const setDensity = useCallback((v: number) => {
+    const d = Math.min(100, Math.max(55, Math.round(v)));
+    setStore(s => ({ ...s, density: d }));
+  }, []);
+
+  return {
+    on, enter, exit, toggle,
+    scene, sceneIndex, setSceneIndex, switching,
+    resting, setResting,
+    store, talkOf, setTalk,
+    addNote, updateNote, pinNote, deleteNote,
+    addWork, deleteWork, addMemory, deleteMemory,
+    setFocus, setReduced, setDensity,
+  };
+}
+
+export type StudioV2Api = ReturnType<typeof useStudioV2>;
+
+// ── 小工具 ───────────────────────────────────────────────────────
+const fmtTime = (ms: number) =>
+  new Date(ms).toLocaleString("zh-TW", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+
+const ICONS = [
+  "M8 19 3 21l1-6A9 8 0 1 1 8 19Z",
+  "M4 3h16v13l-5 5H4zM15 21v-5h5M8 8h8M8 12h5",
+  "M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C1 8 5-3 12 8 19-3 23 8 12 8",
+  "M12 6Q7 3 2 5v15q5-2 10 0 5-2 10 0V5q-5-2-10 1v14",
+  "M10 2h4l1 3 3 1h3l1 4-2 2 2 3-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-3-2-2 1-4h3l3-1zM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
+];
+const NAV_LABELS = ["談心", "便條", "收藏", "回憶", "設定"];
+
+function Ic({ i, size = 19 }: { i: number; size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+      <path d={ICONS[i]} />
+    </svg>
+  );
+}
+
+/** 原生 dialog 包裝：Esc（cancel）→ onClose；關閉後把焦點還原 */
+function StudioDialog({
+  open, onClose, title, icon, children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: React.ReactNode;
+  icon?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const restoreRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) {
+      restoreRef.current = (document.activeElement as HTMLElement) || null;
+      d.showModal();
+    } else if (!open && d.open) {
+      d.close();
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open && restoreRef.current) {
+      const el = restoreRef.current;
+      restoreRef.current = null;
+      // 等對話框真正收掉再還原焦點
+      setTimeout(() => { try { el.focus?.(); } catch {} }, 0);
+    }
+  }, [open]);
+
+  return (
+    <dialog
+      ref={ref}
+      className="sv2-dialog"
+      onCancel={e => { e.preventDefault(); onClose(); }}
+      onClose={onClose}
+      aria-label={typeof title === "string" ? title : undefined}
+    >
+      <h2>
+        {icon}
+        <span>{title}</span>
+        <button type="button" className="sv2-x" onClick={onClose} aria-label="關閉">✕</button>
+      </h2>
+      {children}
+    </dialog>
+  );
+}
+
+/** 送出框：IME 組字期間 Enter 不送出（2026-07-04 教訓） */
+function useImeSubmit(onSubmit: () => void) {
+  const composingRef = useRef(false);
+  const onCompositionStart = useCallback(() => { composingRef.current = true; }, []);
+  const onCompositionEnd = useCallback(() => { composingRef.current = false; }, []);
+  const onKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (e.key !== "Enter" || e.shiftKey) return;
+    const native: any = e.nativeEvent;
+    if (composingRef.current || native?.isComposing || native?.keyCode === 229) return;
+    e.preventDefault();
+    onSubmit();
+  }, [onSubmit]);
+  return { onCompositionStart, onCompositionEnd, onKeyDown };
+}
+
+// ── 主元件（只在 studioOn 時掛載）────────────────────────────────
+export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
+  const {
+    scene, sceneIndex, setSceneIndex, store, setResting, resting,
+    talkOf, setTalk, addNote, updateNote, pinNote, deleteNote,
+    addWork, deleteWork, addMemory, deleteMemory,
+    setFocus, setReduced, setDensity, exit,
+  } = api;
+
+  const [picker, setPicker] = useState(false);
+  const [panel, setPanel] = useState<number | null>(null);
+  const [replay, setReplay] = useState<StudioMemory | null>(null);
+  const [sending, setSending] = useState<Record<string, boolean>>({});
+  const [composer, setComposer] = useState<ComposerState | null>(null);
+
+  const partnerId = scene.partnerId;
+  const thread = talkOf(partnerId);
+
+  // 場景相關的 theme tokens（root 也要用，因此在 CodingIDE 端另設；這裡只給對話框）
+  const vars = useMemo(
+    () => ({
+      ["--st-accent" as any]: scene.accent,
+      ["--st-wood" as any]: scene.wood,
+      ["--st-paper" as any]: scene.paper,
+      ["--note-top" as any]: `${scene.noteTop}%`,
+    }),
+    [scene],
+  );
+
+  // Esc：先關重播 → 再關選單 → 再看風景（對話框由原生 dialog 處理）
+  useEffect(() => {
+    if (panel !== null) return;
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (replay) { setReplay(null); return; }
+      if (picker) { setPicker(false); return; }
+      if (resting) setResting(false);
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [panel, replay, picker, resting, setResting]);
+
+  // 點空白處收選單
+  useEffect(() => {
+    if (!picker) return;
+    const h = (e: MouseEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.closest(".sv2-picker") || t.closest(".sv2-title")) return;
+      setPicker(false);
+    };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, [picker]);
+
+  const openPanel = useCallback((i: number) => { setPicker(false); setPanel(i); }, []);
+  const closePanel = useCallback(() => setPanel(null), []);
+
+  const sendTalk = useCallback(async (raw: string) => {
+    const text = raw.trim().slice(0, 500);
+    if (!text) return;
+    const p = partnerId;
+    const crewId = scene.crewId;
+    const history = talkOf(p).messages
+      .filter(m => m.role === "user" || m.role === "assistant")
+      .slice(-8)
+      .map(m => ({ role: m.role, text: m.text }));
+    setTalk(p, t => ({ ...t, draft: "", messages: [...t.messages, { role: "user", text, at: Date.now() }] }));
+    setSending(s => ({ ...s, [p]: true }));
+    try {
+      const res = await fetch(`${API_BASE}/api/coding/companion/private-chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        // 刻意只送私人 thread：不帶 cwd、不帶 recentChat、不讀 companion memory
+        body: JSON.stringify({ crewId, message: text, sceneName: scene.name, history }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const reply = String(data?.message || "").trim();
+      if (!reply) throw new Error("empty reply");
+      // 延遲回應只寫回原 thread（使用者可能已切景）
+      setTalk(p, t => ({ ...t, messages: [...t.messages, { role: "assistant", text: reply, at: Date.now() }] }));
+    } catch (e: any) {
+      setTalk(p, t => ({
+        ...t,
+        messages: [...t.messages, { role: "sys", text: `夥伴暫時沒連上（${e?.message || "unknown"}）。訊息已保留，可以再試一次。`, at: Date.now() }],
+      }));
+    } finally {
+      setSending(s => ({ ...s, [p]: false }));
+    }
+  }, [partnerId, scene.crewId, scene.name, setTalk, talkOf]);
+
+  const clearTalk = useCallback(() => {
+    if (!thread.messages.length) return;
+    if (!window.confirm("清空這段私人對話？（不影響工作對話）")) return;
+    setTalk(partnerId, t => ({ ...t, messages: [] }));
+  }, [partnerId, setTalk, thread.messages.length]);
+
+  const talkDraftIme = useImeSubmit(() => {
+    if (!thread.draft.trim()) return;
+    sendTalk(thread.draft);
+  });
+
+  // 回憶重播
+  const replayScene = replay ? sceneById(replay.sceneId) : null;
+
+  return (
+    <div className="sv2-root" style={vars}>
+      {/* 場景底圖 */}
+      <div
+        className="sv2-backdrop"
+        style={{ backgroundImage: `url(${scene.image})` }}
+        aria-hidden="true"
+      />
+
+      {/* 上排 */}
+      <div className="sv2-top">
+        <div className="sv2-brand">
+          <svg viewBox="0 0 38 24" aria-hidden="true"><path d="M0 22 10 8 14 12 22 2 38 22Z" /></svg>
+          PAAW<small>／My Studio</small>
+        </div>
+        <div className="sv2-spacer" />
+        <button
+          type="button"
+          className="sv2-title"
+          aria-expanded={picker}
+          aria-haspopup="dialog"
+          onClick={() => setPicker(v => !v)}
+        >
+          {scene.name}
+          <span aria-hidden="true">{picker ? "▲" : "▼"}</span>
+        </button>
+        <div className="sv2-spacer" />
+        {!resting && (
+          <button type="button" className="sv2-btn ghost" onClick={() => setResting(true)} title="隱藏工作區，只看風景（Esc 回來）">看風景</button>
+        )}
+        <button type="button" className="sv2-btn" onClick={exit} title="切回原本的 PAAW 工作畫面">← 回到工作</button>
+      </div>
+
+      {picker && (
+        <div className="sv2-picker" role="dialog" aria-label="選擇場景">
+          {STUDIO_SCENES.map((s, i) => (
+            <button
+              key={s.id}
+              type="button"
+              className={i === sceneIndex ? "sel" : ""}
+              aria-pressed={i === sceneIndex}
+              onClick={() => { setSceneIndex(i); setPicker(false); }}
+            >
+              <img src={s.image} alt="" />
+              {i === sceneIndex ? "✓ " : ""}{s.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* 桌上便條（禪風預設不顯示） */}
+      {!resting && !scene.hideNotes && store.notes.length > 0 && (
+        <div className="sv2-notes">
+          {store.notes.slice(0, 2).map(n => (
+            <button key={n.id} type="button" className="sv2-note" onClick={() => openPanel(1)} title="點開編輯便條">
+              {n.text.length > 42 ? `${n.text.slice(0, 42)}…` : n.text}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* 夥伴熱區（人物在照片裡，不疊圖） */}
+      {!resting && (
+        <button
+          type="button"
+          className="sv2-hot"
+          onClick={() => openPanel(0)}
+          aria-label={`與 ${scene.partnerName} 談心`}
+        >
+          <span>與 {scene.partnerName} 談心</span>
+        </button>
+      )}
+
+      {/* 右下常駐五入口 */}
+      {!resting && (
+        <nav className="sv2-nav" aria-label="工作室">
+          {NAV_LABELS.map((label, i) => (
+            <button
+              key={label}
+              type="button"
+              className={panel === i ? "on" : ""}
+              onClick={() => openPanel(i)}
+              aria-pressed={panel === i}
+            >
+              <Ic i={i} />
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {/* ── 談心 ── */}
+      <StudioDialog open={panel === 0} onClose={closePanel} title={`與 ${scene.partnerName} 談心`} icon={<Ic i={0} />}>
+        <small>
+          私人對話 · 與工作分開 · 工作 Agent 讀不到這裡
+          {sending[partnerId] ? " · 夥伴正在回…" : ""}
+        </small>
+        <div className="sv2-talk-list" aria-live="polite">
+          {thread.messages.length === 0 && (
+            <div className="sv2-empty">
+              還沒有對話。想聊什麼都可以；只想安靜坐著也算。
+              <div className="sv2-quick">
+                <button type="button" className="sv2-outline" onClick={() => sendTalk("今天有點累")} disabled={!!sending[partnerId]}>今天有點累</button>
+                <button type="button" className="sv2-outline" onClick={() => sendTalk("想跟妳分享一件事")} disabled={!!sending[partnerId]}>想跟妳分享一件事</button>
+              </div>
+            </div>
+          )}
+          {thread.messages.map((m, i) => (
+            <div key={i} className={`sv2-msg ${m.role === "user" ? "mine" : m.role === "sys" ? "sys" : ""}`}>
+              {m.text}
+            </div>
+          ))}
+          {sending[partnerId] && <div className="sv2-msg">…</div>}
+        </div>
+        <div className="sv2-row" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="sv2-outline"
+            disabled={!thread.messages.some(m => m.role === "assistant")}
+            onClick={() => {
+              const last = [...thread.messages].reverse().find(m => m.role === "assistant");
+              if (!last) return;
+              setPanel(null);
+              setComposer({ sceneId: scene.id, text: last.text, mode: "memory", partnerName: scene.partnerName });
+            }}
+          >
+            把最後一輪收進回憶
+          </button>
+          <button type="button" className="sv2-outline" onClick={clearTalk} disabled={!thread.messages.length}>清空</button>
+        </div>
+        <form
+          className="sv2-field"
+          onSubmit={e => { e.preventDefault(); if (thread.draft.trim()) sendTalk(thread.draft); }}
+        >
+          <input
+            aria-label="談心訊息"
+            placeholder="慢慢說，我在聽…"
+            maxLength={500}
+            value={thread.draft}
+            onChange={e => setTalk(partnerId, t => ({ ...t, draft: e.target.value }))}
+            onCompositionStart={talkDraftIme.onCompositionStart}
+            onCompositionEnd={talkDraftIme.onCompositionEnd}
+            onKeyDown={talkDraftIme.onKeyDown}
+          />
+          <button className="sv2-primary" type="submit" disabled={!!sending[partnerId] || !thread.draft.trim()}>送出</button>
+        </form>
+      </StudioDialog>
+
+      {/* ── 便條 ── */}
+      <StudioDialog open={panel === 1} onClose={closePanel} title="便條" icon={<Ic i={1} />}>
+        <NotePanel notes={store.notes} onAdd={addNote} onUpdate={updateNote} onPin={pinNote} onDelete={deleteNote} />
+      </StudioDialog>
+
+      {/* ── 收藏 ── */}
+      <StudioDialog open={panel === 2} onClose={closePanel} title="收藏" icon={<Ic i={2} />}>
+        <small>收藏放作品（風景明信片）。「回憶」放某一次經歷，兩者分開。</small>
+        <div className="sv2-grid" style={{ marginTop: 10 }}>
+          {STUDIO_SCENES.map(s => (
+            <button
+              key={s.id}
+              type="button"
+              className="sv2-pick"
+              onClick={() => setComposer({ sceneId: s.id, text: "", mode: "work" })}
+            >
+              <img className="sv2-thumb" src={s.image} alt="" />
+              <strong>{s.name}</strong>
+              <div className="sv2-muted">{s.blurb}</div>
+            </button>
+          ))}
+        </div>
+        <h3>已收藏 {store.works.length > 0 ? `· ${store.works.length}` : ""}</h3>
+        <div className="sv2-list">
+          {store.works.length === 0 && <div className="sv2-empty">還沒有收藏。點一張風景，寫幾句話，再按「收進收藏」。</div>}
+          {store.works.map(w => (
+            <div className="sv2-card" key={w.id}>
+              <small>{sceneById(w.sceneId).name} · {fmtTime(w.at)}</small>
+              <p>{w.text}</p>
+              <div className="sv2-row">
+                <span className="sv2-grow" />
+                <button type="button" className="sv2-outline" onClick={() => { setPanel(null); setComposer({ sceneId: w.sceneId, text: w.text, mode: "memory", partnerName: "" }); }}>收進回憶</button>
+                <button type="button" className="sv2-outline" onClick={() => deleteWork(w.id)}>刪除</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </StudioDialog>
+
+      {/* ── 回憶 ── */}
+      <StudioDialog open={panel === 3} onClose={closePanel} title="回憶" icon={<Ic i={3} />}>
+        <small>存在這台裝置 · {store.memories.length} 則 · 重播不會再問 LLM，也不會重跑任何工具</small>
+        <div className="sv2-list">
+          {store.memories.length === 0 && <div className="sv2-empty">還沒有回憶。從「談心」把一輪對話收進來，或從「收藏」挑一張明信片。</div>}
+          {store.memories.map(m => {
+            const s = sceneById(m.sceneId);
+            return (
+              <div className="sv2-card" key={m.id}>
+                <img className="sv2-thumb" src={s.image} alt="" />
+                <small>{s.name}{m.partnerName ? ` · ${m.partnerName}` : ""} · {fmtTime(m.at)}</small>
+                <p>{m.text}</p>
+                <div className="sv2-row">
+                  <button type="button" className="sv2-primary" onClick={() => { setPanel(null); setReplay(m); }}>重播</button>
+                  <span className="sv2-grow" />
+                  <button type="button" className="sv2-outline" onClick={() => deleteMemory(m.id)}>刪除</button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </StudioDialog>
+
+      {/* ── 設定 ── */}
+      <StudioDialog open={panel === 4} onClose={closePanel} title="設定" icon={<Ic i={4} />}>
+        <div className="sv2-set">
+          <input id="sv2-focus" type="checkbox" checked={store.focus} onChange={e => setFocus(e.target.checked)} />
+          <label htmlFor="sv2-focus" className="sv2-grow">專注模式（收起便條與夥伴熱區，工作區維持清楚）</label>
+        </div>
+        <div className="sv2-set">
+          <input id="sv2-reduced" type="checkbox" checked={store.reduced} onChange={e => setReduced(e.target.checked)} />
+          <label htmlFor="sv2-reduced" className="sv2-grow">減少動態</label>
+        </div>
+        <div className="sv2-set">
+          <span className="sv2-grow">工作區底色濃度</span>
+          <input
+            type="range" min={55} max={100} step={1}
+            value={store.density}
+            onChange={e => setDensity(Number(e.target.value))}
+            aria-label="工作區底色濃度"
+          />
+          <span className="sv2-muted" style={{ width: 40, textAlign: "right" }}>{store.density}%</span>
+        </div>
+        <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}>
+          <button type="button" className="sv2-primary" onClick={exit}>回到標準介面</button>
+          <button type="button" className="sv2-outline" onClick={() => { setResting(true); setPanel(null); }}>看風景</button>
+        </div>
+        <p className="sv2-muted" style={{ marginTop: 14 }}>
+          便條、收藏、回憶、談心都存在這台裝置（per-user key）。工作對話與這些內容互不相通。
+        </p>
+      </StudioDialog>
+
+      {/* 作品／回憶編輯（同一個 dialog，用內層狀態切換，避免 nested modal） */}
+      <StudioDialog
+        open={composer !== null}
+        onClose={() => setComposer(null)}
+        title={composer?.mode === "memory" ? "收進回憶" : "收藏一張明信片"}
+        icon={<Ic i={2} />}
+      >
+        {composer && (
+          <ComposerForm
+            composer={composer}
+            scene={sceneById(composer.sceneId)}
+            onChange={patch => setComposer(c => (c ? { ...c, ...patch } : c))}
+            onSaveWork={() => {
+              addWork(composer.text, composer.sceneId);
+              setComposer(null);
+              setPanel(2);
+            }}
+            onSaveMemory={() => {
+              addMemory(composer.text, composer.sceneId, composer.partnerName || sceneById(composer.sceneId).partnerName);
+              setComposer(null);
+              setPanel(3);
+            }}
+            onCancel={() => setComposer(null)}
+          />
+        )}
+      </StudioDialog>
+
+      {/* 回憶重播 */}
+      {replay && replayScene && (
+        <div
+          className="sv2-replay"
+          style={{ backgroundImage: `url(${replayScene.image})` }}
+          role="dialog"
+          aria-label="回憶重播"
+        >
+          <div className="sv2-replay-card" style={{ ["--st-paper" as any]: replayScene.paper, ["--st-wood" as any]: replayScene.wood, ["--st-accent" as any]: replayScene.accent }}>
+            <small>{replayScene.name}{replay.partnerName ? ` · ${replay.partnerName}` : ""} · {fmtTime(replay.at)}</small>
+            <p>{replay.text}</p>
+            <div className="sv2-row">
+              <button type="button" className="sv2-outline" onClick={() => setReplay(null)}>停止</button>
+              <button type="button" className="sv2-primary" onClick={() => setReplay(null)}>關閉</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── 便條面板 ─────────────────────────────────────────────────────
+function NotePanel({
+  notes, onAdd, onUpdate, onPin, onDelete,
+}: {
+  notes: StudioNote[];
+  onAdd: (t: string) => void;
+  onUpdate: (id: string, t: string) => void;
+  onPin: (id: string) => void;
+  onDelete: (id: string) => void;
+}) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const submit = () => {
+    const t = text.trim();
+    if (!t) return;
+    if (editing) onUpdate(editing, t);
+    else onAdd(t);
+    setText("");
+    setEditing(null);
+  };
+  const ime = useImeSubmit(submit);
+  return (
+    <>
+      <small>桌面上只顯示最前兩張（置頂會移到最前）。禪風預設收起桌面便條，右下入口仍保留。</small>
+      <form className="sv2-field" onSubmit={e => { e.preventDefault(); submit(); }}>
+        <input
+          aria-label="便條內容"
+          placeholder="寫一張便條…"
+          maxLength={500}
+          value={text}
+          onChange={e => setText(e.target.value)}
+          onCompositionStart={ime.onCompositionStart}
+          onCompositionEnd={ime.onCompositionEnd}
+          onKeyDown={ime.onKeyDown}
+        />
+        <button className="sv2-primary" type="submit" disabled={!text.trim()}>{editing ? "更新" : "新增"}</button>
+        {editing && (
+          <button type="button" className="sv2-outline" onClick={() => { setEditing(null); setText(""); }}>取消</button>
+        )}
+      </form>
+      <div className="sv2-list">
+        {notes.length === 0 && <div className="sv2-empty">還沒有便條。</div>}
+        {notes.map((n, i) => (
+          <div className="sv2-card" key={n.id}>
+            {i < 2 && <small>桌面顯示</small>}
+            <p>{n.text}</p>
+            <div className="sv2-row">
+              <button type="button" className="sv2-outline" onClick={() => onPin(n.id)}>置頂</button>
+              <button type="button" className="sv2-outline" onClick={() => { setEditing(n.id); setText(n.text); }}>編輯</button>
+              <span className="sv2-grow" />
+              <button type="button" className="sv2-outline" onClick={() => onDelete(n.id)}>刪除</button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+// ── 作品／回憶編輯表單 ───────────────────────────────────────────
+interface ComposerState { sceneId: string; text: string; mode: "work" | "memory"; partnerName?: string }
+
+function ComposerForm({
+  composer, scene, onChange, onSaveWork, onSaveMemory, onCancel,
+}: {
+  composer: ComposerState;
+  scene: StudioScene;
+  onChange: (patch: Partial<ComposerState>) => void;
+  onSaveWork: () => void;
+  onSaveMemory: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <>
+      <small>{scene.name} · {scene.blurb}</small>
+      <img className="sv2-thumb" style={{ marginTop: 10 }} src={scene.image} alt="" />
+      <textarea
+        className="sv2-compose-text"
+        aria-label="明信片文字"
+        placeholder="寫下想留下的話…"
+        maxLength={2000}
+        value={composer.text}
+        onChange={e => onChange({ text: e.target.value })}
+      />
+      <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+        {composer.mode === "work" ? (
+          <button type="button" className="sv2-primary" disabled={!composer.text.trim()} onClick={onSaveWork}>收進收藏</button>
+        ) : (
+          <button type="button" className="sv2-primary" disabled={!composer.text.trim()} onClick={onSaveMemory}>收進回憶</button>
+        )}
+        <button type="button" className="sv2-outline" onClick={onCancel}>取消</button>
+      </div>
+      <p className="sv2-muted" style={{ marginTop: 10 }}>只保存這個預覽範圍；之後切景不會改寫舊紀錄。</p>
+    </>
+  );
+}

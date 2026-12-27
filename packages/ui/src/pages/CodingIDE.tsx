@@ -68,6 +68,7 @@ import CompanionScene from "../components/studio/CompanionScene";
 import MyCornerShelf from "../components/studio/MyCornerShelf";
 import SurpriseOverlay from "../components/studio/surprise/SurpriseOverlay";
 import { StudioNarrowControls, StudioNarrowDrawer, type StudioDrawerSide } from "../components/studio/StudioNarrow";
+import StudioV2Layer, { useStudioV2 } from "../components/studio/v2/StudioV2";
 import { useColResize, ColResizer } from "../components/ColResizer"; // 2026-10-09：side chat 左右 splitter
 import CrewManager from "../components/CrewManager";
 import { useAutoGrowTextarea } from "../components/ui/shared"; // 2026-12-02：輸入框隨内容長高
@@ -143,6 +144,8 @@ export default function CodingIDE() {
   // 2026-12-22 Fleming：一鍵切回專注模式 — 右欄夥伴照消失、左欄切回 Files Explorer（純 Coding 佈局）
   // 2026-12-22 Fleming：重整一律回專注模式（兩角不開）— 不讀舊值（測試期間 localStorage 已被寫成 0 導致重整仍開）
   const [studioOff, setStudioOff] = useState(true);
+  // 🌅 My Studio v2：一鍵切換的場景工作空間（同一棵元件樹，不重掛工作區）
+  const studioV2 = useStudioV2();
   useEffect(() => {
     if (studioOff) setSidebarTab("files");
     else setSidebarTab("corner"); // 2026-12-22 Fleming 回報：切回工作室時我的一角要跟著回來
@@ -2284,7 +2287,25 @@ const sendChat = useCallback(async () => {
       agentKey={activeCrew}
     >
     <StudioRevealBridge onReveal={() => { setFileTreeHidden(false); setSidebarTab("corner"); }} />
-    <div className={cn("h-full w-full coding-app-root", focusMode && "fixed inset-0 z-[9999]")}>
+    <div
+      className={cn(
+        "h-full w-full coding-app-root",
+        focusMode && "fixed inset-0 z-[9999]",
+        studioV2.on && "studio-v2",
+        studioV2.on && studioV2.resting && "studio-v2-resting",
+        studioV2.on && studioV2.store.focus && "studio-v2-focus",
+        studioV2.on && studioV2.store.reduced && "studio-v2-reduced",
+      )}
+      style={studioV2.on ? ({
+        ["--st-accent"]: studioV2.scene.accent,
+        ["--st-wood"]: studioV2.scene.wood,
+        ["--st-paper"]: studioV2.scene.paper,
+        ["--st-density"]: `${studioV2.store.density}%`,
+        ["--note-top"]: `${studioV2.scene.noteTop}%`,
+      } as React.CSSProperties) : undefined}
+    >
+    {/* 🌅 My Studio v2：場景底圖 / 上排 / 右下五入口 / 私人區對話框（frame 的兄弟，不擋工作區） */}
+    {studioV2.on && <StudioV2Layer api={studioV2} />}
     {/* EM Orchestration Floating Panel */}
     {(emRunning || emLog.length > 0) && (
       <div className="fixed bottom-4 right-4 w-96 max-h-80 bg-white border border-amber-300 rounded-lg shadow-xl z-50 overflow-hidden">
@@ -2667,7 +2688,7 @@ const sendChat = useCallback(async () => {
       </div>
     )}
 
-    <div className="h-full flex flex-col w-full overflow-hidden" style={{ backgroundColor: "#fff" }}>
+    <div className={cn("h-full flex flex-col w-full overflow-hidden", studioV2.on && "studio-v2-frame studio-v2-surface")} style={{ backgroundColor: "#fff" }}>
       {/* ── Top Bar ── */}
       <div className="flex items-center h-9 px-2 border-b shrink-0 select-none" style={{ backgroundColor: tk.toolbarBg, borderColor: tk.toolbarBorder }}>
         {/* ── Left-side toolbar: all features with icon + name ── */}
@@ -2836,9 +2857,17 @@ const sendChat = useCallback(async () => {
             <StudioNarrowControls drawer={studioDrawer} onToggle={side => setStudioDrawer(cur => (cur === side ? null : side))} />
           </div>
         )}
+        {/* 🌅 My Studio v2（2026-12-27 Fleming）：一鍵進場景工作空間，再一鍵回到原本畫面 */}
+        <button onClick={() => studioV2.toggle()}
+          className="ml-auto flex items-center gap-1.5 text-xs px-2 py-1 rounded transition-colors shrink-0"
+          style={{ backgroundColor: studioV2.on ? tk.toolbarActive : "transparent", color: studioV2.on ? tk.accent : tk.toolbarText }}
+          onMouseEnter={e => { if (!studioV2.on) e.currentTarget.style.backgroundColor = tk.toolbarHover; }}
+          onMouseLeave={e => { e.currentTarget.style.backgroundColor = studioV2.on ? tk.toolbarActive : "transparent"; }}
+          title={studioV2.on ? "回到工作（離開 My Studio）" : "My Studio — 場景工作空間"}
+          aria-pressed={studioV2.on}>🏝️ <span className="hidden xl:inline">My Studio</span></button>
         {/* 🧘 2026-12-22 Fleming：一鍵切回專注模式（純 Coding 佈局：右欄夥伴照收起、左欄回 Files Explorer）— 跟 ⛶ 版面控制放一起 */}
         <button onClick={() => setStudioOff(v => !v)}
-          className="ml-auto flex items-center gap-1.5 text-xs px-2 py-1 rounded transition-colors shrink-0"
+          className="flex items-center gap-1.5 text-xs px-2 py-1 rounded transition-colors shrink-0"
           style={{ backgroundColor: studioOff ? tk.toolbarActive : "transparent", color: studioOff ? tk.accent : tk.toolbarTextMuted }}
           onMouseEnter={e => { if (!studioOff) e.currentTarget.style.backgroundColor = tk.toolbarHover; }}
           onMouseLeave={e => { e.currentTarget.style.backgroundColor = studioOff ? tk.toolbarActive : "transparent"; }}
@@ -2858,7 +2887,7 @@ const sendChat = useCallback(async () => {
       <div className="flex-1 flex min-h-0 relative">
         {/* ── File Explorer / 我的一角（可隱藏；窄螢幕改成左抽屜）── */}
         {!fileTreeHidden && (!studioNarrow || studioDrawer === "left") && (<>
-        <div className={cn("flex flex-col shrink-0 select-none", studioNarrow && "absolute inset-y-0 left-0 z-40 shadow-2xl")}
+        <div className={cn("flex flex-col shrink-0 select-none", studioNarrow && "absolute inset-y-0 left-0 z-40 shadow-2xl", studioV2.on && "studio-v2-sidebar")}
           data-studio-drawer={studioNarrow && studioDrawer === "left" ? "left" : undefined}
           style={{ width: sidebarWidth, maxWidth: "100%", backgroundColor: "#fff" }}>
           {/* ── Sidebar tabs：① Release Unit ② Files Explorer ③ 我的一角 ── */}
@@ -3911,7 +3940,7 @@ const sendChat = useCallback(async () => {
         </div>
 
         {/* 🧑‍🤝‍🧑 右欄：三夥伴整張直幅情境照（三欄 layout 第三欄；2026-12-22 Fleming：全螢幕也要保留） */}
-        {!studioOff && !studioNarrow && STUDIO_PARTNER_TABS.includes(activeCrew || "") && <CompanionScene />}
+        {!studioOff && !studioV2.on && !studioNarrow && STUDIO_PARTNER_TABS.includes(activeCrew || "") && <CompanionScene />}
       </div>
 
       {/* ── Quick Open Modal (Cmd+P) ── */}
