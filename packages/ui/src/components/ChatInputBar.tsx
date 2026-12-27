@@ -122,7 +122,7 @@ const ChatInputBar = forwardRef<ChatInputBarHandle, Props>(function ChatInputBar
   }, [input, loading, pendingImages, pendingFiles, onSubmit]);
 
   return (
-    <div className="border-t p-2 shrink-0" style={{ borderColor: "#e7e5e4" }}
+    <div className="border-t p-2 shrink-0" data-glass="composer" style={{ borderColor: "#e7e5e4" }}
       onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
       onDragLeave={() => setDragOver(false)}
       onDrop={(e) => { e.preventDefault(); setDragOver(false); const files = Array.from(e.dataTransfer.files); addImages(files); addTextFiles(files); }}>
@@ -157,13 +157,16 @@ const ChatInputBar = forwardRef<ChatInputBarHandle, Props>(function ChatInputBar
         {/* 🖼️ 貼圖鈕 */}
         <input ref={imageInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { addImages(Array.from(e.target.files || [])); e.target.value = ""; }} />
         <button onClick={() => imageInputRef.current?.click()} disabled={pendingImages.length >= MAX_ITEMS} title={tt("chat.attachImage")}
+          data-glass="flat"
           className="text-xs px-2 py-2 rounded-lg border border-stone-200 text-stone-500 hover:text-stone-700 hover:border-stone-300 disabled:opacity-40 shrink-0 bg-stone-50">🖼️</button>
         {/* 📄 文字檔鈕 */}
         <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(e) => { addTextFiles(Array.from(e.target.files || [])); e.target.value = ""; }} />
         <button onClick={() => fileInputRef.current?.click()} disabled={pendingFiles.length >= MAX_ITEMS} title={tt("chat.attachFile")}
+          data-glass="flat"
           className="text-xs px-2 py-2 rounded-lg border border-stone-200 text-stone-500 hover:text-stone-700 hover:border-stone-300 disabled:opacity-40 shrink-0 bg-stone-50">📄</button>
         <textarea
           ref={textareaRef}
+          data-glass="field"
           value={input}
           onChange={e => setInput(e.target.value)}
           onPaste={async (e) => {
@@ -188,7 +191,7 @@ const ChatInputBar = forwardRef<ChatInputBarHandle, Props>(function ChatInputBar
             className="text-xs px-3 py-2 rounded-lg bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 shrink-0">停止</button>
         ) : (
           <button onClick={() => submit()} disabled={!input.trim() && pendingImages.length === 0 && pendingFiles.length === 0}
-            className="text-xs px-3 py-2 rounded-lg text-white disabled:opacity-40 shrink-0" style={{ backgroundColor: accent }}>
+            className="text-xs px-3 py-2 rounded-lg text-white disabled:opacity-40 shrink-0" data-glass="accent" style={{ backgroundColor: accent }}>
             送出
           </button>
         )}

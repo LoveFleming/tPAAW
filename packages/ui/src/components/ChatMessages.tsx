@@ -285,7 +285,7 @@ const MessageRow = React.memo(function MessageRow({
   onApprovalDecide?: (id: string, action: "once" | "always" | "deny") => void;
 }) {
   return (
-    <div className="flex justify-start">
+    <div className="flex justify-start" data-glass="clear">
       <div className="flex gap-2.5 max-w-[95%]">
         {/* Avatar */}
         <div className="flex-shrink-0 mt-1">
@@ -301,7 +301,7 @@ const MessageRow = React.memo(function MessageRow({
         {/* Bubble */}
         <div className="min-w-0">
           {/* Name + time */}
-          <div className="flex items-center gap-2 mb-0.5">
+          <div className="flex items-center gap-2 mb-0.5" data-glass="meta">
             <span className="text-xs font-medium text-stone-600">
               {msg.role === "assistant" ? assistantName : userName}
             </span>
@@ -314,6 +314,7 @@ const MessageRow = React.memo(function MessageRow({
           {/* Content */}
           <div
             onContextMenu={(e) => onContextMenu(e, msg)}
+            data-glass={msg.role === "assistant" ? "reply" : msg.role === "user" ? "mine" : undefined}
             className={`px-4 py-3 text-sm leading-relaxed rounded-2xl ${
             msg.role === "assistant"
               ? msg._thinking

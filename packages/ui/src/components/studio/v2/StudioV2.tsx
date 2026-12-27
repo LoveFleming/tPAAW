@@ -18,17 +18,31 @@ import {
   sceneIndexById,
   type StudioScene,
 } from "./studioScenes";
+import { StudioArtView, validateArt, type Art } from "./studioArt";
 import "./studioV2.css";
 
 // ── 型別 ─────────────────────────────────────────────────────────
 export interface StudioNote { id: string; text: string; at: number }
-export interface StudioWork { id: string; text: string; sceneId: string; at: number }
+export interface StudioWork {
+  id: string;
+  text: string;
+  sceneId: string;
+  at: number;
+  /** v2.1：角落 AI 的作品（有 art 就顯示線畫，text 當作品名稱） */
+  art?: Art;
+  partnerName?: string;
+  artV?: number;
+}
 export interface StudioMemory {
   id: string;
   text: string;
   sceneId: string;
   partnerName: string;
   at: number;
+  /** v2.1：當時的作品與選擇（重播不再問 LLM，也不會重跑任何工具） */
+  art?: Art;
+  pick?: number;
+  artV?: number;
 }
 export type TalkRole = "user" | "assistant" | "sys";
 export interface TalkMsg { role: TalkRole; text: string; at: number }
@@ -103,15 +117,24 @@ function sanitizeStore(raw: any): StudioStore {
     .map(n => ({ id: String(n.id || uid()), text: String(n.text).slice(0, 500), at: Number(n.at) || Date.now() }));
   const works = asArray<any>(raw.works)
     .filter(w => w && typeof w.text === "string")
-    .map(w => ({ id: String(w.id || uid()), text: String(w.text).slice(0, 2000), sceneId: String(w.sceneId || DEFAULT_SCENE_ID), at: Number(w.at) || Date.now() }));
+    .map(w => ({
+      id: String(w.id || uid()),
+      text: String(w.text).slice(0, 2000),
+      sceneId: String(w.sceneId || DEFAULT_SCENE_ID),
+      at: Number(w.at) || Date.now(),
+      ...(validateArt(w.art) ? { art: w.art as Art, artV: 1 } : {}),
+      ...(typeof w.partnerName === "string" && w.partnerName ? { partnerName: String(w.partnerName).slice(0, 40) } : {}),
+    }));
   const memories = asArray<any>(raw.memories)
-    .filter(m => m && typeof m.text === "string")
+    .filter(m => m && (typeof m.text === "string" || validateArt(m.art)))
     .map(m => ({
       id: String(m.id || uid()),
-      text: String(m.text).slice(0, 2000),
+      text: String(m.text ?? "").slice(0, 2000),
       sceneId: String(m.sceneId || DEFAULT_SCENE_ID),
-      partnerName: String(m.partnerName || ""),
+      partnerName: String(m.partnerName || "").slice(0, 40),
       at: Number(m.at) || Date.now(),
+      ...(validateArt(m.art) ? { art: m.art as Art, artV: 1 } : {}),
+      ...(Number.isInteger(m.pick) && m.pick >= 0 && m.pick <= 1 ? { pick: Number(m.pick) } : {}),
     }));
   const talks: Record<string, TalkThread> = {};
   if (raw.talks && typeof raw.talks === "object") {
@@ -217,19 +240,35 @@ export function useStudioV2() {
     setStore(s => ({ ...s, notes: s.notes.filter(n => n.id !== id) }));
   }, []);
 
-  const addWork = useCallback((text: string, sceneId: string) => {
-    const t = text.trim().slice(0, 2000);
+  const addWork = useCallback((text: string, sceneId: string, extra?: { art?: Art; partnerName?: string }) => {
+    const art = extra?.art && validateArt(extra.art) ? extra.art : undefined;
+    const t = (art ? art.title : text).trim().slice(0, 2000);
     if (!t) return;
-    setStore(s => ({ ...s, works: [{ id: uid(), text: t, sceneId, at: Date.now() }, ...s.works] }));
+    setStore(s => ({
+      ...s,
+      works: [{
+        id: uid(), text: t, sceneId, at: Date.now(),
+        ...(art ? { art, artV: 1 } : {}),
+        ...(extra?.partnerName ? { partnerName: extra.partnerName.slice(0, 40) } : {}),
+      }, ...s.works],
+    }));
   }, []);
   const deleteWork = useCallback((id: string) => {
     setStore(s => ({ ...s, works: s.works.filter(w => w.id !== id) }));
   }, []);
 
-  const addMemory = useCallback((text: string, sceneId: string, partnerName: string) => {
-    const t = text.trim().slice(0, 2000);
+  const addMemory = useCallback((text: string, sceneId: string, partnerName: string, extra?: { art?: Art; pick?: number }) => {
+    const art = extra?.art && validateArt(extra.art) ? extra.art : undefined;
+    const t = (text || art?.title || "").trim().slice(0, 2000);
     if (!t) return;
-    setStore(s => ({ ...s, memories: [{ id: uid(), text: t, sceneId, partnerName, at: Date.now() }, ...s.memories] }));
+    setStore(s => ({
+      ...s,
+      memories: [{
+        id: uid(), text: t, sceneId, partnerName, at: Date.now(),
+        ...(art ? { art, artV: 1 } : {}),
+        ...(Number.isInteger(extra?.pick) ? { pick: Number(extra?.pick) } : {}),
+      }, ...s.memories],
+    }));
   }, []);
   const deleteMemory = useCallback((id: string) => {
     setStore(s => ({ ...s, memories: s.memories.filter(m => m.id !== id) }));
@@ -267,6 +306,16 @@ export function useStudioV2() {
 export type StudioV2Api = ReturnType<typeof useStudioV2>;
 
 // ── 小工具 ───────────────────────────────────────────────────────
+/** 自主驚喜：停止操作多久之後可以出現（預覽用 13 秒；冷卻與額度由 server 控） */
+const ART_IDLE_MS = 13_000;
+
+interface CornerArt {
+  art: Art;
+  sceneId: string;
+  partnerName: string;
+  at: number;
+  source: string;
+}
 const fmtTime = (ms: number) =>
   new Date(ms).toLocaleString("zh-TW", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -368,6 +417,29 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
   const [sending, setSending] = useState<Record<string, boolean>>({});
   const [composer, setComposer] = useState<ComposerState | null>(null);
 
+  // ── v2.1 角落 AI 創作（2026-12-28）─────────────────────────────
+  // 作品、選擇與「自主驚喜」全部走 server 驗證過的受限幾何資料；這裡只負責畫與保存。
+  const [corner, setCorner] = useState<CornerArt | null>(null);
+  const [artOpen, setArtOpen] = useState(false);
+  const [artPick, setArtPick] = useState<number | undefined>(undefined);
+  const [artPlayKey, setArtPlayKey] = useState(0);
+  const [artBusy, setArtBusy] = useState(false);
+  const [artStatus, setArtStatus] = useState("");
+  /** 自主驚喜只在「這次開啟」有效（spec：每次重開回到關閉） */
+  const [autoSurprise, setAutoSurprise] = useState(false);
+  /** 送出前確認：只有這段文字會交給創作模型 */
+  const [seedAsk, setSeedAsk] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState("");
+  const toast = useCallback((m: string) => {
+    setToastMsg(m);
+    window.setTimeout(() => setToastMsg(cur => (cur === m ? "" : cur)), 2400);
+  }, []);
+  const artAbort = useRef<AbortController | null>(null);
+  const artBusyRef = useRef(false);
+  const idleRef = useRef(Date.now());
+  const lastArtRef = useRef(0);
+  const recentArt = useRef<string[]>([]);
+
   const partnerId = scene.partnerId;
   const thread = talkOf(partnerId);
 
@@ -387,13 +459,14 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
     if (panel !== null) return;
     const h = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      if (artOpen) { setArtOpen(false); return; }
       if (replay) { setReplay(null); return; }
       if (picker) { setPicker(false); return; }
       if (resting) setResting(false);
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [panel, replay, picker, resting, setResting]);
+  }, [panel, replay, picker, resting, setResting, artOpen]);
 
   // 點空白處收選單
   useEffect(() => {
@@ -409,6 +482,126 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
 
   const openPanel = useCallback((i: number) => { setPicker(false); setPanel(i); }, []);
   const closePanel = useCallback(() => setPanel(null), []);
+
+  /** 收起桌邊作品（切景、換人、背景化、Esc、進專注都會呼叫） */
+  const stopArt = useCallback(() => {
+    artAbort.current?.abort();
+    artAbort.current = null;
+    artBusyRef.current = false;
+    setArtBusy(false);
+    setCorner(null);
+    setArtOpen(false);
+    setArtPick(undefined);
+  }, []);
+
+  const runArtRef = useRef<(automatic: boolean, seed?: string) => Promise<void>>(async () => {});
+  runArtRef.current = async (automatic: boolean, seed = "") => {
+    if (artBusyRef.current) return;
+    if (document.hidden) return;
+    if (resting || store.focus) {
+      if (!automatic) setArtStatus("請先離開看風景／關閉專注模式再試。");
+      return;
+    }
+    if (automatic && (!autoSurprise || panel !== null || artOpen || seedAsk !== null)) return;
+    if (automatic && corner) return;
+
+    const now = Date.now();
+    if (automatic && now - idleRef.current < ART_IDLE_MS) return;
+
+    // 事件 id：同一個 30 分鐘窗口內重複送出只處理一次（重連也不補播）
+    const eventId = automatic ? `${scene.id}|quiet|${Math.floor(now / (30 * 60 * 1000))}` : undefined;
+    const ctrl = new AbortController();
+    artAbort.current = ctrl;
+    artBusyRef.current = true;
+    setArtBusy(true);
+    lastArtRef.current = now;
+    if (!automatic) setArtStatus("正在邀請夥伴創作…");
+    try {
+      const res = await fetch(`${API_BASE}/api/coding/studio/art`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: ctrl.signal,
+        // 只送場景、道具、夥伴名稱、事件與「本人確認過的片段」；不送工作對話／便條／程式碼
+        body: JSON.stringify({
+          scene: scene.name,
+          partner: scene.partnerName,
+          objects: scene.objects,
+          event: automatic ? "quiet_pause" : "invitation",
+          seed,
+          recent: recentArt.current,
+          ...(eventId ? { eventId } : {}),
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (ctrl.signal.aborted) return;
+      if (data?.art === null) {
+        const reason = String(data?.reason || "");
+        const msg =
+          reason === "cooldown" ? "剛剛才創作過，晚點再看看。"
+          : reason === "daily_cap" ? "今天的自主創作額度用完了。"
+          : reason === "duplicate" ? "同一個事件已經處理過了。"
+          : reason === "model_silence" ? "夥伴這次選擇保持安靜。"
+          : "夥伴沒有合適的點子。";
+        setArtStatus(msg);
+        if (!automatic) toast(msg);
+        return;
+      }
+      const art = data?.art;
+      if (!validateArt(art)) throw new Error("invalid art");
+      const tagged = `${scene.partnerName}${art.title}`;
+      if (recentArt.current.includes(tagged)) {
+        setArtStatus("已略過重複作品。");
+        if (!automatic) toast("已略過重複作品。");
+        return;
+      }
+      recentArt.current = [tagged, ...recentArt.current].slice(0, 3);
+      setCorner({ art, sceneId: scene.id, partnerName: scene.partnerName, at: Date.now(), source: "模型作品" });
+      setArtStatus("桌邊已有作品");
+      if (!automatic) toast("作品放在桌邊了，點它看看。");
+    } catch (e: any) {
+      if (ctrl.signal.aborted) return;
+      // 失敗不冒充 AI 有回應（spec）
+      const msg = "模型連線或作品驗證失敗，未播放。";
+      setArtStatus(msg);
+      if (!automatic) toast(msg);
+    } finally {
+      if (artAbort.current === ctrl) {
+        artAbort.current = null;
+        artBusyRef.current = false;
+        setArtBusy(false);
+      }
+    }
+  };
+
+  const requestArt = useCallback((automatic: boolean, seed = "") => { void runArtRef.current(automatic, seed); }, []);
+
+  // 暫停操作 → 自主觸發（前端只負責「閒置多久」；冷卻與額度在 server）
+  useEffect(() => {
+    if (!autoSurprise) return;
+    const markIdle = () => { idleRef.current = Date.now(); };
+    const evts = ["pointerdown", "keydown", "wheel", "input", "touchstart"] as const;
+    for (const e of evts) document.addEventListener(e, markIdle, true);
+    const t = window.setInterval(() => {
+      if (!autoSurprise) return;
+      if (document.hidden || resting || store.focus || panel !== null || artOpen || corner) return;
+      if (Date.now() - idleRef.current < ART_IDLE_MS) return;
+      if (Date.now() - lastArtRef.current < 60_000) return;
+      requestArt(true);
+    }, 1000);
+    return () => {
+      for (const e of evts) document.removeEventListener(e, markIdle, true);
+      window.clearInterval(t);
+    };
+  }, [autoSurprise, resting, store.focus, panel, artOpen, corner, requestArt]);
+
+  // 切景／換夥伴／進專注／看風景／背景化 → 一律丟掉桌邊作品（spec：過期回應不播）
+  useEffect(() => { stopArt(); }, [scene.id, store.focus, resting, stopArt]);
+  useEffect(() => {
+    const onVis = () => { if (document.hidden) stopArt(); else idleRef.current = Date.now(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, [stopArt]);
 
   const sendTalk = useCallback(async (raw: string) => {
     const text = raw.trim().slice(0, 500);
@@ -519,6 +712,27 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
         </div>
       )}
 
+      {/* 角落 AI 的作品：留一件在桌邊，只有本人點開才展開 */}
+      {!resting && corner && (
+        <button
+          type="button"
+          className="sv2-corner"
+          onClick={() => { setArtPick(undefined); setArtPlayKey(k => k + 1); setArtOpen(true); }}
+          title={`${corner.partnerName}留下的作品：${corner.art.title}`}
+        >
+          <StudioArtView
+            key={`corner-${artPlayKey}`}
+            art={corner.art}
+            play={!store.reduced}
+            reduced={store.reduced}
+            className="sv2-corner-art"
+            label={corner.art.title}
+          />
+          <span className="sv2-corner-title">{corner.art.title} ›</span>
+        </button>
+      )}
+      {!resting && artBusy && !autoSurprise && <div className="sv2-corner-busy">夥伴正在畫…</div>}
+
       {/* 夥伴熱區（人物在照片裡，不疊圖） */}
       {!resting && (
         <button
@@ -585,6 +799,19 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
             }}
           >
             把最後一輪收進回憶
+          </button>
+          <button
+            type="button"
+            className="sv2-outline"
+            title="用這段對話發想一件小作品；送出前可以改寫或留空"
+            onClick={() => {
+              const msgs = thread.messages.filter(m => m.role === "user" || m.role === "assistant");
+              const lastUser = [...msgs].reverse().find(m => m.role === "user");
+              const lastAny = [...msgs].reverse()[0];
+              setSeedAsk((lastUser || lastAny)?.text || "");
+            }}
+          >
+            請夥伴即興創作
           </button>
           <button type="button" className="sv2-outline" onClick={clearTalk} disabled={!thread.messages.length}>清空</button>
         </div>
@@ -654,8 +881,14 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
             const s = sceneById(m.sceneId);
             return (
               <div className="sv2-card" key={m.id}>
-                <img className="sv2-thumb" src={s.image} alt="" />
-                <small>{s.name}{m.partnerName ? ` · ${m.partnerName}` : ""} · {fmtTime(m.at)}</small>
+                {m.art ? (
+                  <div className="sv2-artview small">
+                    <StudioArtView art={m.art} play={false} reduced className="sv2-art" />
+                  </div>
+                ) : (
+                  <img className="sv2-thumb" src={s.image} alt="" />
+                )}
+                <small>{s.name}{m.partnerName ? ` · ${m.partnerName}` : ""} · {fmtTime(m.at)}{m.art ? " · 作品" : ""}</small>
                 <p>{m.text}</p>
                 <div className="sv2-row">
                   <button type="button" className="sv2-primary" onClick={() => { setPanel(null); setReplay(m); }}>重播</button>
@@ -679,6 +912,14 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
           <label htmlFor="sv2-reduced" className="sv2-grow">減少動態</label>
         </div>
         <div className="sv2-set">
+          <input id="sv2-surprise" type="checkbox" checked={autoSurprise} onChange={e => { setAutoSurprise(e.target.checked); if (!e.target.checked) stopArt(); }} />
+          <label htmlFor="sv2-surprise" className="sv2-grow">允許這次開啟期間，夥伴自主留下作品</label>
+        </div>
+        <p className="sv2-muted" style={{ marginTop: 6 }}>
+          暫停操作約 13 秒後可出現；只用場景、道具與事件，不送談心原文。冷卻 30 分鐘、每日最多 3 次。重開頁面回到關閉。
+          {artStatus ? ` · ${artStatus}` : ""}
+        </p>
+        <div className="sv2-set">
           <span className="sv2-grow">工作區底色濃度</span>
           <input
             type="range" min={8} max={80} step={1}
@@ -695,6 +936,109 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
         <p className="sv2-muted" style={{ marginTop: 14 }}>
           便條、收藏、回憶、談心都存在這台裝置（per-user key）。工作對話與這些內容互不相通。
         </p>
+      </StudioDialog>
+
+      {/* 作品：選擇 + 收進回憶（同一個 dialog，不堆模態） */}
+      <StudioDialog
+        open={artOpen && !!corner}
+        onClose={() => { setArtOpen(false); setArtPick(undefined); }}
+        title={corner?.art.title || "作品"}
+        icon={<Ic i={2} />}
+      >
+        {corner && (
+          <>
+            <small>{corner.source} · {sceneById(corner.sceneId).name} · {corner.partnerName}</small>
+            <div className="sv2-artview">
+              <StudioArtView
+                key={`dialog-${artPlayKey}`}
+                art={corner.art}
+                play={!store.reduced}
+                reduced={store.reduced}
+                className="sv2-art"
+              />
+            </div>
+            <p className="sv2-artnote">{corner.art.note}</p>
+            <div className="sv2-row sv2-choices" role="group" aria-label="選擇">
+              {corner.art.choices.map((c, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  className={artPick === i ? "sv2-primary" : "sv2-outline"}
+                  aria-pressed={artPick === i}
+                  onClick={() => setArtPick(i)}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            <p className="sv2-answer" aria-live="polite">{artPick === undefined ? "" : corner.art.choices[artPick]?.result}</p>
+            <div className="sv2-row">
+              <button type="button" className="sv2-outline" onClick={() => { setArtPick(undefined); setArtPlayKey(k => k + 1); }}>重播</button>
+              <span className="sv2-grow" />
+              <button
+                type="button"
+                className="sv2-outline"
+                onClick={() => {
+                  addWork(corner.art.title, corner.sceneId, { art: corner.art, partnerName: corner.partnerName });
+                  setArtOpen(false);
+                  setCorner(null);
+                  setArtPick(undefined);
+                  openPanel(2);
+                }}
+              >
+                收進收藏
+              </button>
+              <button
+                type="button"
+                className="sv2-primary"
+                onClick={() => {
+                  addMemory(corner.art.title, corner.sceneId, corner.partnerName, { art: corner.art, pick: artPick });
+                  setArtOpen(false);
+                  setArtPick(undefined);
+                  setCorner(null);
+                  openPanel(3);
+                }}
+              >
+                收進回憶
+              </button>
+            </div>
+          </>
+        )}
+      </StudioDialog>
+
+      {/* 送出前確認：只送這段文字（可改寫、留空只用場景） */}
+      <StudioDialog open={seedAsk !== null} onClose={() => setSeedAsk(null)} title="交給夥伴創作" icon={<Ic i={2} />}>
+        <small>只有下面這段文字會送給創作模型（可改寫；留空就只用場景）。談心原文、工作對話、便條都不會送出。</small>
+        <textarea
+          className="sv2-compose-text"
+          aria-label="要送給創作模型的片段"
+          maxLength={500}
+          value={seedAsk ?? ""}
+          onChange={e => setSeedAsk(e.target.value)}
+        />
+        <div className="sv2-row">
+          <button
+            type="button"
+            className="sv2-primary"
+            onClick={() => {
+              const s = (seedAsk ?? "").trim();
+              setSeedAsk(null);
+              closePanel();
+              requestArt(false, s);
+            }}
+          >
+            確定送出
+          </button>
+          <button
+            type="button"
+            className="sv2-outline"
+            onClick={() => { setSeedAsk(null); closePanel(); requestArt(false, ""); }}
+          >
+            留空只用場景
+          </button>
+          <button type="button" className="sv2-outline" onClick={() => setSeedAsk(null)}>取消</button>
+        </div>
+        <p className="sv2-muted" style={{ marginTop: 10 }}>模型沒有設定好時會明示失敗，不會拿離線樣本冒充。</p>
       </StudioDialog>
 
       {/* 作品／回憶編輯（同一個 dialog，用內層狀態切換，避免 nested modal） */}
@@ -734,7 +1078,15 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
         >
           <div className="sv2-replay-card" style={{ ["--st-paper" as any]: replayScene.paper, ["--st-wood" as any]: replayScene.wood, ["--st-accent" as any]: replayScene.accent }}>
             <small>{replayScene.name}{replay.partnerName ? ` · ${replay.partnerName}` : ""} · {fmtTime(replay.at)}</small>
+            {replay.art && (
+              <div className="sv2-artview replay">
+                <StudioArtView art={replay.art} play={!store.reduced} reduced={store.reduced} className="sv2-art" />
+              </div>
+            )}
             <p>{replay.text}</p>
+            {replay.art && typeof replay.pick === "number" && replay.art.choices[replay.pick] && (
+              <p className="sv2-answer">{replay.art.choices[replay.pick].label} — {replay.art.choices[replay.pick].result}</p>
+            )}
             <div className="sv2-row">
               <button type="button" className="sv2-outline" onClick={() => setReplay(null)}>停止</button>
               <button type="button" className="sv2-primary" onClick={() => setReplay(null)}>關閉</button>
@@ -742,6 +1094,7 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
           </div>
         </div>
       )}
+      {toastMsg && <div className="sv2-toast" role="status">{toastMsg}</div>}
     </div>
   );
 }

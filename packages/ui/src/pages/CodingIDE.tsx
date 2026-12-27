@@ -2296,12 +2296,19 @@ const sendChat = useCallback(async () => {
         studioV2.on && studioV2.store.focus && "studio-v2-focus",
         studioV2.on && studioV2.store.reduced && "studio-v2-reduced",
       )}
+      // 2026-12-28 My Studio v2.1 玻璃修正：屬性掛在工作區既有祖先上（不是照片），
+      // 給 studioV2.css 的 [data-paaw-studio="on"] ... [data-glass] 對映用。
+      data-paaw-studio={studioV2.on ? "on" : undefined}
+      data-focus={studioV2.on && studioV2.store.focus ? "on" : undefined}
       style={studioV2.on ? ({
         ["--st-accent"]: studioV2.scene.accent,
         ["--st-wood"]: studioV2.scene.wood,
         ["--st-paper"]: studioV2.scene.paper,
         ["--st-density"]: `${studioV2.store.density}%`,
         ["--note-top"]: `${studioV2.scene.noteTop}%`,
+        // 對話空白底的深青濃度（spec：預設 0.03，專注 0.68）；設定滑桿 8–80 → 0.08–0.80
+        ["--sg-chat"]: studioV2.store.focus ? 0.68 : Math.min(0.8, Math.max(0.03, studioV2.store.density / 100)),
+        ["--sg-user-density"]: studioV2.store.focus ? 0.68 : Math.min(0.8, Math.max(0.03, studioV2.store.density / 100)),
       } as React.CSSProperties) : undefined}
     >
     {/* 🌅 My Studio v2：場景底圖 / 上排 / 右下五入口 / 私人區對話框（frame 的兄弟，不擋工作區） */}
@@ -2690,7 +2697,7 @@ const sendChat = useCallback(async () => {
 
     <div className={cn("h-full flex flex-col w-full overflow-hidden", studioV2.on && "studio-v2-frame studio-v2-surface")} style={{ backgroundColor: "#fff" }}>
       {/* ── Top Bar ── */}
-      <div className={cn("flex items-center h-9 px-2 border-b shrink-0 select-none", studioV2.on && "studio-v2-toolbar")} style={{ backgroundColor: tk.toolbarBg, borderColor: tk.toolbarBorder }}>
+      <div className={cn("flex items-center h-9 px-2 border-b shrink-0 select-none", studioV2.on && "studio-v2-toolbar")} data-glass="bar" style={{ backgroundColor: tk.toolbarBg, borderColor: tk.toolbarBorder }}>
         {/* ── Left-side toolbar: all features with icon + name ── */}
         {/* 🗂️ File tree 顯隱切換（2026-08-16 Fleming 要求；08-19 移到最前 — 控制左側欄的開關放最左邊） */}
         <button onClick={() => setFileTreeHidden(v => !v)}
@@ -2889,6 +2896,7 @@ const sendChat = useCallback(async () => {
         {!fileTreeHidden && (!studioNarrow || studioDrawer === "left") && (<>
         <div className={cn("flex flex-col shrink-0 select-none", studioNarrow && "absolute inset-y-0 left-0 z-40 shadow-2xl", studioV2.on && "studio-v2-sidebar")}
           data-studio-drawer={studioNarrow && studioDrawer === "left" ? "left" : undefined}
+          data-glass="tree"
           style={{ width: sidebarWidth, maxWidth: "100%", backgroundColor: "#fff" }}>
           {/* ── Sidebar tabs：① Release Unit ② Files Explorer ③ 我的一角 ── */}
           <div className="flex items-stretch gap-0 px-1 pt-1 shrink-0 overflow-x-auto" style={{ borderBottom: `1px solid ${tk.borderLight}`, scrollbarWidth: "none" }}>
@@ -2984,7 +2992,7 @@ const sendChat = useCallback(async () => {
         {/* ── Center: Unified Tab System ── */}
         <div className={cn("flex-1 flex flex-col min-w-0", studioV2.on && "studio-v2-tabsheet")}>
           {/* Tab Bar — all tabs (files + tools + AI crew) */}
-          <div ref={tabBarRef} className={cn("flex items-end shrink-0 overflow-x-auto", studioV2.on && "studio-v2-tabbar")} style={{ backgroundColor: tk.bgMuted, borderBottom: `1px solid ${tk.borderLight}` }}>
+          <div ref={tabBarRef} className={cn("flex items-end shrink-0 overflow-x-auto", studioV2.on && "studio-v2-tabbar")} data-glass="tabsbar" style={{ backgroundColor: tk.bgMuted, borderBottom: `1px solid ${tk.borderLight}` }}>
             {mainTabs.map(tab => {
               const isEditorFile = tab.type === "editor";
               const fileTab = isEditorFile ? openTabs.find(ot => ot.id === tab.filePath) : null;
@@ -2996,6 +3004,7 @@ const sendChat = useCallback(async () => {
                   onDragOver={e => handleTabDragOver(tab.id, e)}
                   onDragEnd={handleTabDragEnd}
                   onDrop={e => { e.preventDefault(); handleTabDragEnd(); }}
+                  data-glass={studioV2.on && isActive ? "tabs" : undefined}
                   ref={el => { if (isActive && el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' }); }}
                   className={cn("group flex items-center gap-1 px-3 py-1 cursor-pointer select-none text-xs shrink-0 transition-colors",
                     isActive ? "bg-white text-stone-800" : "text-stone-400 hover:bg-stone-100")}
@@ -3015,7 +3024,7 @@ const sendChat = useCallback(async () => {
             {mainTabs.length === 1 && mainTabs[0].id === DASHBOARD_TAB_ID && <div className="px-4 py-1.5 text-xs text-stone-300">{tt("vibe.noFilesOpen")}</div>}
           </div>
           {/* ── Content Area ── */}
-          <div className={cn("flex-1 flex min-h-0 overflow-hidden relative", studioV2.on && "studio-v2-content")}>
+          <div className={cn("flex-1 flex min-h-0 overflow-hidden relative", studioV2.on && "studio-v2-content")} data-glass="clear">
 
             {/* === EDITOR — keep all editor tabs alive (hidden) to preserve scroll === */}
             {mainTabs.filter(t => t.type === "editor" && t.filePath).map(tab => {
@@ -3218,10 +3227,11 @@ const sendChat = useCallback(async () => {
               return (
               // 2026-12-21 Fleming：companion panel 整個靠右 → root 改橫列，header（含 ModelSelector）只跨左欄（對稱）
               <div key={activeCrew} className={cn("absolute inset-0 flex min-w-0 bg-white", studioV2.on && "studio-v2-chat")}
+                data-glass="chat"
                 style={{ visibility: isCrewActive ? "visible" : "hidden", zIndex: isCrewActive ? 1 : 0, pointerEvents: isCrewActive ? "auto" : "none" }}>
                 <div className="flex-1 flex flex-col min-h-0 min-w-0">
                 {/* Profile header */}
-                <div className="shrink-0 px-4 py-3 relative" style={{ borderBottom: `1px solid ${tk.borderLight}`, background: `linear-gradient(135deg, ${tk.accent}11 0%, ${tk.accentBg} 100%)` }}>
+                <div className="shrink-0 px-4 py-3 relative" data-glass="agent" style={{ borderBottom: `1px solid ${tk.borderLight}`, background: `linear-gradient(135deg, ${tk.accent}11 0%, ${tk.accentBg} 100%)` }}>
                   <div className="flex items-center gap-3">
                     {profile?.imageUrl ? (
                       <img src={`${API_BASE}${profile.imageUrl}`} className="w-10 h-10 rounded-full object-cover" style={{ border: `2px solid ${tk.accent}44` }} />
@@ -3438,7 +3448,7 @@ const sendChat = useCallback(async () => {
                 )}
 
                 {/* Chat input */}
-                <div className="shrink-0 px-4 py-2.5" style={{ borderTop: `1px solid ${tk.borderLight}`, backgroundColor: tk.bgMuted }}>
+                <div className="shrink-0 px-4 py-2.5" data-glass="composer" style={{ borderTop: `1px solid ${tk.borderLight}`, backgroundColor: tk.bgMuted }}>
                   {pendingImages.length > 0 && (
                     <div className="flex gap-2 mb-2 flex-wrap">
                       {pendingImages.map(img => (
@@ -3480,6 +3490,7 @@ const sendChat = useCallback(async () => {
                       className="text-xs px-2 py-2 rounded-lg border border-stone-200 text-stone-500 hover:text-stone-700 hover:border-stone-300 disabled:opacity-40 shrink-0 bg-stone-50">📄</button>
                     <textarea
                       ref={chatInputRef}
+                      data-glass="field"
                       value={chatInput}
                       onChange={e => setChatInput(e.target.value)}
                       onCompositionStart={() => { composingRef.current = true; }}
@@ -3535,6 +3546,7 @@ const sendChat = useCallback(async () => {
                       onClick={() => { if (!chatInput.trim() && pendingImages.length === 0 && pendingChatFiles.length === 0) return; sendChat(); }}
                       disabled={chatLoading || (!chatInput.trim() && pendingImages.length === 0 && pendingChatFiles.length === 0)}
                       className="px-4 py-2 rounded-lg text-sm font-bold text-white disabled:opacity-40 transition-colors"
+                      data-glass="accent"
                       style={{ backgroundColor: chatLoading ? '#a1a1aa' : tk.accent }}>
                       送出
                     </button>

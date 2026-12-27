@@ -71,22 +71,130 @@
   .studio-v2 .studio-v2-toolbar > * { flex-shrink: 0; }
 }
 
-/* tab sheet：極薄一層紙 + 模糊，讓字看得清楚但不擋景 */
+/* ── My Studio v2.1 玻璃修正（2026-12-28，Fleming 交接包 Glass-Fix）────────
+   問題：工作區整片奶油黃 — 真正畫底色的是 tab sheet 的 paper tint 與元件自己的白底。
+   解法：每個面板只放一層有色玻璃，其他包層全透明；data-glass 指到真正畫底色的節點。
+   透明度＝--sg-chat（0–1 小數，預設 .03；專注 .68），由 CodingIDE root 行內設定。
+   ───────────────────────────────────────────────────────────── */
+[data-paaw-studio="on"] {
+  --sg-ink: #172b30;
+  --sg-accent: #125d56;
+  --sg-tint: 14 39 42;
+  --sg-chat: .03;
+  --sg-pane: .72;
+  --sg-bubble: .86;
+  --sg-edge: 1px solid rgb(255 255 255 / .46);
+}
+[data-paaw-studio="on"][data-focus="on"] { --sg-chat: .68; --sg-pane: .91; --sg-bubble: .97; }
+
+/* tab sheet：不再鋪紙 → 直接見景（奶油黃的來源） */
 .studio-v2 .studio-v2-tabsheet {
   border-radius: 14px;
-  background-color: rgba(250, 248, 240, .18) !important;
-  background-color: color-mix(in srgb, var(--st-paper) var(--st-density, 30%), transparent) !important;
-  backdrop-filter: blur(5px) saturate(1.03);
+  background: transparent !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
 }
-.studio-v2 .studio-v2-tabbar {
+
+/* 祖先與捲動層：全透明、無濾鏡 */
+[data-paaw-studio="on"] [data-glass="clear"],
+[data-paaw-studio="on"] .studio-v2-frame,
+[data-paaw-studio="on"] .studio-v2-content {
+  background: transparent !important;
   background-color: transparent !important;
-  border-bottom-color: rgba(90, 70, 45, .16) !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
-.studio-v2 .studio-v2-tabbar > div { background-color: transparent !important; }
-.studio-v2 .studio-v2-content,
-.studio-v2 .studio-v2-chat { background-color: transparent !important; }
-/* 面板標題列／狀態列：studio 裡不畫底色，只留細線 */
-.studio-v2 .studio-chrome {
+/* 對話空白底：只這一處上色（覆蓋率很低，湖面細節仍可見） */
+[data-paaw-studio="on"] [data-glass="chat"] {
+  background-color: rgb(var(--sg-tint) / var(--sg-chat)) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* 深色玻璃面板（頂欄／頁籤列／頁籤／輸入列外框） */
+[data-paaw-studio="on"] :is([data-glass="bar"], [data-glass="tabsbar"], [data-glass="tabs"], [data-glass="composer"]) {
+  background-color: rgb(var(--sg-tint) / var(--sg-pane)) !important;
+  background-image: none !important;
+  color: #fff !important;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+/* 頁籤：拿掉原本白色 active 底，文字轉白 */
+[data-paaw-studio="on"] [data-glass="tabs"] { color: #fff !important; }
+[data-paaw-studio="on"] [data-glass="tabs"] * { color: #fff !important; }
+
+/* 檔案樹：72% 淺色玻璃、深字 */
+[data-paaw-studio="on"] [data-glass="tree"] {
+  background-color: rgb(250 247 239 / var(--sg-pane)) !important;
+  color: var(--sg-ink) !important;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+/* 夥伴資訊列：一條淺色薄玻璃 */
+[data-paaw-studio="on"] [data-glass="agent"] {
+  background-color: rgb(253 251 246 / var(--sg-bubble)) !important;
+  background-image: none !important;
+  color: var(--sg-ink) !important;
+  border-bottom-color: rgb(255 255 255 / .34) !important;
+}
+
+/* 訊息：只有文字區有底，空白 row 不上色 */
+[data-paaw-studio="on"] [data-glass="meta"] {
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+[data-paaw-studio="on"] [data-glass="reply"] {
+  background-color: rgb(253 251 246 / var(--sg-bubble)) !important;
+  color: var(--sg-ink) !important;
+  border-color: rgb(255 255 255 / .5) !important;
+  box-shadow: 0 2px 8px #071c2510 !important;
+}
+[data-paaw-studio="on"] [data-glass="mine"] {
+  background-color: rgb(8 66 64 / .9) !important;
+  color: #fff !important;
+  border-color: rgb(255 255 255 / .18) !important;
+}
+[data-paaw-studio="on"] [data-glass="mine"] * { color: #fff !important; }
+[data-paaw-studio="on"] [data-glass="reply"] * { color: inherit; }
+
+/* 輸入框：外框深玻璃，輸入與 placeholder 清楚（明亮天空下也不能白底白字）
+   field 本身透明、淺色字（參考 Glass-Preview：深色輸入列上直接寫字） */
+[data-paaw-studio="on"] [data-glass="field"] {
+  background-color: rgb(255 255 255 / .10) !important;
+  color: #f2fbfa !important;
+  border-color: rgb(255 255 255 / .38) !important;
+}
+[data-paaw-studio="on"] [data-glass="field"]::placeholder { color: #d6e6e4 !important; opacity: 1; }
+[data-paaw-studio="on"] [data-glass="field"]:focus { border-color: #ffca71 !important; }
+/* 透明按鈕在深玻璃上：淺色字、hover 才上色 */
+[data-paaw-studio="on"] [data-glass="flat"] {
+  background-color: rgb(255 255 255 / .12) !important;
+  color: #eaf6f4 !important;
+  border-color: rgb(255 255 255 / .3) !important;
+}
+[data-paaw-studio="on"] [data-glass="flat"]:enabled:hover { background-color: rgb(115 165 158 / .42) !important; }
+[data-paaw-studio="on"] [data-glass="accent"] {
+  background-color: var(--sg-accent) !important;
+  color: #fff !important;
+}
+[data-paaw-studio="on"] [data-glass]:focus-visible {
+  outline: 2px solid #ffca71;
+  outline-offset: 2px;
+}
+
+/* 沒支援 backdrop-filter 時提高不透明度，保住對比（目標 ≥ 4.5:1） */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-paaw-studio="on"] { --sg-pane: .91; --sg-bubble: .95; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-paaw-studio="on"] { --sg-pane: 1; --sg-bubble: 1; }
+}
+
+/* 面板標題列／狀態列：studio 裡不畫底色，只留細線（有 data-glass 的讓玻璃規則決定） */
+.studio-v2 .studio-chrome:not([data-glass]) {
   background: transparent !important;
   border-color: rgba(90, 70, 45, .16) !important;
 }
@@ -441,9 +549,9 @@
 .sv2-replay-card p { margin: 8px 0 12px; white-space: pre-wrap; font: 17px/1.85 "Noto Serif CJK TC", Georgia, serif; }
 .sv2-replay-card .sv2-row { display: flex; gap: 8px; justify-content: flex-end; }
 
-/* 焦點模式下的工作區仍清楚可讀：提高外框不透明度 */
+/* 焦點模式：專注時工作內容要清楚可讀（--sg-chat .68 已由 root 統一設定） */
 .studio-v2-focus .studio-v2-frame.studio-v2-surface {
-  background-color: rgba(252, 250, 244, .99) !important;
+  background-color: rgb(var(--sg-tint) / var(--sg-chat)) !important;
 }
 
 /* ── 手機／直式：上方場景、下方工作區、底部五入口 ── */
@@ -463,6 +571,11 @@
     border-radius: 14px !important;
   }
   .sv2-notes, .sv2-hot { display: none; }
+  /* 手機：工作區是一整塊面板（場景在上、工作在下）→ 給一層可讀的深玻璃底 */
+  [data-paaw-studio="on"] .studio-v2-frame {
+    background-color: rgb(var(--sg-tint) / .62) !important;
+  }
+  [data-paaw-studio="on"] [data-glass="chat"] { background-color: transparent !important; }
   .sv2-nav {
     left: 3%; right: 3%; bottom: calc(6px + env(safe-area-inset-bottom));
     justify-content: space-around; gap: 0;
@@ -477,3 +590,110 @@
    Studio 要蓋住整個視窗（含 PAAW header / sidebar），所以把「有 studio 的那個 pane」拉高。
    （fixed 元件的 z-index 無法跳出祖先 stacking context，這是唯一乾淨的解法） */
 body:has(.studio-v2) .paaw-tab-pane:has(.studio-v2) { z-index: 9990 !important; }
+
+/* ── v2.1 角落 AI 創作 ─────────────────────────────────────────── */
+/* 桌邊的小作品：不遮臉、不遮工作、不彈窗（只有本人點開才展開） */
+.sv2-corner {
+  position: absolute;
+  z-index: 12;
+  left: 2.2vw;
+  bottom: 118px;
+  width: 150px;
+  padding: 8px 10px 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  background: rgba(10, 26, 30, .42);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  cursor: pointer;
+  text-align: left;
+  transition: transform .18s, background-color .18s, border-color .18s;
+}
+.sv2-corner:hover, .sv2-corner:focus-visible {
+  transform: translateY(-3px);
+  background: rgba(10, 26, 30, .58);
+  border-color: rgba(255, 226, 162, .6);
+  outline: none;
+}
+.sv2-corner:focus-visible { outline: 3px solid #de9c40; outline-offset: 2px; }
+.sv2-corner-art { display: block; width: 100%; aspect-ratio: 16 / 10; }
+.sv2-corner-title {
+  display: block;
+  margin-top: 4px;
+  font: 500 12px/1.4 "Noto Serif CJK TC", Georgia, serif;
+  color: #ffe2a2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sv2-corner-busy {
+  position: absolute;
+  z-index: 12;
+  left: 2.2vw;
+  bottom: 118px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(10, 26, 30, .5);
+  border: 1px solid rgba(255, 255, 255, .16);
+  color: rgba(255, 255, 255, .82);
+  font-size: 12px;
+  backdrop-filter: blur(8px);
+}
+
+/* 作品檢視區 */
+.sv2-artview {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, .1), transparent 60%),
+    linear-gradient(160deg, #0b2129, #071d28 62%, #062028);
+  border: 1px solid rgba(255, 255, 255, .16);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, .35);
+}
+.sv2-artview.small { padding: 6px; margin: 8px 0 4px; border-radius: 10px; max-width: 260px; }
+.sv2-artview.replay { margin: 10px 0 4px; }
+.sv2-art { display: block; width: 100%; aspect-ratio: 16 / 10; overflow: visible; }
+.sv2-artnote {
+  margin: 10px 0 6px;
+  font: 15px/1.7 "Noto Serif CJK TC", Georgia, serif;
+  color: #332c21;
+}
+.sv2-choices { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 0; }
+.sv2-choices .sv2-outline { padding: 8px 14px; font-size: 13px; }
+.sv2-answer {
+  min-height: 1.4em;
+  margin: 8px 0 12px;
+  font: 15px/1.75 "Noto Serif CJK TC", Georgia, serif;
+  color: #3d5137;
+}
+.sv2-replay-card .sv2-answer { margin: 4px 0 12px; }
+
+/* 狀態提示（不搶焦點、不發聲） */
+.sv2-toast {
+  position: absolute;
+  z-index: 45;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 64px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(10, 26, 30, .82);
+  border: 1px solid rgba(255, 255, 255, .18);
+  color: #fff;
+  font-size: 12.5px;
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+}
+
+/* 減少動態 / 專注：收起桌邊作品 */
+.studio-v2-reduced .sv2-corner,
+.studio-v2-focus .sv2-corner,
+.studio-v2-resting .sv2-corner,
+.studio-v2-resting .sv2-corner-busy { display: none; }
+.studio-v2-focus .sv2-corner-busy { display: none; }
+
+@media (max-width: 820px), (max-aspect-ratio: 1/1) {
+  .sv2-corner, .sv2-corner-busy { display: none; }
+  .sv2-toast { bottom: 92px; }
+}

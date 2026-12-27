@@ -129,6 +129,7 @@ const ROUTE_MODULES = [
   "./routes/coding-tasks.mjs",
   "./routes/coding-memory.mjs",
   "./routes/coding-companion.mjs",
+  "./routes/coding-studio-art.mjs",
   "./routes/coding-features.mjs",
   "./routes/coding-handover.mjs",
   "./routes/coding-dfo.mjs",

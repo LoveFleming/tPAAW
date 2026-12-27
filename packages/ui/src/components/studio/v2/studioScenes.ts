@@ -33,6 +33,8 @@ export interface StudioScene {
   partnerName: string;
   /** 對應 PAAW coding crew id（談心走 companion/chat，不帶工作上下文） */
   crewId: string;
+  /** 角落 AI 創作時可用的眼前物件（2026-12-28 v2.1；只送名稱，不送照片或私人內容） */
+  objects: string;
 }
 
 export const STUDIO_SCENES: StudioScene[] = [
@@ -40,36 +42,43 @@ export const STUDIO_SCENES: StudioScene[] = [
     id: "forest", name: "日式山林", blurb: "霧面松綠 · 淺木", image: forestImg,
     accent: "#26563e", wood: "#263e34", paper: "#eef3e8", noteTop: 14,
     partnerId: "priya", partnerName: "Priya", crewId: "coding.developer",
+    objects: "山霧、火箭、蕨葉",
   },
   {
     id: "tea", name: "茶道", blurb: "暖紙墨綠 · 竹葉", image: teaImg,
     accent: "#515e29", wood: "#43311d", paper: "#fcf3dc", noteTop: 35,
     partnerId: "priya", partnerName: "Priya", crewId: "coding.developer",
+    objects: "茶筅、石燈、青苔",
   },
   {
     id: "lake", name: "印度湖畔", blurb: "砂岩孔雀綠 · 拱窗", image: lakeImg,
     accent: "#165850", wood: "#4a2c18", paper: "#fff0d4", noteTop: 49,
     partnerId: "priya", partnerName: "Priya", crewId: "coding.developer",
+    objects: "湖面、金盞花、黃銅壺",
   },
   {
     id: "zen", name: "中國禪風", blurb: "宣紙青玉 · 遠山", image: zenImg,
     accent: "#365a50", wood: "#32251e", paper: "#f4eee0", noteTop: 65, hideNotes: true,
     partnerId: "ruoning", partnerName: "若寧", crewId: "coding.architect",
+    objects: "白梅、山水、掛軸",
   },
   {
     id: "sea", name: "藍天海景", blurb: "透光白 · 深海藍", image: seaImg,
     accent: "#155783", wood: "#184663", paper: "#edf8ff", noteTop: 30,
     partnerId: "xiaoqing", partnerName: "小晴", crewId: "coding.tester",
+    objects: "帆船、海風、白雲",
   },
   {
     id: "office", name: "明亮辦公室", blurb: "冷灰淺木 · 天際線", image: officeImg,
     accent: "#435470", wood: "#323c49", paper: "#faf8f3", noteTop: 25,
     partnerId: "xiaoqing", partnerName: "小晴", crewId: "coding.tester",
+    objects: "窗景、模型、書",
   },
   {
     id: "green", name: "植物牆", blurb: "蕨葉綠 · 胡桃木", image: greenImg,
     accent: "#315e37", wood: "#233526", paper: "#eff5db", noteTop: 24,
     partnerId: "priya", partnerName: "Priya", crewId: "coding.developer",
+    objects: "蕨葉、玻璃瓶、陽光",
   },
 ];
 
