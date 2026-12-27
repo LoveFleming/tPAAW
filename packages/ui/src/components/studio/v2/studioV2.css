@@ -43,7 +43,7 @@
   position: absolute !important;
   z-index: 10 !important;
   top: max(64px, 7vh) !important;
-  bottom: 18px !important;
+  bottom: 92px !important; /* 讓右下五入口待在桌緣，不蓋住工作區輸入框 */
   left: 50% !important;
   right: auto !important;
   transform: translateX(-50%) !important;
