@@ -6,7 +6,7 @@
 //   deny   = 不記錄（本來就是擋的狀態）
 
 import { createHash } from "crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from "fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, renameSync } from "fs";
 import { join, dirname } from "path";
 
 const ONCE_TTL_MS = 10 * 60 * 1000;
@@ -159,6 +159,19 @@ function appendLog(cwd, rec) {
     mkdirSync(dirname(p), { recursive: true });
     appendFileSync(p, JSON.stringify({ ...rec, at: new Date().toISOString() }) + "\n", "utf-8");
   } catch { /* 記錄失敗不擋主流程 */ }
+}
+
+/** 清空審批紀錄（2026-12-28 Fleming：紀錄太多想清掉）。
+ *  只清「歷史」，不動 .paaw/exec-approvals.json 的永久准許；舊檔改名備份，不直接刪。 */
+export function clearApprovalHistory(cwd) {
+  try {
+    const p = logPath(cwd);
+    if (!existsSync(p)) return { ok: true, cleared: 0, backup: null };
+    const n = readFileSync(p, "utf-8").split("\n").filter(Boolean).length;
+    const backup = p + ".bak-" + new Date().toISOString().replace(/[:.]/g, "-");
+    renameSync(p, backup);
+    return { ok: true, cleared: n, backup };
+  } catch (e) { return { ok: false, error: String(e?.message || e) }; }
 }
 
 /** 讀審批紀錄（request + decision 合併成卡片資料；最近 limit 筆，新→舊） */

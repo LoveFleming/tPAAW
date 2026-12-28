@@ -352,7 +352,7 @@ export default async function projectRoute(req, res) {
     if (url.startsWith("/api/coding-project/exec-approval") && method === "POST") {
       const body = await readBody(req);
       const { id, action, path: bodyPath, hash } = JSON.parse(body || "{}");
-      const { decideApproval, listPending, listAlways, revokeAlways, listApprovalHistory } = await import("../lib/exec-approvals.mjs");
+      const { decideApproval, listPending, listAlways, revokeAlways, listApprovalHistory, clearApprovalHistory } = await import("../lib/exec-approvals.mjs");
       const qPath = new URL(rawUrl, "http://localhost").searchParams.get("path");
       const aprPath = bodyPath || qPath || null;
       if (action === "list") {
@@ -378,6 +378,15 @@ export default async function projectRoute(req, res) {
       if (action === "history") {
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, path: aprPath, items: aprPath ? listApprovalHistory(aprPath, 50) : [] }));
+        return true;
+      }
+      // ── F. 清空審批紀錄（2026-12-28 Fleming）——只清歷史，不動永久准許 ──
+      if (action === "clear-history") {
+        if (!aprPath) { res.writeHead(400, { "Content-Type": "application/json" }); res.end(JSON.stringify({ ok: false, error: "缺少 path" })); return true; }
+        const cr = clearApprovalHistory(aprPath);
+        if (cr.ok) logAuditEvent({ kind: "approval_decision", severity: "info", tool: "bash", command: "(clear history)", reason: "使用者清空審批紀錄", detail: { cleared: cr.cleared, backup: cr.backup }, cwd: aprPath });
+        res.writeHead(cr.ok ? 200 : 500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(cr));
         return true;
       }
       const r = decideApproval(String(id || ""), String(action || ""));

@@ -350,6 +350,21 @@ export default function CodingIDE() {
     } catch { /* 拿不到就維持空 */ }
   }, [rootPath]);
   useEffect(() => { loadApprovalHistory(); }, [loadApprovalHistory]);
+  // 清空審批紀錄（只清歷史；永久准許的 exec-approvals.json 不動）
+  const clearApprovalHistory = useCallback(async () => {
+    if (!rootPath) return;
+    if (!window.confirm("清空這個專案的審批歷史？\n（只清紀錄，永久准許的指令不會被撤銷；舊檔會備份成 .bak）")) return;
+    try {
+      const r = await fetch(`${API_BASE}/api/coding-project/exec-approval`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "clear-history", path: rootPath }),
+      });
+      const d = await r.json();
+      if (!r.ok || d.ok === false) { uiAlertError(d.error || "清除失敗"); return; }
+      setApprovalHistory([]);
+    } catch { uiAlertError("清除失敗（連線問題）"); }
+  }, [rootPath]);
+
 
   // ── 審批卡決策（2026-10-09；2026-10-13 加：立即回饋 + 同指令卡片一起結案）──
   // AI 危險指令被攔 → 使用者 ✅/♾️/❌ → server exec-approvals
@@ -3401,8 +3416,15 @@ const sendChat = useCallback(async () => {
                   {/* 審批歷史（2026-10-11 E）— 決策寫進紀錄，reload 後仍看得到「當時准了什麼」（最新的在上面） */}
                   {visibleApprovalHistory.length > 0 ? (
                     <details className="mb-2 rounded-xl border border-stone-200 bg-stone-50/70" open={false}>
-                      <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-stone-500 select-none">
-                        🛡 審批紀錄（{visibleApprovalHistory.length}）— 來源 .paaw/exec-approval-log.jsonl
+                      <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-stone-500 select-none flex items-center gap-2">
+                        <span className="flex-1">🛡 審批紀錄（{visibleApprovalHistory.length}）— 來源 .paaw/exec-approval-log.jsonl</span>
+                        {/* 2026-12-28 Fleming：紀錄太多想清掉 → 只清歷史，不動永久准許 */}
+                        <button
+                          type="button"
+                          className="shrink-0 px-2 py-0.5 rounded-lg border border-stone-300 text-[10px] font-medium text-stone-500 hover:bg-white hover:text-rose-600 hover:border-rose-300 transition-colors"
+                          title="清空這個專案的審批歷史（永久准許的清單不會被動到，舊檔會備份成 .bak）"
+                          onClick={(e) => { e.preventDefault(); e.stopPropagation(); void clearApprovalHistory(); }}
+                        >清除紀錄</button>
                       </summary>
                       <div className="px-3 pb-2 space-y-1.5 max-h-64 overflow-y-auto" style={{ scrollbarWidth: "thin" }}>
                         {visibleApprovalHistory.slice(0, 20).map(h => (
