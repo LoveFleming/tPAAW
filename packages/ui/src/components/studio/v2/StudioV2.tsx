@@ -752,25 +752,31 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
         </div>
       )}
 
-      {/* 2026-12-28 Fleming：作品直接活在場景裡（不跳新視窗、不遮工作區）。
-          它會自己一直動；兩個選項就在它下面，選了畫面換光、她會親口回一句。 */}
+      {/* 2026-12-28 Fleming（附件 scene artist）：作品不是卡片裡的圖，是活在整個場景裡的東西。
+          畫在場景上（工作區後面，永遠不擋字、不擋操作），自己一直動；
+          文字與兩個選項放在左下小籤，選了畫面換光、她會親口回一句。 */}
+      {!resting && corner && (
+        <div className="sv2-live-scene" aria-hidden="true">
+          <StudioArtView
+            key={`scene-${artPlayKey}`}
+            art={corner.art}
+            play={!store.reduced}
+            reduced={store.reduced}
+            mood={artPick === undefined ? undefined : corner.art.choices[artPick]?.mood}
+            className="sv2-live-art scene"
+            label={corner.art.title}
+          />
+        </div>
+      )}
       {!resting && corner && (
         <div className="sv2-live" data-picked={artPick === undefined ? undefined : "on"}>
           {/* 碰一下：作品會回彈一下（像小程式，不是圖片） */}
           <div className="sv2-live-stage" ref={liveRef} onPointerDown={pokeArt} role="presentation">
-            <StudioArtView
-              key={`live-${artPlayKey}`}
-              art={corner.art}
-              play={!store.reduced}
-              reduced={store.reduced}
-              mood={artPick === undefined ? undefined : corner.art.choices[artPick]?.mood}
-              className="sv2-live-art"
-              label={corner.art.title}
-            />
-          </div>
-          <div className="sv2-live-cap">
-            <b>{corner.art.title}</b>
-            <span>{corner.art.note}</span>
+            <span aria-hidden="true">✦</span>
+            <div className="sv2-live-cap">
+              <b>{corner.art.title}</b>
+              <span>{corner.art.note}</span>
+            </div>
           </div>
           <div className="sv2-live-choices" role="group" aria-label={`碰一下 ${corner.art.title}`}>
             {corner.art.choices.map((c, i) => (

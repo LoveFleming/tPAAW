@@ -753,8 +753,8 @@ body:has(.studio-v2) .paaw-tab-pane:has(.studio-v2) { z-index: 9990 !important; 
   position: absolute;
   z-index: 26;
   left: 2.2vw;
-  top: 44%;
-  width: clamp(150px, 13vw, 192px);
+  bottom: 20%;
+  width: clamp(186px, 17vw, 244px);
   padding: 10px 11px 9px;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, .26);
@@ -768,7 +768,30 @@ body:has(.studio-v2) .paaw-tab-pane:has(.studio-v2) { z-index: 9990 !important; 
   from { opacity: 0; transform: translateY(8px) scale(.97); }
   to { opacity: 1; transform: none; }
 }
-.sv2-live-stage { cursor: pointer; }
+.sv2-live-scene {
+  /* 她那一側的空景（右欄）：作品就活在那裡——桌上、窗邊、她肩旁，
+     永遠不跨到工作區，所以字不會被壓到 */
+  position: absolute;
+  z-index: 9;
+  right: 0;
+  top: 64px;
+  bottom: 92px;
+  width: 31%;
+  pointer-events: none;
+  overflow: hidden;
+  mix-blend-mode: screen;
+  opacity: .92;
+}
+.sv2-live-scene .sv2-live-art { width: 100%; height: 100%; aspect-ratio: auto; }
+.sv2-live-stage {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--sv2-gold);
+}
+.sv2-live-stage > span[aria-hidden] { font-size: 13px; opacity: .9; }
 .sv2-live-stage.poke { animation: sv2-poke .55s ease-out; }
 @keyframes sv2-poke {
   0% { transform: scale(1); }
@@ -779,7 +802,7 @@ body:has(.studio-v2) .paaw-tab-pane:has(.studio-v2) { z-index: 9990 !important; 
 .sv2-live-art[data-mood="warm"] { filter: sepia(.18) saturate(1.15) brightness(1.04); }
 .sv2-live-art[data-mood="calm"] { filter: hue-rotate(-6deg) saturate(.92) brightness(.99); }
 .sv2-live-art[data-mood="bright"] { filter: brightness(1.1) saturate(1.05); }
-.sv2-live-cap { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.sv2-live-cap { display: flex; flex-direction: column; gap: 2px; }
 .sv2-live-cap b {
   font: 600 12.5px/1.3 "Noto Serif CJK TC", Georgia, serif;
   color: var(--sv2-gold);
@@ -867,5 +890,6 @@ body:has(.studio-v2) .paaw-tab-pane:has(.studio-v2) { z-index: 9990 !important; 
   }
   .sv2-live-cap span { display: none; }
   .sv2-live-choices { flex-direction: column; gap: 4px; }
+  .sv2-live-scene { right: 0; top: 54px; bottom: auto; height: 32%; width: 100%; }
   .sv2-live-busy { right: 10px; top: 64px; bottom: auto; }
 }
