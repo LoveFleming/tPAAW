@@ -2866,12 +2866,13 @@ const sendChat = useCallback(async () => {
         )}
         {/* 🌅 My Studio v2（2026-12-27 Fleming）：一鍵進場景工作空間，再一鍵回到原本畫面 */}
         <button onClick={() => studioV2.toggle()}
-          className="ml-auto flex items-center gap-1.5 text-xs px-2 py-1 rounded transition-colors shrink-0"
+          className="ml-auto flex items-center justify-center text-sm leading-none w-7 h-7 rounded transition-colors shrink-0"
           style={{ backgroundColor: studioV2.on ? tk.toolbarActive : "transparent", color: studioV2.on ? tk.accent : tk.toolbarText }}
           onMouseEnter={e => { if (!studioV2.on) e.currentTarget.style.backgroundColor = tk.toolbarHover; }}
           onMouseLeave={e => { e.currentTarget.style.backgroundColor = studioV2.on ? tk.toolbarActive : "transparent"; }}
-          title={studioV2.on ? "回到工作（離開 My Studio）" : "My Studio — 場景工作空間"}
-          aria-pressed={studioV2.on}>🏝️ <span className="hidden xl:inline">My Studio</span></button>
+          title={studioV2.on ? "回到工作（離開我的一角）" : "我的一角 — 場景工作空間"}
+          aria-label={studioV2.on ? "回到工作" : "我的一角"}
+          aria-pressed={studioV2.on}>🖼️</button>
         {/* 🧘 2026-12-22 Fleming：一鍵切回專注模式（純 Coding 佈局：右欄夥伴照收起、左欄回 Files Explorer）— 跟 ⛶ 版面控制放一起 */}
         <button onClick={() => setStudioOff(v => !v)}
           className="flex items-center gap-1.5 text-xs px-2 py-1 rounded transition-colors shrink-0"
