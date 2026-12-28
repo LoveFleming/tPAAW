@@ -69,10 +69,12 @@ export const STUDIO_SCENES: StudioScene[] = [
     objects: "白梅、山水、掛軸",
   },
   {
+    // 2026-12-28：換新海景全景（新人物 Emily，右後方帶筆電）
     id: "sea", name: "藍天海景", blurb: "透光白 · 深海藍", image: seaImg,
     accent: "#155783", wood: "#184663", paper: "#edf8ff", noteTop: 30,
-    partnerId: "xiaoqing", partnerName: "小晴", crewId: "coding.tester",
+    partnerId: "emily", partnerName: "Emily", crewId: "coding.tester",
     objects: "帆船、海風、白雲",
+    hot: { x1: 80, x2: 98, y1: 48, y2: 88 },
   },
   {
     id: "office", name: "明亮辦公室", blurb: "冷灰淺木 · 天際線", image: officeImg,
