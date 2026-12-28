@@ -135,10 +135,17 @@ const ILLUSTRATOR_PROMPT = `你是 PAAW 工作室的專業插畫家（profession
    · 身體外輪廓用一條 path 畫成「背拱、腹圓、尾端漸收」，不要用 ellipse 當身體（ellipse 只可做肚子高光）。
    · 每片魚鰭用一個 fin 元素：a 與 b 兩組控制點要**張開成扇形**（兩端點相距 ≥ 40 單位，a 往上／b 往下），rays 6–14 條由 root 放射出去。不要用細長葉子當尾鰭。
    · 尾鰭至少兩片 fin（上葉、下葉）共用同一個 root（尾柄），rays ≥ 10，看起來才飄逸。
+18. **spine 是身體中線（脊線），有鰭就一定要給**：頂層加 "spine":[[x,y],…]，5–9 點、由頭端走到尾端（金魚：頭 100,100 → 尾柄 280,105），點要落在身體內部。鰭的 attach 就是在這條線上取值 → 鰭根永遠在身體裡，不可能懸空。
+19. **每片鰭都要用 attach（不要用 root 硬猜位置）**：背鰭 attach 0.30–0.45 且 off 取負值（往背側推，例如 -25～-40）；臀鰭 attach 0.62–0.75 且 off 正值（腹側）；胸鰭 attach 0.18–0.30、off 0～-18；尾鰭 attach 0.97–1.0、off 0。
+20. **鰭的基部要寬（base 18–40）**：a/b 的兩個端點要**張開成扇形**（兩端夾角 ≥ 55 度），rays 8–14 條由基部放射；尾鰭兩葉共用同一個 attach=1.0 的根，但 a/b 一上一下張開。禁止把 a/b 寫成幾乎同一條線（那會變成直葉片，不像鰭）。
+22. **腹側鰭最多一對＋一片臀鰭**（金魚只需要：胸鰭一對在鰓後 attach 0.15–0.25、腹鰭一對 attach 0.45–0.60、臀鰭一片 attach 0.70–0.82）。**禁止在腹部下方掛 3 片以上**——那看起來會像腿，不像魚。
+23. **身體要圓潤**：金魚體高 ≥ 體長 0.42（例：長 190 → 高至少 80），腹部飽滿、尾柄細（尾柄高度 ≤ 體高 0.35）。扁長橢圓會變成鯉魚／小魚，不是金魚。
+24. **鰭要後掠、不對稱**：a 與 b 的兩個尖端一長一短（夾角 55–90 度）、整體朝尾部方向偏；不要寫成正對身體、左右對稱的葉片（那像葉子不像鰭）。渲染器會自動把腹鰭往後掃並限制長度，你只要把方向寫對。
+21. **背鰭要從背脊長出來、不要從身體中間長**：off 要讓鰭根落在體表（沿法線推出約半個體厚），t＝0.3–0.45 會落在背峰位置。
 17. **pattern 一定要真的用到**：在身體外框內再造一個 g 元素：clip 設成身體的 id，children 放一個 path（d 用身體同一條路徑、fill 用 url(#pat_scales)、stroke none、op 0.4–0.65），否則魚鱗／翅脈只是寫好沒畫上去。
 15. **水面／地面只能在下緣**：漣漪、水面線、地面陰影一律畫在主體**下方**（y 165–190），淡但看得見；**禁止在主體上方或身旁畫飄在半空的弧線**（模型常畫這種幽靈鬚狀物，看起來像脫落的部位）。
 只輸出嚴格 JSON，只有兩個欄位（不要 title／note／choices）：
-{"grads":[{"id":"g1","kind":"linear","x1":0,"y1":0,"x2":0,"y2":1,"stops":[{"o":0,"c":"#RRGGBB","op":1},{"o":1,"c":"#RRGGBB","op":1}]}],"patterns":[{"id":"scales","w":14,"h":12,"d":"M0 12 Q7 0 14 12","stroke":"#7a2b12","width":1,"op":0.6}],"shapes":[ … ]}
+{"spine":[[100,104],[140,96],[180,96],[220,100],[262,105]],"grads":[{"id":"g1","kind":"linear","x1":0,"y1":0,"x2":0,"y2":1,"stops":[{"o":0,"c":"#RRGGBB","op":1},{"o":1,"c":"#RRGGBB","op":1}]}],"patterns":[{"id":"scales","w":14,"h":12,"d":"M0 12 Q7 0 14 12","stroke":"#7a2b12","width":1,"op":0.6}],"shapes":[ … ]}
 元素格式（每個可有 id、op 0–1）：
 - {"k":"path","d":"M… C… Z","stroke":"#RRGGBB","width":1.6,"fill":"none","cap":"round","filter":"glow"}
 - {"k":"circle","cx":160,"cy":100,"r":6,"stroke":"#RRGGBB","width":1.2,"fill":"#RRGGBB"}
@@ -147,8 +154,9 @@ const ILLUSTRATOR_PROMPT = `你是 PAAW 工作室的專業插畫家（profession
 - {"k":"line","x1":10,"y1":80,"x2":150,"y2":80,"stroke":"#RRGGBB","width":1}
 - {"k":"polygon","pts":"10,20 30,40 50,20","fill":"#RRGGBB"}（polyline 同，不自動閉合）
 - {"k":"g","xf":{"tx":0,"ty":0,"rot":0,"scale":1},"clip":"body","children":[ … ]}（clip 可省；省的只是分組／位移）
-- {"k":"fin","id":"tail-fin","root":[240,110],"a":[280,60,300,90,290,140],"b":[280,180,270,130,290,140],"rays":10,"fill":"url(#g2)","stroke":"#e0a05a","width":1.2}
-   → a、b 各 6 個數字（c1x,c1y,c2x,c2y,ex,ey）；rays 6–14；root 必須落在身體上（鰭根）。
+- {"k":"fin","id":"tail-fin","root":[240,110],"attach":1.0,"off":0,"base":30,"a":[280,60,300,90,290,140],"b":[280,180,270,130,290,140],"rays":10,"fill":"url(#g2)","stroke":"#e0a05a","width":1.2}
+   → a、b 各 6 個數字（c1x,c1y,c2x,c2y,ex,ey）；rays 6–14。
+   → **附著以 attach 為準**：attach 0–1 表示貼在身体中線（spine）哪一點（0=頭端、1=尾端），渲染器用它算出鰭根，root 只是備援；off 是沿中線法線往體表的位移（魚頭朝右時 +off 往下、-off 往上）；base 是鰭的基部寬度（18–40，預設 22）。鰭一律畫在身體後面，所以基部會被身體輪廓蓋住＝不會浮空。
 - {"k":"petals","id":"petal","cx":160,"cy":120,"count":7,"len":70,"wide":34,"rot":0,"fill":"#f79ab8","stroke":"#c0567c","width":1.2,"inner":{"count":5,"len":40,"scale":0.6}}
 - {"k":"chain","id":"stem","from":[60,190],"to":[110,90],"segs":8,"width":6,"stroke":"#4d7a34"}（or fill）
 規則：
@@ -419,6 +427,10 @@ function cleanShape(s, gradIds, depth, state) {
         rays: Math.round(clampNum(s.rays, 4, 20, 8)),
         ...paint,
       };
+      // v5.1：鰭的依附參數 — attach 鎖在身體中線上、off 往體表推、base 是基部寬度
+      if (isNum(s.attach)) out.attach = r2(clampNum(s.attach, 0, 1, 0.5));
+      if (isNum(s.off)) out.off = r2(clampNum(s.off, -140, 140, 0));
+      if (isNum(s.base)) out.base = r2(clampNum(s.base, 8, 90, 22));
       state.count++;
       return out;
     }
@@ -696,6 +708,14 @@ function cleanArt(raw) {
   if (choices.length !== 2) return null;
 
   const art = { version: raw.version === 5 ? 5 : 4, title, note, shapes, choices };
+  // v5.1：身體中線（鰭的依附骨架）— 只收數字點，最多 28 點
+  if (Array.isArray(raw.spine)) {
+    const sp = raw.spine
+      .filter(pt => Array.isArray(pt) && pt.length === 2 && pt.every(n => isNum(n) && n >= -60 && n <= 380))
+      .slice(0, 28)
+      .map(pt => [r2(pt[0]), r2(pt[1])]);
+    if (sp.length >= 2) art.spine = sp;
+  }
   const story = cleanStory(raw.story);
   if (story) art.story = story;
   if (grads.length) art.grads = grads;

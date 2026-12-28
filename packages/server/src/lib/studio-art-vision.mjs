@@ -40,17 +40,129 @@ export function cubicAt(p0, c1, c2, p3, u) {
 }
 const n2 = (v) => Math.round(v * 100) / 100;
 
-/** 一片鰭：root + a/b 兩條三次貝茲 → 主瓣 path + 鰭條（rays） */
-export function finGeometry(shape) {
-  const root = shape.root;
-  const a = shape.a, b = shape.b;
+/** v5.1：沿身體中線取點（依累積長度等比例）＋切線方向 — 與 UI studioArt.tsx 同一組公式 */
+export function spineSample(spine, t) {
+  if (!spine || spine.length < 2) return { p: [0, 0], tan: [1, 0] };
+  const seg = [];
+  let total = 0;
+  for (let i = 1; i < spine.length; i++) {
+    const L = Math.hypot(spine[i][0] - spine[i - 1][0], spine[i][1] - spine[i - 1][1]);
+    seg.push(L); total += L;
+  }
+  const tt = Math.min(1, Math.max(0, t)) * total;
+  let acc = 0;
+  for (let i = 0; i < seg.length; i++) {
+    if (acc + seg[i] >= tt || i === seg.length - 1) {
+      const L = seg[i] || 1;
+      const u = Math.min(1, Math.max(0, (tt - acc) / L));
+      const p0 = spine[i], p1 = spine[i + 1];
+      return { p: [p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u], tan: [(p1[0] - p0[0]) / L, (p1[1] - p0[1]) / L] };
+    }
+    acc += seg[i];
+  }
+  return { p: spine[spine.length - 1], tan: [1, 0] };
+}
+
+/** v5.1：作品「質量中心」— 取所有非鰭元素的 bbox 中心（鰭根保底吸附用），與 UI 同一組公式 */
+export function artMass(shapes) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const feed = (xs, ys) => {
+    for (const v of xs) { if (v < x0) x0 = v; if (v > x1) x1 = v; }
+    for (const v of ys) { if (v < y0) y0 = v; if (v > y1) y1 = v; }
+  };
+  const walk = (list) => {
+    for (const s of list) {
+      if (!s || s.k === "fin" || s.k === "petals" || s.k === "chain") continue;
+      if (s.k === "g") { walk(s.children || []); continue; }
+      if (s.k === "circle" || s.k === "ellipse") {
+        const rx = s.r ?? s.rx ?? 0, ry = s.r ?? s.ry ?? 0;
+        feed([s.cx - rx, s.cx + rx], [s.cy - ry, s.cy + ry]);
+      } else if (s.k === "rect") {
+        feed([s.x, s.x + s.w], [s.y, s.y + s.h]);
+      } else if (s.k === "line") {
+        feed([s.x1, s.x2], [s.y1, s.y2]);
+      } else if (typeof s.pts === "string") {
+        const nums = (s.pts.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
+        const xs = [], ys = [];
+        for (let i = 0; i + 1 < nums.length; i += 2) { xs.push(nums[i]); ys.push(nums[i + 1]); }
+        feed(xs, ys);
+      } else if (typeof s.d === "string") {
+        const nums = (s.d.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
+        const xs = [], ys = [];
+        for (let i = 0; i + 1 < nums.length; i += 2) { xs.push(nums[i]); ys.push(nums[i + 1]); }
+        feed(xs, ys);
+      }
+    }
+  };
+  walk(shapes || []);
+  if (!Number.isFinite(x0) || !Number.isFinite(y0)) return undefined;
+  return [(x0 + x1) / 2, (y0 + y1) / 2];
+}
+
+/** 一片鰭：base（基部線段）+ a/b 兩條三次貝茲 → 主瓣 path + 鰭條（rays） */
+export function finGeometry(shape, spine, mass) {
+  const a = shape.a.slice(), b = shape.b.slice();
+  let root = shape.root;
+  if (spine && spine.length >= 2 && shape.attach !== undefined) {
+    const { p, tan } = spineSample(spine, shape.attach);
+    const off = shape.off ?? 0;
+    root = [p[0] - tan[1] * off, p[1] + tan[0] * off];
+  } else if (mass) {
+    root = lerpP(root, mass, 0.45);
+  }
+  if ((shape.attach ?? 0) >= 0.9 && (shape.off ?? 0) !== 0) {
+    root = [root[0], root[1] + shape.off * 2.6];
+  }
+  const tipMid = [(a[4] + b[4]) / 2, (a[5] + b[5]) / 2];
+  // v5.1：鰭要「後掠」才像鰭 — 依 spine 切線把鰭往尾端掃，腹鰭/背鰭尤其明顯
+  let sweepDeg = 0;
+  if (spine && spine.length >= 2 && shape.attach !== undefined) {
+    const off = shape.off ?? 0;
+    if (off > 2) sweepDeg = 32;        // 腹側鰭：往後掃，不然會變成垂在底下的腿
+    else if (off < -2) sweepDeg = 26;  // 背鰭
+  }
+  if (sweepDeg) {
+    const { tan } = spineSample(spine, shape.attach);
+    const phi = Math.atan2(tipMid[1] - root[1], tipMid[0] - root[0]);
+    const th = Math.atan2(tan[1], tan[0]);
+    let d = th - phi;
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d < -Math.PI) d += 2 * Math.PI;
+    const ang = (d >= 0 ? 1 : -1) * (sweepDeg * Math.PI) / 180;
+    const rot = (arr) => {
+      for (let i = 0; i + 1 < 6; i += 2) {
+        const dx = arr[i] - root[0], dy = arr[i + 1] - root[1];
+        arr[i] = root[0] + dx * Math.cos(ang) - dy * Math.sin(ang);
+        arr[i + 1] = root[1] + dx * Math.sin(ang) + dy * Math.cos(ang);
+      }
+    };
+    rot(a); rot(b);
+  }
+  // 長度上限：腹鰭 46、背鰭 62、尾鰭 95、其他 60 — 避免細長「腿狀」鰭
+  const maxLen = (shape.attach ?? 0) >= 0.92 ? ((shape.off ?? 0) > 0 ? 74 : 98) : (shape.off ?? 0) > 2 ? 46 : (shape.off ?? 0) < -2 ? 62 : 60;
+  const tipLen = Math.max(Math.hypot(a[4] - root[0], a[5] - root[1]), Math.hypot(b[4] - root[0], b[5] - root[1])) || 1;
+  if (tipLen > maxLen) {
+    const k = maxLen / tipLen;
+    const scale = (arr) => {
+      for (let i = 0; i + 1 < 6; i += 2) { arr[i] = root[0] + (arr[i] - root[0]) * k; arr[i + 1] = root[1] + (arr[i + 1] - root[1]) * k; }
+    };
+    scale(a); scale(b);
+  }
+
+  const axX = tipMid[0] - root[0], axY = tipMid[1] - root[1];
+  const axL = Math.hypot(axX, axY) || 1;
+  const half = Math.max(5, Math.min(44, (shape.base ?? 22) / 2));
+  const px = (-axY / axL) * half, py = (axX / axL) * half;
+  const rootA = [root[0] + px, root[1] + py];
+  const rootB = [root[0] - px, root[1] - py];
   const ae = [a[4], a[5]], be = [b[4], b[5]];
   const mid = lerpP(ae, be, 0.5);
   const lobe = [
-    `M ${n2(root[0])} ${n2(root[1])}`,
+    `M ${n2(rootA[0])} ${n2(rootA[1])}`,
     `C ${n2(a[0])} ${n2(a[1])} ${n2(a[2])} ${n2(a[3])} ${n2(ae[0])} ${n2(ae[1])}`,
     `Q ${n2(mid[0])} ${n2(mid[1])} ${n2(be[0])} ${n2(be[1])}`,
-    `C ${n2(b[2])} ${n2(b[3])} ${n2(b[0])} ${n2(b[1])} ${n2(root[0])} ${n2(root[1])} Z`,
+    `C ${n2(b[2])} ${n2(b[3])} ${n2(b[0])} ${n2(b[1])} ${n2(rootB[0])} ${n2(rootB[1])}`,
+    `L ${n2(rootA[0])} ${n2(rootA[1])} Z`,
   ].join(" ");
   const rays = shape.rays | 0;
   const out = [];
@@ -63,9 +175,10 @@ export function finGeometry(shape) {
     const ctrlA = cubicAt(root, [a[0], a[1]], [a[2], a[3]], ae, 0.45);
     const ctrlB = cubicAt(root, [b[0], b[1]], [b[2], b[3]], be, 0.45);
     const ctrl = lerpP(ctrlA, ctrlB, t);
+    const from = lerpP(rootA, rootB, t);
     out.push({
       t,
-      d: `M ${n2(root[0])} ${n2(root[1])} Q ${n2(ctrl[0])} ${n2(ctrl[1])} ${n2(end[0])} ${n2(end[1])}`,
+      d: `M ${n2(from[0])} ${n2(from[1])} Q ${n2(ctrl[0])} ${n2(ctrl[1])} ${n2(end[0])} ${n2(end[1])}`,
       w: (shape.width || 0.7) * (i % 2 === 0 ? 1.15 : 0.62),
     });
   }
@@ -132,6 +245,8 @@ const paintAttrs = (s, gradIds, patIds, mode) => {
   ].filter(Boolean).join(" ");
 };
 
+let __spine = null;
+let __mass = null;
 function buildShape(s, gradIds, patIds, mode) {
   const idAttr = s.id ? ` id="${esc(s.id)}"` : "";
   if (s.k === "g") {
@@ -159,7 +274,7 @@ function buildShape(s, gradIds, patIds, mode) {
     case "polyline":
       return `<polyline${idAttr} points="${esc(s.pts)}" ${paint}/>`;
     case "fin": {
-      const g = finGeometry(s);
+      const g = finGeometry(s, __spine, __mass);
       const outer = `<path${idAttr} d="${esc(g.lobe)}" ${paint}/>`;
       const rayPaint = mode === "silhouette"
         ? `fill="none" stroke="#000" stroke-width="0.8"`
@@ -232,7 +347,14 @@ export function buildSvg(art, { mode = "normal", size = [640, 400] } = {}) {
     const g = clipGeom(byId.get(cid));
     if (g) defs.push(`<clipPath id="clip_${esc(cid)}">${g}</clipPath>`);
   }
-  const body = (art.shapes || []).map(s => buildShape(s, gradIds, patIds, mode)).join("");
+  __spine = Array.isArray(art.spine) ? art.spine : null;
+  __mass = artMass(art.shapes || []);
+  const allShapes = art.shapes || [];
+  const body = [
+    ...allShapes.filter(s => s.k === "fin"),
+    ...allShapes.filter(s => s.k !== "fin"),
+  ].map(s => buildShape(s, gradIds, patIds, mode)).join("");
+  __spine = null;
   const inner = isLegacy ? `<g transform="scale(2)">${body}</g>` : body;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size[0]}" height="${size[1]}" viewBox="0 0 320 200">${`<defs>${defs.join("")}</defs>`}${inner}</svg>`;
 }

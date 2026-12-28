@@ -91,7 +91,13 @@ interface Paint {
 interface LegacyPaint { color?: string }
 
 export type ArtShape =
-  | ({ k: "fin"; root: Pt; a: number[]; b: number[]; rays: number } & Paint)
+  | ({ k: "fin"; root: Pt; a: number[]; b: number[]; rays: number
+      /** v5.1：貼在 spine 的哪一點（0=頭端 1=尾端）；有給就忽略 root */
+      attach?: number
+      /** v5.1：沿 spine 法線的位移（頭→尾方向右轉為正；魚頭朝右時 + 往下、- 往上） */
+      off?: number
+      /** v5.1：鰭的基部寬度（預設 22）— 讓鰭「貼著身體長出來」而不是單點插上 */
+      base?: number } & Paint)
   | ({ k: "petals"; cx: number; cy: number; count: number; len: number; wide: number; rot?: number; inner?: { count?: number; len?: number; scale?: number } } & Paint)
   | ({ k: "chain"; from: Pt; to: Pt; segs: number } & Paint)
   | ({ k: "path"; d: string } & Paint & LegacyPaint)
@@ -104,6 +110,8 @@ export type ArtShape =
 
 export interface Art {
   title: string;
+  /** v5.1：身體中線（頭端 → 尾端）。鰭用它當依附點，永遠不會浮空 */
+  spine?: Pt[];
   note: string;
   shapes: ArtShape[];
   choices: ArtChoice[];
@@ -126,9 +134,148 @@ export function cubicAt(p0: Pt, c1: Pt, c2: Pt, p3: Pt, u: number): Pt {
 type SwayFn = (p: Pt, u: number, t: number) => Pt;
 const noSway: SwayFn = (p) => p;
 
-export function finGeometry(s: Extract<ArtShape, { k: "fin" }>, sway: SwayFn = noSway) {
-  const root = s.root as Pt;
-  const a = s.a, b = s.b;
+/** v5.1：沿身體中線取點（依累積長度等比例）＋該處切線方向 */
+export function spineSample(spine: Pt[] | undefined, t: number): { p: Pt; tan: Pt } {
+  if (!spine || spine.length < 2) return { p: [0, 0], tan: [1, 0] };
+  const seg: number[] = [];
+  let total = 0;
+  for (let i = 1; i < spine.length; i++) {
+    const L = Math.hypot(spine[i][0] - spine[i - 1][0], spine[i][1] - spine[i - 1][1]);
+    seg.push(L); total += L;
+  }
+  const tt = Math.min(1, Math.max(0, t)) * total;
+  let acc = 0;
+  for (let i = 0; i < seg.length; i++) {
+    if (acc + seg[i] >= tt || i === seg.length - 1) {
+      const L = seg[i] || 1;
+      const u = Math.min(1, Math.max(0, (tt - acc) / L));
+      const p0 = spine[i], p1 = spine[i + 1];
+      return { p: [p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u], tan: [(p1[0] - p0[0]) / L, (p1[1] - p0[1]) / L] };
+    }
+    acc += seg[i];
+  }
+  return { p: spine[spine.length - 1], tan: [1, 0] };
+}
+
+/** v5.1：作品「質量中心」— 取所有非鰭元素的 bbox 中心（鰭根保底吸附用） */
+export function artMass(shapes: any[]): Pt | undefined {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const feed = (xs: number[], ys: number[]) => {
+    for (const v of xs) { if (v < x0) x0 = v; if (v > x1) x1 = v; }
+    for (const v of ys) { if (v < y0) y0 = v; if (v > y1) y1 = v; }
+  };
+  const walk = (list: any[]) => {
+    for (const s of list) {
+      if (!s || s.k === "fin" || s.k === "petals" || s.k === "chain") continue;
+      if (s.k === "g") { walk(s.children || []); continue; }
+      if (s.k === "circle" || s.k === "ellipse") {
+        const rx = s.r ?? s.rx ?? 0, ry = s.r ?? s.ry ?? 0;
+        feed([s.cx - rx, s.cx + rx], [s.cy - ry, s.cy + ry]);
+      } else if (s.k === "rect") {
+        feed([s.x, s.x + s.w], [s.y, s.y + s.h]);
+      } else if (s.k === "line") {
+        feed([s.x1, s.x2], [s.y1, s.y2]);
+      } else if (typeof s.pts === "string") {
+        const nums = (s.pts.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
+        const xs: number[] = [], ys: number[] = [];
+        for (let i = 0; i + 1 < nums.length; i += 2) { xs.push(nums[i]); ys.push(nums[i + 1]); }
+        feed(xs, ys);
+      } else if (typeof s.d === "string") {
+        const nums = (s.d.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
+        const xs: number[] = [], ys: number[] = [];
+        for (let i = 0; i + 1 < nums.length; i += 2) { xs.push(nums[i]); ys.push(nums[i + 1]); }
+        feed(xs, ys);
+      }
+    }
+  };
+  walk(shapes || []);
+  if (!Number.isFinite(x0) || !Number.isFinite(y0)) return undefined;
+  return [(x0 + x1) / 2, (y0 + y1) / 2];
+}
+
+export function finGeometry(s: Extract<ArtShape, { k: "fin" }>, sway: SwayFn = noSway, spine?: Pt[], mass?: Pt) {
+  const a = s.a.slice(), b = s.b.slice();
+  // v5.1：鰭根不交給模型亂放 — 有 spine 就用 attach 鎖在身體中線上（+ off 往體表推）
+  let root = s.root as Pt;
+  if (spine && spine.length >= 2 && s.attach !== undefined) {
+    const { p, tan } = spineSample(spine, s.attach);
+    // 尾鰭（attach≈1）常兩片疊在同一點 → 把上下兩葉再拉開，才看得出「雙尾」
+    const off = s.off ?? 0;
+    root = [p[0] - tan[1] * off, p[1] + tan[0] * off];
+  } else if (mass) {
+    // 沒有 spine 的保底：把鰭根往身體質量中心拉（鰭畫在身體後面 → 基部被蓋住就不會懸空）
+    root = lerpP(root, mass, 0.45);
+  }
+  // 尾鰭上下兩葉常疊在同一點 → 依 off 正負把兩葉拉開（有 spine／沒 spine 都生效）
+  if ((s.attach ?? 0) >= 0.9 && (s.off ?? 0) !== 0) {
+    root = [root[0], root[1] + (s.off as number) * 2.6];
+  }
+  const tipMid: Pt = [(a[4] + b[4]) / 2, (a[5] + b[5]) / 2];
+  // v5.1b：模型常把 a/b 的尖端寫成同一點 → 鰭退化成一條細線（看起來像脫落的鬚）。
+  // 偵測到就自己張開成扇形：以原軸線為中心、左右各張 spread、兩尖一長一短。
+  {
+    const tipA: Pt = [a[4], a[5]], tipB: Pt = [b[4], b[5]];
+    const gap = Math.hypot(tipA[0] - tipB[0], tipA[1] - tipB[1]);
+    const len0 = Math.hypot(tipMid[0] - root[0], tipMid[1] - root[1]) || 1;
+    if (gap < Math.max(9, len0 * 0.28)) {
+      const baseW = s.base ?? 22;
+      const half = Math.max(0.30, Math.min(0.95, Math.atan((baseW * 0.85) / Math.max(10, len0))));
+      const ang0 = Math.atan2(tipMid[1] - root[1], tipMid[0] - root[0]);
+      const mk = (ang: number, L: number) => {
+        const c1: Pt = [root[0] + Math.cos(ang) * L * 0.30, root[1] + Math.sin(ang) * L * 0.30];
+        const c2: Pt = [root[0] + Math.cos(ang) * L * 0.74, root[1] + Math.sin(ang) * L * 0.74];
+        const tipP: Pt = [root[0] + Math.cos(ang) * L, root[1] + Math.sin(ang) * L];
+        return [c1[0], c1[1], c2[0], c2[1], tipP[0], tipP[1]];
+      };
+      const na = mk(ang0 - half, len0 * 1.02);
+      const nb = mk(ang0 + half, len0 * 0.84);
+      for (let i = 0; i < 6; i++) { a[i] = na[i]; b[i] = nb[i]; }
+    }
+  }
+
+  // v5.1：鰭要「後掠」才像鰭 — 依 spine 切線把鰭往尾端掃，腹鰭/背鰭尤其明顯
+  let sweepDeg = 0;
+  if (spine && spine.length >= 2 && s.attach !== undefined) {
+    const off = s.off ?? 0;
+    if (off > 2) sweepDeg = 32;        // 腹側鰭：往後掃，不然會變成垂在底下的腿
+    else if (off < -2) sweepDeg = 26;  // 背鰭
+  }
+  if (sweepDeg) {
+    const { tan } = spineSample(spine!, s.attach!);
+    const phi = Math.atan2(tipMid[1] - root[1], tipMid[0] - root[0]);
+    const th = Math.atan2(tan[1], tan[0]);
+    let d = th - phi;
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d < -Math.PI) d += 2 * Math.PI;
+    const ang = (d >= 0 ? 1 : -1) * (sweepDeg * Math.PI) / 180;
+    const rot = (arr: number[]) => {
+      for (let i = 0; i + 1 < 6; i += 2) {
+        const dx = arr[i] - root[0], dy = arr[i + 1] - root[1];
+        arr[i] = root[0] + dx * Math.cos(ang) - dy * Math.sin(ang);
+        arr[i + 1] = root[1] + dx * Math.sin(ang) + dy * Math.cos(ang);
+      }
+    };
+    rot(a); rot(b);
+  }
+  // 長度上限：腹鰭 46、背鰭 62、尾鰭 95、其他 60 — 避免細長「腿狀」鰭
+  const maxLen = (s.attach ?? 0) >= 0.92 ? ((s.off ?? 0) > 0 ? 74 : 98) : (s.off ?? 0) > 2 ? 46 : (s.off ?? 0) < -2 ? 62 : 60;
+  const tipLen = Math.max(Math.hypot(a[4] - root[0], a[5] - root[1]), Math.hypot(b[4] - root[0], b[5] - root[1])) || 1;
+  if (tipLen > maxLen) {
+    const k = maxLen / tipLen;
+    const scale = (arr: number[]) => {
+      for (let i = 0; i + 1 < 6; i += 2) { arr[i] = root[0] + (arr[i] - root[0]) * k; arr[i + 1] = root[1] + (arr[i + 1] - root[1]) * k; }
+    };
+    scale(a); scale(b);
+  }
+
+  // 基部：過 root、垂直於「root → 鰭尖中點」的一條線段。鰭是從這條base長出來的，
+  // 再配合「鰭畫在身體後面」→ 接點一定被身體輪廓蓋住，不可能出現懸空縫隙。
+  const axX = tipMid[0] - root[0], axY = tipMid[1] - root[1];
+  const axL = Math.hypot(axX, axY) || 1;
+  const half = Math.max(5, Math.min(44, (s.base ?? 22) / 2));
+  const px = (-axY / axL) * half, py = (axX / axL) * half;
+  const rootA: Pt = [root[0] + px, root[1] + py];
+  const rootB: Pt = [root[0] - px, root[1] - py];
   const ae = sway([a[4], a[5]], 1, 1);
   const be = sway([b[4], b[5]], 1, 1);
   const mid = sway(lerpP(ae, be, 0.5), 1.06, 0.5);
@@ -136,7 +283,7 @@ export function finGeometry(s: Extract<ArtShape, { k: "fin" }>, sway: SwayFn = n
   const c2 = sway([a[2], a[3]], 0.75, 0.8);
   const c3 = sway([b[2], b[3]], 0.75, 0.8);
   const c4 = sway([b[0], b[1]], 0.35, 0.2);
-  const lobe = `M ${n2(root[0])} ${n2(root[1])} C ${n2(c1[0])} ${n2(c1[1])} ${n2(c2[0])} ${n2(c2[1])} ${n2(ae[0])} ${n2(ae[1])} Q ${n2(mid[0])} ${n2(mid[1])} ${n2(be[0])} ${n2(be[1])} C ${n2(c3[0])} ${n2(c3[1])} ${n2(c4[0])} ${n2(c4[1])} ${n2(root[0])} ${n2(root[1])} Z`;
+  const lobe = `M ${n2(rootA[0])} ${n2(rootA[1])} C ${n2(c1[0])} ${n2(c1[1])} ${n2(c2[0])} ${n2(c2[1])} ${n2(ae[0])} ${n2(ae[1])} Q ${n2(mid[0])} ${n2(mid[1])} ${n2(be[0])} ${n2(be[1])} C ${n2(c3[0])} ${n2(c3[1])} ${n2(c4[0])} ${n2(c4[1])} ${n2(rootB[0])} ${n2(rootB[1])} L ${n2(rootA[0])} ${n2(rootA[1])} Z`;
   const rays = Math.max(1, s.rays | 0);
   const out: { t: number; d: string; w: number }[] = [];
   for (let i = 0; i < rays; i++) {
@@ -149,7 +296,8 @@ export function finGeometry(s: Extract<ArtShape, { k: "fin" }>, sway: SwayFn = n
     const ctrl = sway(lerpP(
       cubicAt(root, [a[0], a[1]], [a[2], a[3]], [a[4], a[5]], 0.45),
       cubicAt(root, [b[0], b[1]], [b[2], b[3]], [b[4], b[5]], 0.45), t), 0.4 + 0.4 * t, t);
-    out.push({ t, d: `M ${n2(root[0])} ${n2(root[1])} Q ${n2(ctrl[0])} ${n2(ctrl[1])} ${n2(end[0])} ${n2(end[1])}`, w: (s.width || 0.7) * (i % 2 === 0 ? 1.15 : 0.62) });
+    const from = lerpP(rootA, rootB, t);
+    out.push({ t, d: `M ${n2(from[0])} ${n2(from[1])} Q ${n2(ctrl[0])} ${n2(ctrl[1])} ${n2(end[0])} ${n2(end[1])}`, w: (s.width || 0.7) * (i % 2 === 0 ? 1.15 : 0.62) });
   }
   return { lobe, rays: out };
 }
@@ -242,6 +390,9 @@ export function normalizeArt(a: any): Art | null {
       grads: Array.isArray(a.grads) ? a.grads : [],
       patterns: Array.isArray(a.patterns) ? a.patterns : [],
       motions: Array.isArray(a.motions) ? a.motions : [],
+      spine: Array.isArray(a.spine)
+        ? a.spine.filter((pt: any) => Array.isArray(pt) && pt.length === 2 && pt.every((v: any) => typeof v === "number" && isFinite(v))).slice(0, 28) as Pt[]
+        : undefined,
       version: a.version === 3 ? 3 : a.version === 5 ? 5 : 4,
     };
   }
@@ -530,6 +681,11 @@ export function StudioArtView({
     return m;
   }, [A]);
 
+  // v5.1：鰭根保底吸附用的作品質量中心（沒有 spine 時也讓鰭貼住身體）
+  const massPt = useMemo(() => artMass(A.shapes || []), [A]);
+  const massRef = useRef<Pt | undefined>(undefined);
+  massRef.current = massPt;
+
   const grads = A.grads || [];
   const patterns = A.patterns || [];
   const resolveColor = (c?: string): string | undefined => {
@@ -643,7 +799,7 @@ export function StudioArtView({
               const off = amp * Math.pow(u, 1.6) * Math.sin(2 * Math.PI * time * speed - lag * 2 * Math.PI * t * spread);
               return [p[0] + (-dy / L) * off, p[1] + (dx / L) * off];
             };
-            const g = finGeometry(s, sway);
+            const g = finGeometry(s, sway, A.spine, massRef.current);
             el.querySelector('[data-role="lobe"]')?.setAttribute("d", g.lobe);
             el.querySelectorAll('[data-role="ray"]').forEach((r, i) => g.rays[i] && r.setAttribute("d", g.rays[i].d));
           } else if (m.kind === "chain" && s.k === "chain") {
@@ -684,7 +840,7 @@ export function StudioArtView({
 
   const renderShape = (s: ArtShape, key: React.Key): React.ReactNode => {
     if (s.k === "fin") {
-      const g = finGeometry(s);
+      const g = finGeometry(s, noSway, A.spine, massRef.current);
       const rayStroke = s.stroke && s.stroke !== "none" ? resolveColor(s.stroke) : "#1b1b1b";
       return (
         <g key={key} data-proc="fin" data-pid={s.id} data-sid={s.id} opacity={s.op}
@@ -854,7 +1010,13 @@ export function StudioArtView({
       </defs>
       {legacy
         ? <g data-art-root transform="scale(2)">{A.shapes.map((s, i) => renderShape(s, i))}</g>
-        : <g data-art-root>{A.shapes.map((s, i) => renderShape(s, i))}</g>}
+        : (
+          // v5.1：鰭先畫（貼在身體後面）→ 接點永遠被身體輪廓蓋住，不會出現懸空縫隙
+          <g data-art-root>
+            <g data-layer="behind">{A.shapes.filter((sh) => sh.k === "fin").map((sh, i) => renderShape(sh, `b${i}`))}</g>
+            <g data-layer="front">{A.shapes.filter((sh) => sh.k !== "fin").map((sh, i) => renderShape(sh, `f${i}`))}</g>
+          </g>
+        )}
     </svg>
   );
 }
