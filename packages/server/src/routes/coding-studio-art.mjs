@@ -1324,7 +1324,7 @@ export default async function studioArtRoute(req, res) {
 
   if (run.ok && run.art) {
     st.lastAt = Date.now();
-    st.dayCount = (st.dayCount || 0) + 1;
+    if (!force) st.dayCount = (st.dayCount || 0) + 1; // force 只是測試，不吃使用者的每日額度
     if (input.eventId) seen.unshift({ id: input.eventId, at: Date.now() });
     st.seen = seen.slice(0, 200);
     await logAttempt({
