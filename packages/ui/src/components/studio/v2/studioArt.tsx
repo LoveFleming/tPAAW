@@ -578,25 +578,30 @@ export function StudioArtView({
     const touched: SVGElement[] = [];
     if (play && !reduce) {
       for (const m of motions) {
-        if (m.kind !== "path" || !m.target || !m.d) continue;
-        const el = svg.querySelector<SVGElement>(`[data-sid="${m.target}"]`);
+        if (m.kind !== "path" || !m.d) continue;
+        // 2026-12-28：global 位移只施加在整件作品的最外層（原本套在 target 上 → 身體游走、頭與鰭留在原地）
+        const el = svg.querySelector<SVGElement>("[data-art-root]") || svg;
         if (!el) continue;
+        // 2026-12-28：模型常給「橫越整個畫布」的 path → 整件作品被 viewBox 裁掉。
+        // 改成相對位移：路徑起點歸零、位移量夾在 ±26 單位（畫布的 8%），這樣只會輕輕漂。
+        const ptsAll = samplePath(m.d, 24);
+        if (!ptsAll.length) continue;
+        const p0 = ptsAll[0];
+        const lim = 26;
+        const rel = ptsAll.map(pp => [pp[0] - p0[0], pp[1] - p0[1]] as Pt);
+        const mx = Math.max(...rel.map(pp => Math.abs(pp[0])), 1e-6);
+        const my = Math.max(...rel.map(pp => Math.abs(pp[1])), 1e-6);
+        const k = Math.min(1, lim / Math.max(mx, my));
+
         const dur = Math.max(500, Math.min(20000, m.dur ?? 6000));
         const delay = Math.max(0, Math.min(6000, m.delay ?? 0));
         const iter = m.iter === "once" ? 1 : Infinity;
         try {
           const opts = { duration: dur, delay, iterations: iter, easing: "ease-in-out", fill: m.iter === "once" ? "forwards" : "none" } as KeyframeAnimationOptions;
-          const canOffset = typeof CSS !== "undefined" && CSS.supports?.("offset-path", 'path("M0 0 L1 1")');
-          if (canOffset) {
-            el.style.offsetPath = `path("${m.d}")`;
-            el.style.offsetRotate = "0deg";
-            waapi.push(el.animate([{ offsetDistance: "0%" }, { offsetDistance: "100%" }], opts));
-          } else {
-            const pts = samplePath(m.d, 20);
-            const p0 = pts[0];
-            const kf = pts.map(p => ({ transform: `translate(${n2(p[0] - p0[0])}px, ${n2(p[1] - p0[1])}px)` }));
-            waapi.push(el.animate(kf, opts));
-          }
+          // 2026-12-28：不用 offset-path —— CSS offset 的 anchor 預設是元素中心，
+          // 套在整件作品上會把它整塊推到 (0,0)，作品會被裁掉。用相對 translate keyframes 最穩。
+          const kf = rel.map(p => ({ transform: `translate(${n2(p[0] * k)}px, ${n2(p[1] * k)}px)` }));
+          waapi.push(el.animate(kf, opts));
           touched.push(el);
         } catch { /* 不支援就維持靜止 */ }
       }
@@ -610,9 +615,21 @@ export function StudioArtView({
       const tick = () => {
         const time = (performance.now() - t0) / 1000;
         for (const m of local) {
+          const speed = Math.min(3, Math.max(0.1, m.speed ?? 1.2));
+          if (m.kind === "breath") {
+            // 2026-12-28：呼吸／微旋轉套在整件作品（以前套在單一部位 → 頭會被身體縮放甩開）
+            const rel = svg.querySelector<SVGElement>("[data-art-root]") || svg;
+            const ampX = Math.min(0.3, Math.max(0, m.ampX ?? 0.03));
+            const ampY = Math.min(0.3, Math.max(0, m.ampY ?? 0.04));
+            const rot = Math.min(8, Math.max(0, m.rot ?? 1));
+            const k = Math.sin(2 * Math.PI * time * speed);
+            rel.style.transformBox = "fill-box";
+            rel.style.transformOrigin = "center";
+            rel.style.transform = `rotate(${n2(rot * k)}deg) scale(${n2(1 + ampX * k)} ${n2(1 + ampY * k)})`;
+            continue;
+          }
           const s = m.target ? shapeById.get(m.target) : undefined;
           if (!s) continue;
-          const speed = Math.min(3, Math.max(0.1, m.speed ?? 1.2));
           if (m.kind === "fin" && s.k === "fin") {
             const el = svg.querySelector<SVGGElement>(`[data-pid="${m.target}"]`);
             if (!el) continue;
@@ -651,16 +668,6 @@ export function StudioArtView({
               const dr = (layer === "inner" ? -1 : 1) * (1 - e) * 18;
               p.setAttribute("transform", `translate(${s.cx} ${s.cy}) rotate(${n2(dr)}) scale(${n2(sc)}) translate(${-s.cx} ${-s.cy})`);
             });
-          } else if (m.kind === "breath") {
-            const el = svg.querySelector<SVGElement>(`[data-sid="${m.target}"]`);
-            if (!el) continue;
-            const ampX = Math.min(0.3, Math.max(0, m.ampX ?? 0.03));
-            const ampY = Math.min(0.3, Math.max(0, m.ampY ?? 0.04));
-            const rot = Math.min(8, Math.max(0, m.rot ?? 1));
-            const k = Math.sin(2 * Math.PI * time * speed);
-            el.style.transformBox = "fill-box";
-            el.style.transformOrigin = "center";
-            el.style.transform = `rotate(${n2(rot * k)}deg) scale(${n2(1 + ampX * k)} ${n2(1 + ampY * k)})`;
           }
         }
         if (loops || time < 5) raf = requestAnimationFrame(tick);
@@ -846,8 +853,8 @@ export function StudioArtView({
         </filter>
       </defs>
       {legacy
-        ? <g transform="scale(2)">{A.shapes.map((s, i) => renderShape(s, i))}</g>
-        : A.shapes.map((s, i) => renderShape(s, i))}
+        ? <g data-art-root transform="scale(2)">{A.shapes.map((s, i) => renderShape(s, i))}</g>
+        : <g data-art-root>{A.shapes.map((s, i) => renderShape(s, i))}</g>}
     </svg>
   );
 }

@@ -16,6 +16,7 @@
 // renderer（前端 studioArt.tsx）自己組 SVG、自己跑動畫 → 可以做出會呼吸的作品，
 // 但任何模型給的程式碼都不可能被執行。
 import { readFile, writeFile, mkdir } from "fs/promises";
+import { readFileSync } from "fs";
 import { resolve, join } from "path";
 import { DATA_HOME } from "../data-home.mjs";
 import { readBody } from "./shared.mjs";
@@ -129,6 +130,13 @@ const ILLUSTRATOR_PROMPT = `你是 PAAW 工作室的專業插畫家（profession
 11. **透明背景**：不要畫鋪滿畫布的背景／底框（禁止 rect x=0 y=0 w=320 h=200）。只畫主體＋必要的近景（漣漪、枝條、荷葉）。
 12. 主體佔畫面約 70–90%、置中；不要畫與主體無關的裝飾團塊。
 13. 這張圖會疊在真實場景照片上：深色描邊（width 1–2.5）＋飽和填充＋漸層陰影，輪廓要清楚。
+14. **不要讓花紋只是一個顏色**：身體主體要用漸層（背深腹淺或受光面亮），上面疊一層 pattern（魚鱗／羽紋／翅脈）並用 g.clip（群組裁切）限制在身體輪廓內；只塗一個平色的身體算不合格。
+16. **魚／鳥／鰭的形狀要像真的**：
+   · 身體外輪廓用一條 path 畫成「背拱、腹圓、尾端漸收」，不要用 ellipse 當身體（ellipse 只可做肚子高光）。
+   · 每片魚鰭用一個 fin 元素：a 與 b 兩組控制點要**張開成扇形**（兩端點相距 ≥ 40 單位，a 往上／b 往下），rays 6–14 條由 root 放射出去。不要用細長葉子當尾鰭。
+   · 尾鰭至少兩片 fin（上葉、下葉）共用同一個 root（尾柄），rays ≥ 10，看起來才飄逸。
+17. **pattern 一定要真的用到**：在身體外框內再造一個 g 元素：clip 設成身體的 id，children 放一個 path（d 用身體同一條路徑、fill 用 url(#pat_scales)、stroke none、op 0.4–0.65），否則魚鱗／翅脈只是寫好沒畫上去。
+15. **水面／地面只能在下緣**：漣漪、水面線、地面陰影一律畫在主體**下方**（y 165–190），淡但看得見；**禁止在主體上方或身旁畫飄在半空的弧線**（模型常畫這種幽靈鬚狀物，看起來像脫落的部位）。
 只輸出嚴格 JSON，只有兩個欄位（不要 title／note／choices）：
 {"grads":[{"id":"g1","kind":"linear","x1":0,"y1":0,"x2":0,"y2":1,"stops":[{"o":0,"c":"#RRGGBB","op":1},{"o":1,"c":"#RRGGBB","op":1}]}],"patterns":[{"id":"scales","w":14,"h":12,"d":"M0 12 Q7 0 14 12","stroke":"#7a2b12","width":1,"op":0.6}],"shapes":[ … ]}
 元素格式（每個可有 id、op 0–1）：
@@ -201,8 +209,25 @@ function sanitizeBody(body) {
     seed,
     recent,
     eventId: clip(body.eventId, 80),
-    model: typeof body.model === "string" && body.model.trim() ? body.model.trim() : undefined,
+    // 2026-12-28：PAAW_STUDIO_ART_MODEL 可指定畫圖用更強的模型（例如 zai/glm-5.1）；
+    // body.model 優先（測試用）
+    model: typeof body.model === "string" && body.model.trim()
+      ? body.model.trim()
+      : (process.env.PAAW_STUDIO_ART_MODEL
+        ? String(process.env.PAAW_STUDIO_ART_MODEL).trim()
+        : (studioArtModelFromConfig() || undefined)),
   };
+}
+
+// 2026-12-28：畫圖專用的模型（畫得比預設 flash 好）優先序：
+// body.model > PAAW_STUDIO_ART_MODEL > providers.json 的 studioArtModel > 不指定（用預設模型）
+function studioArtModelFromConfig() {
+  try {
+    const f = join(DATA_HOME, "config", "providers.json");
+    const cfg = JSON.parse(readFileSync(f, "utf-8"));
+    const v = cfg && typeof cfg.studioArtModel === "string" ? cfg.studioArtModel.trim() : "";
+    return v || null;
+  } catch { return null; }
 }
 
 // ── 狀態（冷卻／每日額度／eventId 去重）──────────────────────────
