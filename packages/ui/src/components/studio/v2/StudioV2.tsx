@@ -256,6 +256,7 @@ export function useStudioV2() {
   const deleteWork = useCallback((id: string) => {
     setStore(s => ({ ...s, works: s.works.filter(w => w.id !== id) }));
   }, []);
+  const clearWorks = useCallback(() => setStore(s => ({ ...s, works: [] })), []);
 
   const addMemory = useCallback((text: string, sceneId: string, partnerName: string, extra?: { art?: Art; pick?: number }) => {
     const art = extra?.art && validateArt(extra.art) ? extra.art : undefined;
@@ -298,7 +299,7 @@ export function useStudioV2() {
     resting, setResting,
     store, talkOf, setTalk,
     addNote, updateNote, pinNote, deleteNote,
-    addWork, deleteWork, addMemory, deleteMemory,
+    addWork, deleteWork, addMemory, deleteMemory, clearWorks,
     setFocus, setReduced, setDensity,
   };
 }
@@ -412,7 +413,7 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
   const {
     scene, sceneIndex, setSceneIndex, store, setResting, resting,
     talkOf, setTalk, addNote, updateNote, pinNote, deleteNote,
-    addWork, deleteWork, addMemory, deleteMemory,
+    addWork, deleteWork, addMemory, deleteMemory, clearWorks,
     setFocus, setReduced, setDensity, exit,
   } = api;
 
@@ -575,6 +576,8 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
       }
       recentArt.current = [tagged, ...recentArt.current].slice(0, 3);
       setCorner({ art, sceneId: scene.id, partnerName: scene.partnerName, at: Date.now(), source: "模型作品" });
+      // Fleming 2026-12-28 21:49：做好就自動放收藏（桌邊照樣擺，不用再手按☆）
+      addWork(art.title, scene.id, { art, partnerName: scene.partnerName });
       setArtStatus("桌邊已有作品");
       if (!automatic) toast("作品放在桌邊了，點它看看。");
     } catch (e: any) {
@@ -956,15 +959,28 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
           ))}
         </div>
         <h3>已收藏 {store.works.length > 0 ? `· ${store.works.length}` : ""}</h3>
+        {store.works.length > 0 && (
+          <div className="sv2-row" style={{ marginBottom: 6 }}>
+            <span className="sv2-muted">作品做好會自動收進來，可重播、可清除</span>
+            <span className="sv2-grow" />
+            <button type="button" className="sv2-outline" onClick={() => { if (confirm(`清空 ${store.works.length} 則收藏？（回憶不受影響）`)) clearWorks(); }}>清空全部</button>
+          </div>
+        )}
         <div className="sv2-list">
           {store.works.length === 0 && <div className="sv2-empty">還沒有收藏。點一張風景，寫幾句話，再按「收進收藏」。</div>}
           {store.works.map(w => (
             <div className="sv2-card" key={w.id}>
-              <small>{sceneById(w.sceneId).name} · {fmtTime(w.at)}</small>
+              {w.art ? (
+                <div className="sv2-artview small">
+                  <StudioArtView art={w.art} play={false} reduced className="sv2-art" />
+                </div>
+              ) : null}
+              <small>{sceneById(w.sceneId).name}{w.partnerName ? ` · ${w.partnerName}` : ""} · {fmtTime(w.at)}{w.art ? " · 作品" : ""}</small>
               <p>{w.text}</p>
               <div className="sv2-row">
+                {w.art ? <button type="button" className="sv2-primary" onClick={() => { setPanel(null); setReplay({ id: w.id, text: w.text, sceneId: w.sceneId, partnerName: w.partnerName || "", at: w.at, art: w.art }); }}>重播</button> : null}
                 <span className="sv2-grow" />
-                <button type="button" className="sv2-outline" onClick={() => { setPanel(null); setComposer({ sceneId: w.sceneId, text: w.text, mode: "memory", partnerName: "" }); }}>收進回憶</button>
+                {!w.art ? <button type="button" className="sv2-outline" onClick={() => { setPanel(null); setComposer({ sceneId: w.sceneId, text: w.text, mode: "memory", partnerName: "" }); }}>收進回憶</button> : null}
                 <button type="button" className="sv2-outline" onClick={() => deleteWork(w.id)}>刪除</button>
               </div>
             </div>
