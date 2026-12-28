@@ -49,10 +49,12 @@ export const STUDIO_SCENES: StudioScene[] = [
     hot: { x1: 80, x2: 97, y1: 41, y2: 81 },
   },
   {
+    // 2026-12-28 v2.2：換新茶室全景（新人物小春、桌上多了筆電），熱區照人物位置
     id: "tea", name: "茶道", blurb: "暖紙墨綠 · 竹葉", image: teaImg,
-    accent: "#515e29", wood: "#43311d", paper: "#fcf3dc", noteTop: 35,
-    partnerId: "priya", partnerName: "Priya", crewId: "coding.developer",
+    accent: "#515e29", wood: "#43311d", paper: "#fcf3dc", noteTop: 14,
+    partnerId: "xiaochun", partnerName: "小春", crewId: "coding.developer",
     objects: "茶筅、石燈、青苔",
+    hot: { x1: 78, x2: 99, y1: 40, y2: 80 },
   },
   {
     id: "lake", name: "印度湖畔", blurb: "砂岩孔雀綠 · 拱窗", image: lakeImg,
