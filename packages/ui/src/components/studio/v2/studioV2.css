@@ -159,6 +159,14 @@
 }
 [data-paaw-studio="on"] [data-glass="mine"] * { color: #fff !important; }
 [data-paaw-studio="on"] [data-glass="reply"] * { color: inherit; }
+/* 2026-12-28 Fleming 回報：chat 裡的程式碼／檔案樹區塊自帶深色底，被上面 inherit 成黑字 → 黑底黑字。
+   這類區塊不吃 inherit：固定深底＋淺字，並讓巢狀 span（語法色）回到自己的色 */
+[data-paaw-studio="on"] [data-glass="reply"] :is(pre, code, [class*="code"], [class*="Code"], [class*="tree"] [class*="line"], [data-lang]) {
+  color: #e9f3f1 !important;
+  background-color: rgb(14 26 32 / .92) !important;
+  border-radius: 10px;
+}
+[data-paaw-studio="on"] [data-glass="mine"] :is(pre, code, [class*="code"]) { background-color: rgb(0 12 10 / .55) !important; }
 
 /* 輸入框：外框深玻璃，輸入與 placeholder 清楚（明亮天空下也不能白底白字）
    field 本身透明、淺色字（參考 Glass-Preview：深色輸入列上直接寫字） */
