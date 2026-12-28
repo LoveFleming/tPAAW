@@ -963,7 +963,7 @@ async function runPipeline({ input, model, signal, deadline, startedAt }) {
         { x: 50, y: 45, w: 46 }, { x: 68, y: 36, w: 34 }, { x: 30, y: 60, w: 30 },
         { x: 78, y: 72, w: 26 }, { x: 24, y: 26, w: 26 }, { x: 56, y: 56, w: 52 },
       ];
-      const key = String(input.eventId || seed || Date.now());
+      const key = String(input.eventId || input.seed || Date.now());
       let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
       return spots[h % spots.length];
     })(),
@@ -1314,6 +1314,7 @@ export default async function studioArtRoute(req, res) {
   try {
     run = await runPipeline({ input, model: input.model, signal: ac.signal, deadline, startedAt });
   } catch (e) {
+    console.error("[studio-art] pipeline crashed:", e); // 2026-12-28 debug
     await logAttempt({ input, kind: "error", modelId: input.model || "(default)", ms: Date.now() - startedAt, note: e?.message, st, persist: true });
     return json(502, { error: "Model call failed", reason: "model_error" });
   }
