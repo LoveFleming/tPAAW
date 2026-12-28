@@ -221,9 +221,21 @@
   font-size: 13px;
   user-select: none;
 }
-.sv2-brand { display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: .5px; white-space: nowrap; }
-.sv2-brand svg { width: 30px; height: 20px; fill: currentColor; opacity: .92; }
-.sv2-brand small { opacity: .62; font-weight: 400; }
+/* 左上：只有一枚場景圖示，背景選單緊接在右邊 */
+.sv2-left { position: relative; display: flex; align-items: center; gap: 10px; }
+.sv2-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px; height: 34px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, .28);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .08));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 2px 10px rgba(0, 0, 0, .18);
+  color: #fff;
+  flex: 0 0 auto;
+}
+.sv2-mark svg { width: 20px; height: 20px; display: block; opacity: .95; }
 .sv2-top .sv2-spacer { flex: 1; }
 .sv2-btn {
   display: inline-flex;
@@ -258,13 +270,12 @@
 .sv2-title:hover { background: rgba(255, 255, 255, .22); }
 .sv2-title:focus-visible { outline: 3px solid #de9c40; outline-offset: 2px; }
 
-/* ── 場景選單 ── */
+/* ── 場景選單（從左側圖示/背景鈕往下展開，不再置中）── */
 .sv2-picker {
   position: absolute;
   z-index: 31;
-  top: 60px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: calc(100% + 10px);
+  left: 0;
   width: min(760px, 94vw);
   max-height: min(74vh, 640px);
   overflow: auto;
@@ -274,7 +285,7 @@
   padding: 12px;
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, .28);
-  background: color-mix(in srgb, var(--st-wood) 88%, transparent);
+  background: color-mix(in srgb, var(--st-wood) 93%, transparent);
   backdrop-filter: blur(18px);
   box-shadow: 0 18px 60px rgba(0, 0, 0, .42);
 }
@@ -559,11 +570,13 @@
   .sv2-backdrop { background-size: 100% auto; background-position: top center; background-color: var(--st-wood); }
   .sv2-backdrop::after { background: linear-gradient(180deg, rgba(12, 16, 14, .28), rgba(12, 16, 14, 0) 30%); }
   .sv2-top { height: 46px; gap: 6px; padding: 0 8px; font-size: 11px; }
-  .sv2-brand small { display: none; }
-  .sv2-brand svg { width: 22px; }
+  .sv2-left { gap: 7px; }
+  .sv2-mark { width: 28px; height: 28px; border-radius: 9px; }
+  .sv2-mark svg { width: 17px; height: 17px; }
   .sv2-title { font-size: 12.5px; padding: 5px 9px; }
   .sv2-btn { padding: 5px 8px; font-size: 11px; }
-  .sv2-picker { top: 50px; grid-template-columns: repeat(3, 1fr); width: 96vw; gap: 7px; padding: 9px; }
+  /* 窄螢幕選單用 fixed，避免被左容器裁切 */
+  .sv2-picker { position: fixed; top: 50px; left: 2vw; width: 96vw; grid-template-columns: repeat(3, 1fr); gap: 7px; padding: 9px; }
   .studio-v2-frame {
     left: 3% !important; right: 3% !important; width: auto !important; transform: none !important;
     top: clamp(180px, 32vh, 300px) !important;

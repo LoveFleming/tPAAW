@@ -660,46 +660,50 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
         aria-hidden="true"
       />
 
-      {/* 上排 */}
+      {/* 上排：左邊只留一枚場景圖示（2026-12-28 Fleming：拿掉 PAAW／My Studio 字樣），背景選單緊接在圖示右邊 */}
       <div className="sv2-top">
-        <div className="sv2-brand">
-          <svg viewBox="0 0 38 24" aria-hidden="true"><path d="M0 22 10 8 14 12 22 2 38 22Z" /></svg>
-          PAAW<small>／My Studio</small>
+        <div className="sv2-left">
+          <span className="sv2-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3.2 18.6h17.6" />
+              <path d="M4.6 18.6 10 10.4l3.6 4.9 2.4-3 4.4 6.3" />
+              <circle cx="16.4" cy="7.4" r="2.2" />
+            </svg>
+          </span>
+          <button
+            type="button"
+            className="sv2-title"
+            aria-expanded={picker}
+            aria-haspopup="dialog"
+            aria-label={`背景：${scene.name}`}
+            onClick={() => setPicker(v => !v)}
+          >
+            {scene.name}
+            <span aria-hidden="true">{picker ? "▲" : "▼"}</span>
+          </button>
+          {picker && (
+            <div className="sv2-picker" role="dialog" aria-label="選擇場景">
+              {STUDIO_SCENES.map((s, i) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={i === sceneIndex ? "sel" : ""}
+                  aria-pressed={i === sceneIndex}
+                  onClick={() => { setSceneIndex(i); setPicker(false); }}
+                >
+                  <img src={s.image} alt="" />
+                  {i === sceneIndex ? "✓ " : ""}{s.name}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-        <div className="sv2-spacer" />
-        <button
-          type="button"
-          className="sv2-title"
-          aria-expanded={picker}
-          aria-haspopup="dialog"
-          onClick={() => setPicker(v => !v)}
-        >
-          {scene.name}
-          <span aria-hidden="true">{picker ? "▲" : "▼"}</span>
-        </button>
         <div className="sv2-spacer" />
         {!resting && (
           <button type="button" className="sv2-btn ghost" onClick={() => setResting(true)} title="隱藏工作區，只看風景（Esc 回來）">看風景</button>
         )}
         <button type="button" className="sv2-btn" onClick={exit} title="切回原本的 PAAW 工作畫面">← 回到工作</button>
       </div>
-
-      {picker && (
-        <div className="sv2-picker" role="dialog" aria-label="選擇場景">
-          {STUDIO_SCENES.map((s, i) => (
-            <button
-              key={s.id}
-              type="button"
-              className={i === sceneIndex ? "sel" : ""}
-              aria-pressed={i === sceneIndex}
-              onClick={() => { setSceneIndex(i); setPicker(false); }}
-            >
-              <img src={s.image} alt="" />
-              {i === sceneIndex ? "✓ " : ""}{s.name}
-            </button>
-          ))}
-        </div>
-      )}
 
       {/* 桌上便條（禪風預設不顯示） */}
       {!resting && !scene.hideNotes && store.notes.length > 0 && (
