@@ -756,7 +756,15 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
           畫在場景上（工作區後面，永遠不擋字、不擋操作），自己一直動；
           文字與兩個選項放在左下小籤，選了畫面換光、她會親口回一句。 */}
       {!resting && corner && (
-        <div className="sv2-live-scene" aria-hidden="true">
+        <div
+          className="sv2-live-scene"
+          aria-hidden="true"
+          style={corner.art.place ? ({
+            "--art-x": `${corner.art.place.x}%`,
+            "--art-y": `${corner.art.place.y}%`,
+            "--art-w": `${corner.art.place.w}%`,
+          } as React.CSSProperties) : undefined}
+        >
           <StudioArtView
             key={`scene-${artPlayKey}`}
             art={corner.art}

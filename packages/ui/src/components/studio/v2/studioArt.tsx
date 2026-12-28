@@ -112,6 +112,8 @@ export interface Art {
   title: string;
   /** v5.1：身體中線（頭端 → 尾端）。鰭用它當依附點，永遠不會浮空 */
   spine?: Pt[];
+  /** v5.2：作品在畫面的位置與大小（中心點百分比 + 寬度百分比），由 LLM 決定 */
+  place?: { x: number; y: number; w: number };
   note: string;
   shapes: ArtShape[];
   choices: ArtChoice[];
@@ -390,6 +392,11 @@ export function normalizeArt(a: any): Art | null {
       grads: Array.isArray(a.grads) ? a.grads : [],
       patterns: Array.isArray(a.patterns) ? a.patterns : [],
       motions: Array.isArray(a.motions) ? a.motions : [],
+      place: a.place && typeof (a.place as any).x === "number" && typeof (a.place as any).y === "number" ? {
+        x: Math.min(94, Math.max(6, Number((a.place as any).x))),
+        y: Math.min(92, Math.max(8, Number((a.place as any).y))),
+        w: Math.min(88, Math.max(12, Number((a.place as any).w ?? 46))),
+      } : undefined,
       spine: Array.isArray(a.spine)
         ? a.spine.filter((pt: any) => Array.isArray(pt) && pt.length === 2 && pt.every((v: any) => typeof v === "number" && isFinite(v))).slice(0, 28) as Pt[]
         : undefined,

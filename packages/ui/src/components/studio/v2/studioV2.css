@@ -788,11 +788,12 @@ body:has(.studio-v2) .paaw-tab-pane:has(.studio-v2) { z-index: 9990 !important; 
   filter: drop-shadow(0 8px 22px rgba(0, 0, 0, .35));
 }
 .sv2-live-scene .sv2-live-art {
-  /* 整個場景都是畫布：置中放大（工作區是玻璃，會透出來） */
+  /* v5.2：整個畫面都是畫布 — 位置與大小由 LLM 的 place 決定（x/y=中心點、w=寬度），
+     沒給才置中。工作區是玻璃，作品會透出來；pointer-events:none 不擋操作 */
   position: absolute;
-  left: 50%; top: 50%;
+  left: var(--art-x, 50%); top: var(--art-y, 50%);
   transform: translate(-50%, -50%);
-  width: min(72%, 620px);
+  width: clamp(120px, var(--art-w, 46%), 96%);
   height: auto;
   aspect-ratio: 16 / 10;
 }

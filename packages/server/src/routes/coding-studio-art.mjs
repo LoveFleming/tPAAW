@@ -141,6 +141,7 @@ const ILLUSTRATOR_PROMPT = `你是 PAAW 工作室的專業插畫家（profession
 18. **（畫魚時）spine 是身體中線（脊線），有畫鰭就一定要給**：頂層加 "spine":[[x,y],…]，5–9 點、由頭端走到尾端（金魚：頭 100,100 → 尾柄 280,105），點要落在身體內部。鰭的 attach 就是在這條線上取值 → 鰭根永遠在身體裡，不可能懸空。
 19. **（畫魚時）每片鰭都要用 attach（不要用 root 硬猜位置）**：背鰭 attach 0.30–0.45 且 off 取負值（往背側推，例如 -25～-40）；臀鰭 attach 0.62–0.75 且 off 正值（腹側）；胸鰭 attach 0.18–0.30、off 0～-18；尾鰭 attach 0.97–1.0、off 0。
 20. **（畫魚時）鰭的基部要寬（base 18–40）**：a/b 的兩個端點要**張開成扇形**（兩端夾角 ≥ 55 度），rays 8–14 條由基部放射；尾鰭兩葉共用同一個 attach=1.0 的根，但 a/b 一上一下張開。禁止把 a/b 寫成幾乎同一條線（那會變成直葉片，不像鰭）。
+25. **place：作品在整個畫面的位置與大小，由你決定**（x/y 是畫面中心點百分比、w 是寬度百分比）。範例：左上角小籤 {x:16,y:22,w:22}、右下角陪襯 {x:82,y:76,w:26}、中央大幅 {x:50,y:46,w:64}、右半屏 {x:74,y:48,w:44}。依構圖與情緒選——安靜的角落小事就小、想要存在感就大；不要每次都置中。
 22. **（畫魚時）腹側鰭最多一對＋一片臀鰭**（金魚只需要：胸鰭一對在鰓後 attach 0.15–0.25、腹鰭一對 attach 0.45–0.60、臀鰭一片 attach 0.70–0.82）。**禁止在腹部下方掛 3 片以上**——那看起來會像腿，不像魚。
 23. **身體要圓潤**：金魚體高 ≥ 體長 0.42（例：長 190 → 高至少 80），腹部飽滿、尾柄細（尾柄高度 ≤ 體高 0.35）。扁長橢圓會變成鯉魚／小魚，不是金魚。
 24. **鰭要後掠、不對稱**：a 與 b 的兩個尖端一長一短（夾角 55–90 度）、整體朝尾部方向偏；不要寫成正對身體、左右對稱的葉片（那像葉子不像鰭）。渲染器會自動把腹鰭往後掃並限制長度，你只要把方向寫對。
@@ -148,7 +149,7 @@ const ILLUSTRATOR_PROMPT = `你是 PAAW 工作室的專業插畫家（profession
 17. **pattern 一定要真的用到**：在身體外框內再造一個 g 元素：clip 設成身體的 id，children 放一個 path（d 用身體同一條路徑、fill 用 url(#pat_scales)、stroke none、op 0.4–0.65），否則魚鱗／翅脈只是寫好沒畫上去。
 15. **水面／地面只能在下緣**：漣漪、水面線、地面陰影一律畫在主體**下方**（y 165–190），淡但看得見；**禁止在主體上方或身旁畫飄在半空的弧線**（模型常畫這種幽靈鬚狀物，看起來像脫落的部位）。
 只輸出嚴格 JSON，只有兩個欄位（不要 title／note／choices）：
-{"spine":[[100,104],[140,96],[180,96],[220,100],[262,105]],"grads":[{"id":"g1","kind":"linear","x1":0,"y1":0,"x2":0,"y2":1,"stops":[{"o":0,"c":"#RRGGBB","op":1},{"o":1,"c":"#RRGGBB","op":1}]}],"patterns":[{"id":"scales","w":14,"h":12,"d":"M0 12 Q7 0 14 12","stroke":"#7a2b12","width":1,"op":0.6}],"shapes":[ … ]}
+{"place":{"x":50,"y":45,"w":46},"spine":[[100,104],[140,96],[180,96],[220,100],[262,105]],"grads":[{"id":"g1","kind":"linear","x1":0,"y1":0,"x2":0,"y2":1,"stops":[{"o":0,"c":"#RRGGBB","op":1},{"o":1,"c":"#RRGGBB","op":1}]}],"patterns":[{"id":"scales","w":14,"h":12,"d":"M0 12 Q7 0 14 12","stroke":"#7a2b12","width":1,"op":0.6}],"shapes":[ … ]}
 元素格式（每個可有 id、op 0–1）：
 - {"k":"path","d":"M… C… Z","stroke":"#RRGGBB","width":1.6,"fill":"none","cap":"round","filter":"glow"}
 - {"k":"circle","cx":160,"cy":100,"r":6,"stroke":"#RRGGBB","width":1.2,"fill":"#RRGGBB"}
@@ -667,7 +668,7 @@ function countElems(shapes) {
 }
 
 /** 任意輸入（v2.1 / v3 / v4）→ 乾淨的 v4 作品；不合格回 null */
-function cleanArt(raw) {
+function cleanArt(raw, planPlace) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const title = clip(raw.title, 18);
   const note = clip(raw.note, 90);
@@ -712,6 +713,15 @@ function cleanArt(raw) {
   if (choices.length !== 2) return null;
 
   const art = { version: raw.version === 5 ? 5 : 4, title, note, shapes, choices };
+  // v5.2：作品出現的位置與大小（全由 LLM 決定；x/y=中心點百分比、w=寬度百分比）
+  const placeRaw = (raw.place && isNum(raw.place.x) && isNum(raw.place.y)) ? raw.place : planPlace;
+  if (placeRaw) {
+    art.place = {
+      x: r2(clampNum(placeRaw.x, 6, 94, 50)),
+      y: r2(clampNum(placeRaw.y, 8, 92, 45)),
+      w: r2(clampNum(isNum(placeRaw.w) ? placeRaw.w : 46, 12, 88, 46)),
+    };
+  }
   // v5.1：身體中線（鰭的依附骨架）— 只收數字點，最多 28 點
   if (Array.isArray(raw.spine)) {
     const sp = raw.spine
@@ -941,6 +951,22 @@ async function runPipeline({ input, model, signal, deadline, startedAt }) {
   if (dRes.json === null) return { ok: true, art: null, reason: "model_silence", stages, modelId };
 
   const plan = {
+    kind: dRes.json.kind === "text" ? "text" : "art",
+    phrase: dRes.json.kind === "text" ? (clip(dRes.json.phrase, 60) || "") : "",
+    place: dRes.json.place && isNum(dRes.json.place.x) && isNum(dRes.json.place.y) ? {
+      x: clampNum(dRes.json.place.x, 6, 94, 50),
+      y: clampNum(dRes.json.place.y, 8, 92, 45),
+      w: clampNum(isNum(dRes.json.place.w) ? dRes.json.place.w : 46, 12, 88, 46),
+    } : (() => {
+      // Director 漏給 place → 用 eventId 雜湊挑一個構圖（有變化，但不隨機跳）
+      const spots = [
+        { x: 50, y: 45, w: 46 }, { x: 68, y: 36, w: 34 }, { x: 30, y: 60, w: 30 },
+        { x: 78, y: 72, w: 26 }, { x: 24, y: 26, w: 26 }, { x: 56, y: 56, w: 52 },
+      ];
+      const key = String(input.eventId || seed || Date.now());
+      let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+      return spots[h % spots.length];
+    })(),
     subject: clip(dRes.json.subject, 40),
     species: dRes.json.species == null ? null : clip(dRes.json.species, 30),
     story: cleanStory(dRes.json.story) || [],
@@ -1092,10 +1118,11 @@ async function runPipeline({ input, model, signal, deadline, startedAt }) {
     if (STAGES < 4) break;
     const draft = {
       version: 5, title: clip(plan.subject, 18) || "無題",
-      note: clip(plan.story?.[0]?.beat || plan.subject, 90) || "作品",
+      note: plan.kind === "text" && plan.phrase ? clip(plan.phrase, 90) : (clip(plan.story?.[0]?.beat || plan.subject, 90) || "作品"),
+      place: plan.place,
       shapes, grads, patterns, motions,
     };
-    const requirement = `主體：${plan.subject}${plan.species ? `（${plan.species}）` : ""}；風格：${plan.style}；色盤：${(plan.palette || []).join(" ")}${plan.story?.length ? `；故事：${plan.story.map(b => b.beat).join(" → ")}` : ""}`;
+    const requirement = `主體：${plan.subject}${plan.species ? `（${plan.species}）` : ""}；風格：${plan.style}；色盤：${(plan.palette || []).join(" ")}${plan.story?.length ? `；故事：${plan.story.map(b => b.beat).join(" → ")}` : ""}${plan.kind === "text" ? `；文字小驚喜：「${plan.phrase}」（插畫只是極簡符號，剪影不需複雜）` : ""}`;
 
     // 4a) 真視覺審查（有就先用；拿不到才降級）
     let issues = null, passed = false, conf = 0;
@@ -1149,7 +1176,9 @@ async function runPipeline({ input, model, signal, deadline, startedAt }) {
 
   // 標題／說明／選項：Director 給的，這裡補齊成 v4 作品
   const title = clip(plan.subject, 18) || "無題";
-  const note = clip(plan.story?.[0]?.beat || plan.style || plan.subject || "作品", 90);
+  const note = plan.kind === "text" && plan.phrase
+    ? clip(plan.phrase, 90)
+    : clip(plan.story?.[0]?.beat || plan.style || plan.subject || "作品", 90);
   const pair = plan.interaction || {};
   const pickChoice = (v, idx) => {
     const o = v && typeof v === "object" ? v : {};
@@ -1163,6 +1192,8 @@ async function runPipeline({ input, model, signal, deadline, startedAt }) {
   const art = {
     version: 5,
     title, note,
+    // v5.2：位置與大小 — 插畫家有給就用插畫家的，否則用 Director 的 place
+    ...(plan.place && isNum(plan.place.x) ? { place: plan.place } : {}),
     ...(plan.story && plan.story.length >= 3 ? { story: plan.story } : {}),
     ...(grads && grads.length ? { grads } : {}),
     ...(patterns && patterns.length ? { patterns } : {}),
