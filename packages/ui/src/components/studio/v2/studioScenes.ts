@@ -59,7 +59,7 @@ export const STUDIO_SCENES: StudioScene[] = [
   {
     id: "lake", name: "印度湖畔", blurb: "砂岩孔雀綠 · 拱窗", image: lakeImg,
     accent: "#165850", wood: "#4a2c18", paper: "#fff0d4", noteTop: 49,
-    partnerId: "priya", partnerName: "Priya", crewId: "coding.developer",
+    partnerId: "meera", partnerName: "米拉", crewId: "coding.developer",
     objects: "湖面、金盞花、黃銅壺",
   },
   {
@@ -87,7 +87,7 @@ export const STUDIO_SCENES: StudioScene[] = [
   {
     id: "green", name: "植物牆", blurb: "蕨葉綠 · 胡桃木", image: greenImg,
     accent: "#315e37", wood: "#233526", paper: "#eff5db", noteTop: 24,
-    partnerId: "priya", partnerName: "Priya", crewId: "coding.developer",
+    partnerId: "yeqing", partnerName: "葉青", crewId: "coding.developer",
     objects: "蕨葉、玻璃瓶、陽光",
   },
 ];
