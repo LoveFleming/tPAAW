@@ -459,13 +459,14 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
     if (panel !== null) return;
     const h = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      if (e.isComposing) return; // 中文輸入組字中的 Esc 先給輸入法
       if (artOpen) { setArtOpen(false); return; }
       if (replay) { setReplay(null); return; }
       if (picker) { setPicker(false); return; }
       if (resting) setResting(false);
     };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
+    window.addEventListener("keydown", h, true);
+    return () => window.removeEventListener("keydown", h, true);
   }, [panel, replay, picker, resting, setResting, artOpen]);
 
   // 點空白處收選單
@@ -699,11 +700,28 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
           )}
         </div>
         <div className="sv2-spacer" />
-        {!resting && (
-          <button type="button" className="sv2-btn ghost" onClick={() => setResting(true)} title="隱藏工作區，只看風景（Esc 回來）">看風景</button>
+        {/* 2026-12-28 Fleming 回報「看風景按下去回不來」：同一顆按鈕變成回程，不必先知 Esc */}
+        {resting ? (
+          <button
+            type="button"
+            className="sv2-btn solid"
+            onClick={() => setResting(false)}
+            title="回到工作畫面（也可以按 Esc、或點畫面任何地方）"
+          >← 回到工作畫面</button>
+        ) : (
+          <>
+            <button type="button" className="sv2-btn ghost" onClick={() => setResting(true)} title="隱藏工作區，只看風景（Esc 回來）">看風景</button>
+            <button type="button" className="sv2-btn" onClick={exit} title="切回原本的 PAAW 工作畫面">← 回到工作</button>
+          </>
         )}
-        <button type="button" className="sv2-btn" onClick={exit} title="切回原本的 PAAW 工作畫面">← 回到工作</button>
       </div>
+
+      {/* 看風景時：點畫面任何地方都回到工作，並顯示一次提示 */}
+      {resting && (
+        <button type="button" className="sv2-resting-catch" onClick={() => setResting(false)} tabIndex={-1} aria-label="回到工作畫面">
+          <span className="sv2-resting-hint">按 Esc 或點畫面任何地方，回到工作</span>
+        </button>
+      )}
 
       {/* 桌上便條（禪風預設不顯示） */}
       {!resting && !scene.hideNotes && store.notes.length > 0 && (

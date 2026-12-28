@@ -254,6 +254,39 @@
 .sv2-btn:hover { background: rgba(255, 255, 255, .2); }
 .sv2-btn:focus-visible { outline: 3px solid #de9c40; outline-offset: 2px; }
 .sv2-btn.ghost { background: transparent; }
+.sv2-btn.solid { background: rgba(255, 255, 255, .92); color: #1d2420; border-color: transparent; font-weight: 600; }
+.sv2-btn.solid:hover { background: #fff; }
+
+/* 看風景：點畫面任何地方回去 + 一次性提示 */
+.sv2-resting-catch {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.sv2-resting-hint {
+  margin-bottom: 28px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(20, 24, 20, .56);
+  border: 1px solid rgba(255, 255, 255, .22);
+  color: #fff;
+  font-size: 12.5px;
+  letter-spacing: .3px;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+  animation: sv2-hint-fade 5s ease forwards;
+}
+@keyframes sv2-hint-fade { 0%, 65% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .sv2-resting-hint { animation: none; }
+}
 .sv2-title {
   font-weight: 700;
   font-size: 15px;
@@ -589,6 +622,8 @@
     background-color: rgb(var(--sg-tint) / .62) !important;
   }
   [data-paaw-studio="on"] [data-glass="chat"] { background-color: transparent !important; }
+  /* 看風景：沒有工作區了 → 場景填滿整個螢幕（不要只填上半、下半留木桌） */
+  .studio-v2-resting .sv2-backdrop { background-size: cover; background-position: center; }
   .sv2-nav {
     left: 3%; right: 3%; bottom: calc(6px + env(safe-area-inset-bottom));
     justify-content: space-around; gap: 0;
