@@ -18,7 +18,7 @@ import {
   sceneIndexById,
   type StudioScene,
 } from "./studioScenes";
-import { StudioArtView, validateArt, type Art } from "./studioArt";
+import { StudioArtView, validateArt, normalizeArt, type Art, type ArtMood } from "./studioArt";
 import "./studioV2.css";
 
 // ── 型別 ─────────────────────────────────────────────────────────
@@ -316,6 +316,11 @@ interface CornerArt {
   at: number;
   source: string;
 }
+/** 去掉模型自己加的「Priya 說：」前綴（名稱已顯示在泡泡上） */
+function stripSpeaker(text: string, name: string) {
+  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return text.replace(new RegExp(`^\\s*${esc}\\s*(說|：|:)?\\s*`), "").trim() || text;
+}
 const fmtTime = (ms: number) =>
   new Date(ms).toLocaleString("zh-TW", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -420,19 +425,25 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
   // ── v2.1 角落 AI 創作（2026-12-28）─────────────────────────────
   // 作品、選擇與「自主驚喜」全部走 server 驗證過的受限幾何資料；這裡只負責畫與保存。
   const [corner, setCorner] = useState<CornerArt | null>(null);
-  const [artOpen, setArtOpen] = useState(false);
   const [artPick, setArtPick] = useState<number | undefined>(undefined);
   const [artPlayKey, setArtPlayKey] = useState(0);
   const [artBusy, setArtBusy] = useState(false);
   const [artStatus, setArtStatus] = useState("");
   /** 自主驚喜只在「這次開啟」有效（spec：每次重開回到關閉） */
   const [autoSurprise, setAutoSurprise] = useState(false);
-  /** 送出前確認：只有這段文字會交給創作模型 */
-  const [seedAsk, setSeedAsk] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState("");
   const toast = useCallback((m: string) => {
     setToastMsg(m);
     window.setTimeout(() => setToastMsg(cur => (cur === m ? "" : cur)), 2400);
+  }, []);
+  const liveRef = useRef<HTMLDivElement | null>(null);
+  /** 碰一下作品：回彈一下，讓它像活的東西（不用模型、不另外送請求） */
+  const pokeArt = useCallback(() => {
+    const el = liveRef.current;
+    if (!el) return;
+    el.classList.remove("poke");
+    void el.offsetWidth;
+    el.classList.add("poke");
   }, []);
   const artAbort = useRef<AbortController | null>(null);
   const artBusyRef = useRef(false);
@@ -466,14 +477,14 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
     const h = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (e.isComposing) return; // 中文輸入組字中的 Esc 先給輸入法
-      if (artOpen) { setArtOpen(false); return; }
+      if (corner) { setCorner(null); setArtPick(undefined); return; }
       if (replay) { setReplay(null); return; }
       if (picker) { setPicker(false); return; }
       if (resting) setResting(false);
     };
     window.addEventListener("keydown", h, true);
     return () => window.removeEventListener("keydown", h, true);
-  }, [panel, replay, picker, resting, setResting, artOpen]);
+  }, [panel, replay, picker, resting, setResting, corner]);
 
   // 點空白處收選單
   useEffect(() => {
@@ -497,7 +508,6 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
     artBusyRef.current = false;
     setArtBusy(false);
     setCorner(null);
-    setArtOpen(false);
     setArtPick(undefined);
   }, []);
 
@@ -509,7 +519,7 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
       if (!automatic) setArtStatus("請先離開看風景／關閉專注模式再試。");
       return;
     }
-    if (automatic && (!autoSurprise || panel !== null || artOpen || seedAsk !== null)) return;
+    if (automatic && (!autoSurprise || panel !== null)) return;
     if (automatic && corner) return;
 
     const now = Date.now();
@@ -531,6 +541,7 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
         // 只送場景、道具、夥伴名稱、事件與「本人確認過的片段」；不送工作對話／便條／程式碼
         body: JSON.stringify({
           scene: scene.name,
+          sceneId: scene.id,
           partner: scene.partnerName,
           objects: scene.objects,
           event: automatic ? "quiet_pause" : "invitation",
@@ -591,7 +602,7 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
     for (const e of evts) document.addEventListener(e, markIdle, true);
     const t = window.setInterval(() => {
       if (!autoSurprise) return;
-      if (document.hidden || resting || store.focus || panel !== null || artOpen || corner) return;
+      if (document.hidden || resting || store.focus || panel !== null || corner) return;
       if (Date.now() - idleRef.current < ART_IDLE_MS) return;
       if (Date.now() - lastArtRef.current < 60_000) return;
       requestArt(true);
@@ -600,7 +611,7 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
       for (const e of evts) document.removeEventListener(e, markIdle, true);
       window.clearInterval(t);
     };
-  }, [autoSurprise, resting, store.focus, panel, artOpen, corner, requestArt]);
+  }, [autoSurprise, resting, store.focus, panel, corner, requestArt]);
 
   // 切景／換夥伴／進專注／看風景／背景化 → 一律丟掉桌邊作品（spec：過期回應不播）
   useEffect(() => { stopArt(); }, [scene.id, store.focus, resting, stopArt]);
@@ -614,7 +625,6 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
     const text = raw.trim().slice(0, 500);
     if (!text) return;
     const p = partnerId;
-    const crewId = scene.crewId;
     const history = talkOf(p).messages
       .filter(m => m.role === "user" || m.role === "assistant")
       .slice(-8)
@@ -622,11 +632,13 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
     setTalk(p, t => ({ ...t, draft: "", messages: [...t.messages, { role: "user", text, at: Date.now() }] }));
     setSending(s => ({ ...s, [p]: true }));
     try {
-      const res = await fetch(`${API_BASE}/api/coding/companion/private-chat`, {
+      // 2026-12-28 Fleming：對話的是「場景裡的那個人」，不是 coding app 的 AI crew。
+      // 人設在 server（依 sceneId），前端不能自帶人設字串。
+      const res = await fetch(`${API_BASE}/api/coding/studio/talk`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        // 刻意只送私人 thread：不帶 cwd、不帶 recentChat、不讀 companion memory
-        body: JSON.stringify({ crewId, message: text, sceneName: scene.name, history }),
+        // 只送私人 thread：不帶 cwd、不帶 recentChat、不讀 companion memory
+        body: JSON.stringify({ sceneId: scene.id, sceneName: scene.name, message: text, history }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
@@ -642,7 +654,7 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
     } finally {
       setSending(s => ({ ...s, [p]: false }));
     }
-  }, [partnerId, scene.crewId, scene.name, setTalk, talkOf]);
+  }, [partnerId, scene.id, scene.name, setTalk, talkOf]);
 
   const clearTalk = useCallback(() => {
     if (!thread.messages.length) return;
@@ -740,26 +752,67 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
         </div>
       )}
 
-      {/* 角落 AI 的作品：留一件在桌邊，只有本人點開才展開 */}
+      {/* 2026-12-28 Fleming：作品直接活在場景裡（不跳新視窗、不遮工作區）。
+          它會自己一直動；兩個選項就在它下面，選了畫面換光、她會親口回一句。 */}
       {!resting && corner && (
-        <button
-          type="button"
-          className="sv2-corner"
-          onClick={() => { setArtPick(undefined); setArtPlayKey(k => k + 1); setArtOpen(true); }}
-          title={`${corner.partnerName}留下的作品：${corner.art.title}`}
-        >
-          <StudioArtView
-            key={`corner-${artPlayKey}`}
-            art={corner.art}
-            play={!store.reduced}
-            reduced={store.reduced}
-            className="sv2-corner-art"
-            label={corner.art.title}
-          />
-          <span className="sv2-corner-title">{corner.art.title} ›</span>
-        </button>
+        <div className="sv2-live" data-picked={artPick === undefined ? undefined : "on"}>
+          {/* 碰一下：作品會回彈一下（像小程式，不是圖片） */}
+          <div className="sv2-live-stage" ref={liveRef} onPointerDown={pokeArt} role="presentation">
+            <StudioArtView
+              key={`live-${artPlayKey}`}
+              art={corner.art}
+              play={!store.reduced}
+              reduced={store.reduced}
+              mood={artPick === undefined ? undefined : corner.art.choices[artPick]?.mood}
+              className="sv2-live-art"
+              label={corner.art.title}
+            />
+          </div>
+          <div className="sv2-live-cap">
+            <b>{corner.art.title}</b>
+            <span>{corner.art.note}</span>
+          </div>
+          <div className="sv2-live-choices" role="group" aria-label={`碰一下 ${corner.art.title}`}>
+            {corner.art.choices.map((c, i) => (
+              <button
+                key={i}
+                type="button"
+                className={artPick === i ? "on" : ""}
+                aria-pressed={artPick === i}
+                onClick={() => setArtPick(i)}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+          {artPick !== undefined && (
+            <div className="sv2-say" role="status" aria-live="polite">
+              <b>{corner.partnerName}</b>
+              {/* 模型偶爾會在 result 裡自己寫「Priya 說：」；名稱已經在上面，去掉重複的 */}
+              <span>{stripSpeaker(corner.art.choices[artPick]?.result || "", corner.partnerName)}</span>
+            </div>
+          )}
+          <div className="sv2-live-tools">
+            <button type="button" title="重播" aria-label="重播" onClick={() => setArtPlayKey(k => k + 1)}>↻</button>
+            <button
+              type="button" title="收進收藏" aria-label="收進收藏"
+              onClick={() => {
+                addWork(corner.art.title, corner.sceneId, { art: corner.art, partnerName: corner.partnerName });
+                setCorner(null); setArtPick(undefined); openPanel(2);
+              }}
+            >☆</button>
+            <button
+              type="button" title="收進回憶" aria-label="收進回憶"
+              onClick={() => {
+                addMemory(corner.art.title, corner.sceneId, corner.partnerName, { art: corner.art, pick: artPick });
+                setCorner(null); setArtPick(undefined); openPanel(3);
+              }}
+            >✎</button>
+            <button type="button" title="收起" aria-label="收起作品" onClick={() => { setCorner(null); setArtPick(undefined); }}>✕</button>
+          </div>
+        </div>
       )}
-      {!resting && artBusy && !autoSurprise && <div className="sv2-corner-busy">夥伴正在畫…</div>}
+      {!resting && artBusy && <div className="sv2-live-busy" aria-live="polite">{scene.partnerName} 正在弄一個小東西…</div>}
 
       {/* 夥伴熱區（人物在照片裡，不疊圖） */}
       {!resting && (
@@ -831,15 +884,20 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
           <button
             type="button"
             className="sv2-outline"
-            title="用這段對話發想一件小作品；送出前可以改寫或留空"
+            title="直接用你們剛聊的那句話發想一件會動的小東西（不另開視窗、不跳頁）"
+            disabled={!!sending[partnerId]}
             onClick={() => {
+              // 2026-12-28 Fleming：不要再多一層「確認送出」視窗；
+              // 點下去就讓她在場景裡現場做一件會動的東西。
               const msgs = thread.messages.filter(m => m.role === "user" || m.role === "assistant");
               const lastUser = [...msgs].reverse().find(m => m.role === "user");
               const lastAny = [...msgs].reverse()[0];
-              setSeedAsk((lastUser || lastAny)?.text || "");
+              setPanel(null);
+              setArtPick(undefined);
+              requestArt(false, (lastUser || lastAny)?.text || "");
             }}
           >
-            請夥伴即興創作
+            請她現場做一件
           </button>
           <button type="button" className="sv2-outline" onClick={clearTalk} disabled={!thread.messages.length}>清空</button>
         </div>
@@ -964,109 +1022,6 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
         <p className="sv2-muted" style={{ marginTop: 14 }}>
           便條、收藏、回憶、談心都存在這台裝置（per-user key）。工作對話與這些內容互不相通。
         </p>
-      </StudioDialog>
-
-      {/* 作品：選擇 + 收進回憶（同一個 dialog，不堆模態） */}
-      <StudioDialog
-        open={artOpen && !!corner}
-        onClose={() => { setArtOpen(false); setArtPick(undefined); }}
-        title={corner?.art.title || "作品"}
-        icon={<Ic i={2} />}
-      >
-        {corner && (
-          <>
-            <small>{corner.source} · {sceneById(corner.sceneId).name} · {corner.partnerName}</small>
-            <div className="sv2-artview">
-              <StudioArtView
-                key={`dialog-${artPlayKey}`}
-                art={corner.art}
-                play={!store.reduced}
-                reduced={store.reduced}
-                className="sv2-art"
-              />
-            </div>
-            <p className="sv2-artnote">{corner.art.note}</p>
-            <div className="sv2-row sv2-choices" role="group" aria-label="選擇">
-              {corner.art.choices.map((c, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  className={artPick === i ? "sv2-primary" : "sv2-outline"}
-                  aria-pressed={artPick === i}
-                  onClick={() => setArtPick(i)}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
-            <p className="sv2-answer" aria-live="polite">{artPick === undefined ? "" : corner.art.choices[artPick]?.result}</p>
-            <div className="sv2-row">
-              <button type="button" className="sv2-outline" onClick={() => { setArtPick(undefined); setArtPlayKey(k => k + 1); }}>重播</button>
-              <span className="sv2-grow" />
-              <button
-                type="button"
-                className="sv2-outline"
-                onClick={() => {
-                  addWork(corner.art.title, corner.sceneId, { art: corner.art, partnerName: corner.partnerName });
-                  setArtOpen(false);
-                  setCorner(null);
-                  setArtPick(undefined);
-                  openPanel(2);
-                }}
-              >
-                收進收藏
-              </button>
-              <button
-                type="button"
-                className="sv2-primary"
-                onClick={() => {
-                  addMemory(corner.art.title, corner.sceneId, corner.partnerName, { art: corner.art, pick: artPick });
-                  setArtOpen(false);
-                  setArtPick(undefined);
-                  setCorner(null);
-                  openPanel(3);
-                }}
-              >
-                收進回憶
-              </button>
-            </div>
-          </>
-        )}
-      </StudioDialog>
-
-      {/* 送出前確認：只送這段文字（可改寫、留空只用場景） */}
-      <StudioDialog open={seedAsk !== null} onClose={() => setSeedAsk(null)} title="交給夥伴創作" icon={<Ic i={2} />}>
-        <small>只有下面這段文字會送給創作模型（可改寫；留空就只用場景）。談心原文、工作對話、便條都不會送出。</small>
-        <textarea
-          className="sv2-compose-text"
-          aria-label="要送給創作模型的片段"
-          maxLength={500}
-          value={seedAsk ?? ""}
-          onChange={e => setSeedAsk(e.target.value)}
-        />
-        <div className="sv2-row">
-          <button
-            type="button"
-            className="sv2-primary"
-            onClick={() => {
-              const s = (seedAsk ?? "").trim();
-              setSeedAsk(null);
-              closePanel();
-              requestArt(false, s);
-            }}
-          >
-            確定送出
-          </button>
-          <button
-            type="button"
-            className="sv2-outline"
-            onClick={() => { setSeedAsk(null); closePanel(); requestArt(false, ""); }}
-          >
-            留空只用場景
-          </button>
-          <button type="button" className="sv2-outline" onClick={() => setSeedAsk(null)}>取消</button>
-        </div>
-        <p className="sv2-muted" style={{ marginTop: 10 }}>模型沒有設定好時會明示失敗，不會拿離線樣本冒充。</p>
       </StudioDialog>
 
       {/* 作品／回憶編輯（同一個 dialog，用內層狀態切換，避免 nested modal） */}
