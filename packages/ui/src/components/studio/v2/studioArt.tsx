@@ -842,14 +842,17 @@ export function StudioArtView({
     if (s.k === "fin") {
       const g = finGeometry(s, noSway, A.spine, massRef.current);
       const rayStroke = s.stroke && s.stroke !== "none" ? resolveColor(s.stroke) : "#1b1b1b";
+      // v5.1c：沒有填色的鰭只剩鰭條（像梳子）→ 用描邊色當半透明膜，鰭才讀得出來
+      const filled = !!(s.fill && s.fill !== "none");
       return (
         <g key={key} data-proc="fin" data-pid={s.id} data-sid={s.id} opacity={s.op}
           ref={(el) => { if (el && s.id) procRef.current.set(s.id, el); }}>
-          <path data-role="lobe" d={g.lobe} fill={resolveColor(s.fill) ?? "none"}
+          <path data-role="lobe" d={g.lobe}
+            fill={filled ? resolveColor(s.fill) : rayStroke} fillOpacity={filled ? undefined : 0.3}
             stroke={resolveColor(s.stroke) ?? "none"} strokeWidth={s.width ?? 1} strokeLinejoin="round" />
           {g.rays.map((r, i) => (
             <path key={i} data-role="ray" data-t={r.t} d={r.d} fill="none" stroke={rayStroke}
-              strokeWidth={r.w} strokeLinecap="round" opacity={0.55} />
+              strokeWidth={r.w * 0.8} strokeLinecap="round" opacity={filled ? 0.38 : 0.55} />
           ))}
         </g>
       );

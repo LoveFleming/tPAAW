@@ -275,11 +275,15 @@ function buildShape(s, gradIds, patIds, mode) {
       return `<polyline${idAttr} points="${esc(s.pts)}" ${paint}/>`;
     case "fin": {
       const g = finGeometry(s, __spine, __mass);
-      const outer = `<path${idAttr} d="${esc(g.lobe)}" ${paint}/>`;
+      const filled = !!(s.fill && s.fill !== "none");
+      const membrane = mode === "silhouette"
+        ? paint
+        : (filled ? paint : `fill="${esc(s.stroke && s.stroke !== "none" ? s.stroke : "#333")}" fill-opacity="0.3" stroke="${esc(s.stroke || "none")}" stroke-width="${n2(s.width || 1)}" stroke-linejoin="round"`);
+      const outer = `<path${idAttr} d="${esc(g.lobe)}" ${membrane}/>`;
       const rayPaint = mode === "silhouette"
         ? `fill="none" stroke="#000" stroke-width="0.8"`
         : `fill="none" stroke="${esc(s.stroke && s.stroke !== "none" ? s.stroke : "#333")}" stroke-linecap="round" opacity="${s.op ?? 1}"`;
-      const rays = g.rays.map(r => `<path d="${esc(r.d)}" ${rayPaint} stroke-width="${n2(r.w)}"/>`).join("");
+      const rays = g.rays.map(r => `<path d="${esc(r.d)}" ${rayPaint} stroke-width="${n2(r.w * (filled ? 0.8 : 1))}"/>`).join("");
       return `<g${idAttr}>${outer}${rays}</g>`;
     }
     case "petals": {
