@@ -63,10 +63,12 @@ export const STUDIO_SCENES: StudioScene[] = [
     objects: "湖面、金盞花、黃銅壺",
   },
   {
+    // 2026-12-28：換新禪風全景（新人物若寧坐右側帶筆電）
     id: "zen", name: "中國禪風", blurb: "宣紙青玉 · 遠山", image: zenImg,
     accent: "#365a50", wood: "#32251e", paper: "#f4eee0", noteTop: 65, hideNotes: true,
     partnerId: "ruoning", partnerName: "若寧", crewId: "coding.architect",
     objects: "白梅、山水、掛軸",
+    hot: { x1: 78, x2: 99, y1: 43, y2: 88 },
   },
   {
     // 2026-12-28：換新海景全景（新人物 Emily，右後方帶筆電）
