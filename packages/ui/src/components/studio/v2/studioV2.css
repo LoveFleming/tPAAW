@@ -773,17 +773,21 @@ body:has(.studio-v2) .paaw-tab-pane:has(.studio-v2) { z-index: 9990 !important; 
      永遠不跨到工作區，所以字不會被壓到 */
   position: absolute;
   z-index: 9;
-  right: 0;
-  top: 64px;
-  bottom: auto;
-  height: 40%; /* 只佔上緣天空，不蓋到她的臉 */
-  width: 31%;
+  inset: 0; /* 2026-12-28 Fleming：作品可以出現在整個畫面，不只右上小塊 */
   pointer-events: none;
   overflow: hidden;
   opacity: .97;
   filter: drop-shadow(0 8px 22px rgba(0, 0, 0, .35));
 }
-.sv2-live-scene .sv2-live-art { width: 100%; height: 100%; aspect-ratio: auto; }
+.sv2-live-scene .sv2-live-art {
+  /* 整個場景都是畫布：置中放大（工作區是玻璃，會透出來） */
+  position: absolute;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(72%, 620px);
+  height: auto;
+  aspect-ratio: 16 / 10;
+}
 .sv2-live-stage {
   display: flex;
   align-items: center;
@@ -891,6 +895,8 @@ body:has(.studio-v2) .paaw-tab-pane:has(.studio-v2) { z-index: 9990 !important; 
   }
   .sv2-live-cap span { display: none; }
   .sv2-live-choices { flex-direction: column; gap: 4px; }
-  .sv2-live-scene { right: 0; top: 54px; bottom: auto; height: 32%; width: 100%; }
+  /* 手機：場景在上半，作品跟著場景走（一樣置中放大），不跨到下面的工作面板 */
+  .sv2-live-scene { inset: 0 0 auto 0; top: 54px; height: 42%; }
+  .sv2-live-scene .sv2-live-art { width: min(88%, 480px); }
   .sv2-live-busy { right: 10px; top: 64px; bottom: auto; }
 }
