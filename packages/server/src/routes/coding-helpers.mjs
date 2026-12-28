@@ -146,6 +146,8 @@ export async function callProjectLLM(body, opts = {}) {
   return callLLMWithRetry(apiUrl, headers, reqBody, {
     maxRetries: opts.maxRetries ?? 3,
     timeoutMs: opts.timeoutMs ?? 300_000,
+    // 2026-12-28：caller 可傳 signal（client 關頁／切景 → 取消未完成的模型呼叫）
+    signal: opts.signal || undefined,
     validateContent: true,
     sanitize: true,
     // 2026-10-23：caller 要求 thinking disabled（CU 結構化命名）→ 一併對 openrouter 注入
