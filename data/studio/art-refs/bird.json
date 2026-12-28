@@ -1,0 +1,14 @@
+{
+  "name": "理羽小雀",
+  "subject": "bird",
+  "keywords": ["鳥", "小鳥", "雀", "bird", "羽毛", "理羽", "翅膀"],
+  "techniques": [
+    "body + head 兩個重疊貝茲，頭在身體前上方、嘴尖朝外",
+    "eye 在頭輪廓內、帶白色反光小點",
+    "wing 用 fin（rays 當飛羽），根在肩上",
+    "tail 用 chain（segs 4–8）由尾柄往後斜下",
+    "腳要踩在枝條上、不要懸空"
+  ],
+  "reusable": ["fin", "chain"],
+  "review": "剪影可辨識（圓身、尖嘴、尾羽）"
+}

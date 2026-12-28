@@ -1,0 +1,14 @@
+{
+  "name": "攀牆青藤",
+  "subject": "vine",
+  "keywords": ["藤蔓", "藤", "蔓", "vine", "vines", "藤條", "捲鬚"],
+  "techniques": [
+    "主莖用 chain（segs 8–10、width 6→1）由下往上蛇行",
+    "葉片：fin 或 petals 的單片，交錯左右長在節上",
+    "捲鬚：細 chain 末端打小圈",
+    "顏色漸層：底部深綠、梢端嫩黃綠",
+    "chain motion 逐段延遲 → 自然生長／隨風擺"
+  ],
+  "reusable": ["chain", "fin", "petals"],
+  "review": "剪影可辨識（連續莖節＋葉片交錯）"
+}

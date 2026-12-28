@@ -1,0 +1,15 @@
+{
+  "name": "晨露粉蓮",
+  "subject": "lotus",
+  "keywords": ["蓮花", "荷花", "花", "lotus", "flower", "綻放", "花瓣"],
+  "techniques": [
+    "petals 程序化：外層 7–9 片用 petals（len 大、wide 窄），內層 4–5 片更短更直",
+    "內外層重疊：內層先畫／外層後畫，或外層較淡、內層較飽和",
+    "漸層花瓣：根深尖淺的 linear gradient，尖端半透明",
+    "花心＋花蕊：黃色圓心 + 放射細線（或 chain）",
+    "水面荷葉：一片大 ellipse 被畫布下緣切掉，上面壓漣漪",
+    "bloom：由外而內逐片 scale 0.2→1，微旋轉"
+  ],
+  "reusable": ["petals", "fin", "chain"],
+  "review": "剪影可辨識（放射狀花瓣多層、碗形）、靜止時看得出是花"
+}

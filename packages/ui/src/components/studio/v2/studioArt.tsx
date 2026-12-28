@@ -10,10 +10,42 @@
  * 這裡自己組 SVG、自己用 Web Animations API 跑動畫。
  * 不接受 HTML 字串、SVG 標記、內嵌樣式、事件屬性、外部 URL 或任何程式碼。
  *
- * 座標系：160 × 100（spec），原點左上。
+ * 座標系：v5 起 320 × 200（原點左上）；v2.1/v3/v4 舊作品以 scale(2) 等比放大，照樣重播。
+ *
+ * v5（2026-12-28）程序化繪圖：fin（鰭）／petals（花瓣）／chain（分段鏈）由資料描述、
+ * renderer 自己算幾何；motions 三層：global path（WAAPI offset-path）＋ local/secondary
+ * （單一 rAF loop 管 fin／chain／bloom／breath）。全程不執行模型提供的任何程式碼。
  */
 
 import React, { useEffect, useId, useMemo, useRef } from "react";
+
+export type Pt = [number, number];
+
+export interface ArtMotion {
+  target?: string;
+  kind: "path" | "fin" | "bloom" | "chain" | "breath";
+  d?: string;
+  dur?: number;
+  delay?: number;
+  iter?: "loop" | "once";
+  speed?: number;
+  amp?: number;
+  ampX?: number;
+  ampY?: number;
+  rot?: number;
+  lag?: number;
+  spread?: number;
+}
+
+export interface ArtPattern {
+  id: string;
+  w: number;
+  h: number;
+  d: string;
+  stroke?: string;
+  width?: number;
+  op?: number;
+}
 
 export type AnimKind =
   | "draw" | "pulse" | "float" | "spin" | "sway" | "drift" | "fade"
@@ -59,22 +91,133 @@ interface Paint {
 interface LegacyPaint { color?: string }
 
 export type ArtShape =
+  | ({ k: "fin"; root: Pt; a: number[]; b: number[]; rays: number } & Paint)
+  | ({ k: "petals"; cx: number; cy: number; count: number; len: number; wide: number; rot?: number; inner?: { count?: number; len?: number; scale?: number } } & Paint)
+  | ({ k: "chain"; from: Pt; to: Pt; segs: number } & Paint)
   | ({ k: "path"; d: string } & Paint & LegacyPaint)
   | ({ k: "circle"; cx: number; cy: number; r: number } & Paint & LegacyPaint)
   | ({ k: "ellipse"; cx: number; cy: number; rx: number; ry: number } & Paint & LegacyPaint)
   | ({ k: "rect"; x: number; y: number; w: number; h: number; rx?: number } & Paint & LegacyPaint)
   | ({ k: "line"; x1: number; y1: number; x2: number; y2: number } & Paint & LegacyPaint)
   | ({ k: "polygon" | "polyline"; pts: string } & Paint & LegacyPaint)
-  | ({ k: "g"; xf?: ArtXf; children: ArtShape[]; id?: string; op?: number; anim?: ArtAnim });
+  | ({ k: "g"; xf?: ArtXf; clip?: string; children: ArtShape[]; id?: string; op?: number; anim?: ArtAnim });
 
 export interface Art {
   title: string;
   note: string;
   shapes: ArtShape[];
   choices: ArtChoice[];
-  version?: 3 | 4;
+  version?: 3 | 4 | 5;
   story?: ArtStoryBeat[];
   grads?: ArtGrad[];
+  patterns?: ArtPattern[];
+  motions?: ArtMotion[];
+}
+
+/** v5 程序化幾何（與 server 端 lib/studio-art-vision.mjs 同一組公式） */
+const n2 = (v: number) => Math.round(v * 100) / 100;
+const lerpP = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+export function cubicAt(p0: Pt, c1: Pt, c2: Pt, p3: Pt, u: number): Pt {
+  const m = 1 - u;
+  const a = m * m * m, b = 3 * m * m * u, c = 3 * m * u * u, d = u * u * u;
+  return [a * p0[0] + b * c1[0] + c * c2[0] + d * p3[0], a * p0[1] + b * c1[1] + c * c2[1] + d * p3[1]];
+}
+/** 每點可被 sway(p, u, t) 偏移：u=0 在根部（不動）、u=1 在末端 */
+type SwayFn = (p: Pt, u: number, t: number) => Pt;
+const noSway: SwayFn = (p) => p;
+
+export function finGeometry(s: Extract<ArtShape, { k: "fin" }>, sway: SwayFn = noSway) {
+  const root = s.root as Pt;
+  const a = s.a, b = s.b;
+  const ae = sway([a[4], a[5]], 1, 1);
+  const be = sway([b[4], b[5]], 1, 1);
+  const mid = sway(lerpP(ae, be, 0.5), 1.06, 0.5);
+  const c1 = sway([a[0], a[1]], 0.35, 0.2);
+  const c2 = sway([a[2], a[3]], 0.75, 0.8);
+  const c3 = sway([b[2], b[3]], 0.75, 0.8);
+  const c4 = sway([b[0], b[1]], 0.35, 0.2);
+  const lobe = `M ${n2(root[0])} ${n2(root[1])} C ${n2(c1[0])} ${n2(c1[1])} ${n2(c2[0])} ${n2(c2[1])} ${n2(ae[0])} ${n2(ae[1])} Q ${n2(mid[0])} ${n2(mid[1])} ${n2(be[0])} ${n2(be[1])} C ${n2(c3[0])} ${n2(c3[1])} ${n2(c4[0])} ${n2(c4[1])} ${n2(root[0])} ${n2(root[1])} Z`;
+  const rays = Math.max(1, s.rays | 0);
+  const out: { t: number; d: string; w: number }[] = [];
+  for (let i = 0; i < rays; i++) {
+    const t = rays === 1 ? 0.5 : (i + 0.5) / rays;
+    const endA = cubicAt(root, [a[0], a[1]], [a[2], a[3]], [a[4], a[5]], 0.92);
+    const endB = cubicAt(root, [b[0], b[1]], [b[2], b[3]], [b[4], b[5]], 0.92);
+    let end = lerpP(endA, endB, t);
+    end = lerpP(end, root, 0.07);
+    end = sway(end, 0.1 + 0.9 * t, t);
+    const ctrl = sway(lerpP(
+      cubicAt(root, [a[0], a[1]], [a[2], a[3]], [a[4], a[5]], 0.45),
+      cubicAt(root, [b[0], b[1]], [b[2], b[3]], [b[4], b[5]], 0.45), t), 0.4 + 0.4 * t, t);
+    out.push({ t, d: `M ${n2(root[0])} ${n2(root[1])} Q ${n2(ctrl[0])} ${n2(ctrl[1])} ${n2(end[0])} ${n2(end[1])}`, w: (s.width || 0.7) * (i % 2 === 0 ? 1.15 : 0.62) });
+  }
+  return { lobe, rays: out };
+}
+
+export function petalPath(cx: number, cy: number, angle: number, len: number, wide: number) {
+  const dx = Math.cos(angle), dy = Math.sin(angle);
+  const px = -dy, py = dx;
+  const w = wide * 0.5;
+  const at = (l: number, ww: number, s = 1): Pt => [cx + dx * len * l + px * ww * s, cy + dy * len * l + py * ww * s];
+  const c1 = at(0.35, w, 1), c2 = at(0.78, w * 0.75, 1), tip = at(1, 0, 1), c3 = at(0.78, w * 0.75, -1), c4 = at(0.35, w, -1);
+  return `M ${n2(cx)} ${n2(cy)} C ${n2(c1[0])} ${n2(c1[1])} ${n2(c2[0])} ${n2(c2[1])} ${n2(tip[0])} ${n2(tip[1])} C ${n2(c3[0])} ${n2(c3[1])} ${n2(c4[0])} ${n2(c4[1])} ${n2(cx)} ${n2(cy)} Z`;
+}
+
+export function chainGeometry(s: Extract<ArtShape, { k: "chain" }>, theta?: (i: number, segs: number) => number) {
+  const { from, to, segs } = s;
+  const dx = to[0] - from[0], dy = to[1] - from[1];
+  const L = Math.hypot(dx, dy) || 1e-6;
+  const ux = dx / L, uy = dy / L;
+  const px = -uy, py = ux;
+  const w0 = (s.width || 4) * 0.5;
+  const left: Pt[] = [], right: Pt[] = [];
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const off = theta ? theta(i, segs) : 0;
+    const cx2 = from[0] + dx * t + px * off;
+    const cy2 = from[1] + dy * t + py * off;
+    const w = w0 * (1 - t * 0.8);
+    left.push([cx2 + px * w, cy2 + py * w]);
+    right.push([cx2 - px * w, cy2 - py * w]);
+  }
+  const pts = [...left, ...right.reverse()];
+  return { d: `M ${pts.map(q => `${n2(q[0])} ${n2(q[1])}`).join(" L ")} Z`, length: L };
+}
+
+/** 把 path 取樣成 n 個點（只支援 M/L/C/Q/Z，global motion 的 fallback keyframes 用） */
+export function samplePath(d: string, n = 20): Pt[] {
+  const toks = String(d).match(/[MLCQZmlcqz]|-?\d*\.?\d+/g) || [];
+  const pts: Pt[] = [];
+  let i = 0, cmd = "";
+  let cur: Pt = [0, 0];
+  const num = () => Number(toks[i++]);
+  while (i < toks.length) {
+    if (/[MLCQZmlcqz]/.test(toks[i])) cmd = toks[i++];
+    const rel = cmd === cmd.toLowerCase() && cmd !== cmd.toUpperCase();
+    const base = cur;
+    const up = (x: number, y: number): Pt => rel ? [base[0] + x, base[1] + y] : [x, y];
+    const C = cmd.toUpperCase();
+    if (C === "M") { cur = up(num(), num()); pts.push(cur); }
+    else if (C === "L") { cur = up(num(), num()); pts.push(cur); }
+    else if (C === "Q") { const c = up(num(), num()), e = up(num(), num()); for (let k = 1; k <= 6; k++) { const u = k / 6, m = 1 - u; pts.push([m * m * cur[0] + 2 * m * u * c[0] + u * u * e[0], m * m * cur[1] + 2 * m * u * c[1] + u * u * e[1]]); } cur = e; }
+    else if (C === "C") { const c1 = up(num(), num()), c2 = up(num(), num()), e = up(num(), num()); for (let k = 1; k <= 8; k++) pts.push(cubicAt(cur, c1, c2, e, k / 8)); cur = e; }
+    else if (C === "Z") { /* close */ }
+    else { i++; }
+  }
+  if (pts.length <= 1) return [[0, 0], [0, 0]];
+  const segLen: number[] = [0];
+  for (let k = 1; k < pts.length; k++) segLen.push(segLen[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+  const total = segLen[segLen.length - 1] || 1;
+  const out: Pt[] = [];
+  let j = 0;
+  for (let k = 0; k < n; k++) {
+    const target = (total * k) / (n - 1);
+    while (j < pts.length - 2 && segLen[j + 1] < target) j++;
+    const seg = segLen[j + 1] - segLen[j] || 1;
+    const r = Math.max(0, Math.min(1, (target - segLen[j]) / seg));
+    out.push(lerpP(pts[j], pts[j + 1] || pts[j], r));
+  }
+  return out;
 }
 
 export const ANIM_KINDS: AnimKind[] = ["draw", "pulse", "float", "spin", "sway", "drift", "fade", "flap", "grow", "flicker"];
@@ -97,7 +240,9 @@ export function normalizeArt(a: any): Art | null {
       ...a,
       shapes,
       grads: Array.isArray(a.grads) ? a.grads : [],
-      version: a.version === 3 ? 3 : 4,
+      patterns: Array.isArray(a.patterns) ? a.patterns : [],
+      motions: Array.isArray(a.motions) ? a.motions : [],
+      version: a.version === 3 ? 3 : a.version === 5 ? 5 : 4,
     };
   }
   if (Array.isArray(a.paths)) {
@@ -161,7 +306,8 @@ function validAnim(a: any): boolean {
 
 function validPaint(s: any, gradIds: Set<string>): boolean {
   const ok = (v: any) => v === undefined || v === "none" || (typeof v === "string" && (HEX.test(v) || (() => {
-    const m = v.match(URL_COLOR); return !!(m && gradIds.has(m[1]));
+    const m = v.match(URL_COLOR); if (!m) return false;
+    const id = m[1]; return gradIds.has(id) || (/^pat_/.test(id) && gradIds.has(`@${id.slice(4)}`));
   })()));
   if (!ok(s.stroke ?? s.color)) return false;
   if (!ok(s.fill)) return false;
@@ -202,6 +348,17 @@ function validShapeShape(s: any, gradIds: Set<string>, depth: number, counter: {
     case "polygon":
     case "polyline":
       return typeof s.pts === "string" && s.pts.length > 0 && s.pts.length <= 1200 && PTS_RE.test(s.pts);
+    case "fin":
+      return Array.isArray(s.root) && s.root.length === 2 && s.root.every((v: any) => num(v, -200, 600))
+        && Array.isArray(s.a) && s.a.length === 6 && s.a.every((v: any) => num(v, -300, 700))
+        && Array.isArray(s.b) && s.b.length === 6 && s.b.every((v: any) => num(v, -300, 700))
+        && num(s.rays, 2, 24);
+    case "petals":
+      return num(s.cx, -100, 500) && num(s.cy, -100, 500) && num(s.count, 2, 18) && num(s.len, 2, 220) && num(s.wide, 1, 160);
+    case "chain":
+      return Array.isArray(s.from) && s.from.length === 2 && s.from.every((v: any) => num(v, -200, 600))
+        && Array.isArray(s.to) && s.to.length === 2 && s.to.every((v: any) => num(v, -200, 600))
+        && num(s.segs, 2, 16);
     default:
       return false;
   }
@@ -220,6 +377,9 @@ export function validateArt(a: any): a is Art {
     && Array.isArray(g.stops) && g.stops.length >= 2
     && g.stops.every((st: any) => st && typeof st.c === "string" && HEX.test(st.c))) : [];
   const gradIds = new Set<string>(grads.map((g: any) => g.id));
+  for (const p of (Array.isArray(art.patterns) ? art.patterns : [])) {
+    if (p && typeof p.id === "string" && /^[A-Za-z0-9_-]{1,16}$/.test(p.id)) gradIds.add(`@${p.id}`);
+  }
 
   const counter = { n: 0 };
   for (const s of art.shapes) if (!validShapeShape(s, gradIds, 0, counter)) return false;
@@ -362,8 +522,16 @@ export function StudioArtView({
   const A = useMemo(() => normalizeArt(art) || art, [art]);
   // 漸層／濾鏡 id 要全域唯一（同一個場景可能同時掛兩三個 SVG）
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const procRef = useRef<Map<string, SVGElement>>(new Map());
+  const shapeById = useMemo(() => {
+    const m = new Map<string, ArtShape>();
+    const walk = (s: ArtShape) => { if (s.id) m.set(s.id, s); if (s.k === "g") s.children.forEach(walk); };
+    (A.shapes || []).forEach(walk);
+    return m;
+  }, [A]);
 
   const grads = A.grads || [];
+  const patterns = A.patterns || [];
   const resolveColor = (c?: string): string | undefined => {
     if (!c) return undefined;
     const m = c.match(URL_COLOR);
@@ -397,10 +565,164 @@ export function StudioArtView({
     };
   }, [art, A, play, reduced]);
 
+  const legacy = (A.version || 4) < 5;
+
+  // v5 motions：global（path，WAAPI offset-path）＋ local/secondary（單一 rAF loop）
+  useEffect(() => {
+    const svg = ref.current;
+    if (!svg) return;
+    const motions = A.motions || [];
+    if (!motions.length) return;
+    const reduce = reduced || (typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+    const waapi: Animation[] = [];
+    const touched: SVGElement[] = [];
+    if (play && !reduce) {
+      for (const m of motions) {
+        if (m.kind !== "path" || !m.target || !m.d) continue;
+        const el = svg.querySelector<SVGElement>(`[data-sid="${m.target}"]`);
+        if (!el) continue;
+        const dur = Math.max(500, Math.min(20000, m.dur ?? 6000));
+        const delay = Math.max(0, Math.min(6000, m.delay ?? 0));
+        const iter = m.iter === "once" ? 1 : Infinity;
+        try {
+          const opts = { duration: dur, delay, iterations: iter, easing: "ease-in-out", fill: m.iter === "once" ? "forwards" : "none" } as KeyframeAnimationOptions;
+          const canOffset = typeof CSS !== "undefined" && CSS.supports?.("offset-path", 'path("M0 0 L1 1")');
+          if (canOffset) {
+            el.style.offsetPath = `path("${m.d}")`;
+            el.style.offsetRotate = "0deg";
+            waapi.push(el.animate([{ offsetDistance: "0%" }, { offsetDistance: "100%" }], opts));
+          } else {
+            const pts = samplePath(m.d, 20);
+            const p0 = pts[0];
+            const kf = pts.map(p => ({ transform: `translate(${n2(p[0] - p0[0])}px, ${n2(p[1] - p0[1])}px)` }));
+            waapi.push(el.animate(kf, opts));
+          }
+          touched.push(el);
+        } catch { /* 不支援就維持靜止 */ }
+      }
+    }
+
+    const local = play && !reduce ? motions.filter(m => m.kind !== "path" && m.kind !== undefined) : [];
+    let raf = 0;
+    if (local.length) {
+      const t0 = performance.now();
+      const loops = local.some(m => m.kind !== "bloom");
+      const tick = () => {
+        const time = (performance.now() - t0) / 1000;
+        for (const m of local) {
+          const s = m.target ? shapeById.get(m.target) : undefined;
+          if (!s) continue;
+          const speed = Math.min(3, Math.max(0.1, m.speed ?? 1.2));
+          if (m.kind === "fin" && s.k === "fin") {
+            const el = svg.querySelector<SVGGElement>(`[data-pid="${m.target}"]`);
+            if (!el) continue;
+            const root = s.root as Pt;
+            const amp = Math.min(40, Math.max(0, m.amp ?? 10));
+            const lag = Math.min(1.2, Math.max(0, m.lag ?? 0.25));
+            const spread = Math.min(1, Math.max(0, m.spread ?? 0.6));
+            const sway: SwayFn = (p, u, t) => {
+              const dx = p[0] - root[0], dy = p[1] - root[1];
+              const L = Math.hypot(dx, dy) || 1;
+              const off = amp * Math.pow(u, 1.6) * Math.sin(2 * Math.PI * time * speed - lag * 2 * Math.PI * t * spread);
+              return [p[0] + (-dy / L) * off, p[1] + (dx / L) * off];
+            };
+            const g = finGeometry(s, sway);
+            el.querySelector('[data-role="lobe"]')?.setAttribute("d", g.lobe);
+            el.querySelectorAll('[data-role="ray"]').forEach((r, i) => g.rays[i] && r.setAttribute("d", g.rays[i].d));
+          } else if (m.kind === "chain" && s.k === "chain") {
+            const el = svg.querySelector<SVGGElement>(`[data-pid="${m.target}"]`);
+            if (!el) continue;
+            const amp = Math.min(40, Math.max(0, m.amp ?? 12));
+            const lag = Math.min(1.2, Math.max(0, m.lag ?? 0.15));
+            const segs = s.segs;
+            const g = chainGeometry(s, (i) => (i === 0 ? 0 : amp * Math.pow(i / segs, 1.4) * Math.sin(2 * Math.PI * (time * speed - i * lag))));
+            el.querySelector('[data-role="ribbon"]')?.setAttribute("d", g.d);
+          } else if (m.kind === "bloom" && s.k === "petals") {
+            const el = svg.querySelector<SVGGElement>(`[data-pid="${m.target}"]`);
+            if (!el) continue;
+            const ease = (p: number) => 1 - Math.pow(1 - p, 3);
+            el.querySelectorAll('[data-role="petal"]').forEach((p) => {
+              const i = Number(p.getAttribute("data-i")) || 0;
+              const layer = p.getAttribute("data-layer");
+              const start = (layer === "inner" ? 0.55 : 0) + i * 0.09 * (1 / Math.max(0.3, speed));
+              const prog = Math.max(0, Math.min(1, (time - start) / 0.9));
+              const e = ease(prog);
+              const sc = 0.2 + 0.8 * e;
+              const dr = (layer === "inner" ? -1 : 1) * (1 - e) * 18;
+              p.setAttribute("transform", `translate(${s.cx} ${s.cy}) rotate(${n2(dr)}) scale(${n2(sc)}) translate(${-s.cx} ${-s.cy})`);
+            });
+          } else if (m.kind === "breath") {
+            const el = svg.querySelector<SVGElement>(`[data-sid="${m.target}"]`);
+            if (!el) continue;
+            const ampX = Math.min(0.3, Math.max(0, m.ampX ?? 0.03));
+            const ampY = Math.min(0.3, Math.max(0, m.ampY ?? 0.04));
+            const rot = Math.min(8, Math.max(0, m.rot ?? 1));
+            const k = Math.sin(2 * Math.PI * time * speed);
+            el.style.transformBox = "fill-box";
+            el.style.transformOrigin = "center";
+            el.style.transform = `rotate(${n2(rot * k)}deg) scale(${n2(1 + ampX * k)} ${n2(1 + ampY * k)})`;
+          }
+        }
+        if (loops || time < 5) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    }
+
+    return () => {
+      cancelAnimationFrame(raf);
+      waapi.forEach(a => { try { a.cancel(); } catch {} });
+      for (const el of touched) { el.style.offsetPath = ""; el.style.offsetRotate = ""; }
+    };
+  }, [A, play, reduced, shapeById]);
+
   const renderShape = (s: ArtShape, key: React.Key): React.ReactNode => {
+    if (s.k === "fin") {
+      const g = finGeometry(s);
+      const rayStroke = s.stroke && s.stroke !== "none" ? resolveColor(s.stroke) : "#1b1b1b";
+      return (
+        <g key={key} data-proc="fin" data-pid={s.id} data-sid={s.id} opacity={s.op}
+          ref={(el) => { if (el && s.id) procRef.current.set(s.id, el); }}>
+          <path data-role="lobe" d={g.lobe} fill={resolveColor(s.fill) ?? "none"}
+            stroke={resolveColor(s.stroke) ?? "none"} strokeWidth={s.width ?? 1} strokeLinejoin="round" />
+          {g.rays.map((r, i) => (
+            <path key={i} data-role="ray" data-t={r.t} d={r.d} fill="none" stroke={rayStroke}
+              strokeWidth={r.w} strokeLinecap="round" opacity={0.55} />
+          ))}
+        </g>
+      );
+    }
+    if (s.k === "petals") {
+      const rot = s.rot ?? 0;
+      const fill = resolveColor(s.fill) ?? "none";
+      const stroke = resolveColor(s.stroke) ?? "none";
+      const ring = (count: number, l: number, w: number, startDeg: number, layer: "outer" | "inner") =>
+        Array.from({ length: count }, (_, i) => (
+          <path key={`${layer}-${i}`} data-role="petal" data-layer={layer} data-i={i}
+            d={petalPath(s.cx, s.cy, ((startDeg + (i * 360) / count) * Math.PI) / 180, l, w)}
+            fill={fill} stroke={stroke} strokeWidth={s.width ?? 1} opacity={s.op} />
+        ));
+      return (
+        <g key={key} data-proc="petals" data-pid={s.id} data-sid={s.id}>
+          {s.inner?.count ? ring(Math.max(2, Math.min(16, s.inner.count)), s.len * (s.inner.scale ?? 0.6), s.wide * (s.inner.scale ?? 0.6), rot + 180 / Math.max(2, s.inner.count), "inner") : null}
+          {ring(s.count, s.len, s.wide, rot, "outer")}
+        </g>
+      );
+    }
+    if (s.k === "chain") {
+      const g = chainGeometry(s);
+      return (
+        <g key={key} data-proc="chain" data-pid={s.id} data-sid={s.id} opacity={s.op}
+          ref={(el) => { if (el && s.id) procRef.current.set(s.id, el); }}>
+          <path data-role="ribbon" d={g.d}
+            fill={s.fill && s.fill !== "none" ? resolveColor(s.fill) : (resolveColor(s.stroke) ?? "none")}
+            stroke={resolveColor(s.stroke) ?? "none"} strokeWidth={s.width ? Math.max(0.4, s.width * 0.25) : 0} strokeLinejoin="round" />
+        </g>
+      );
+    }
     if (s.k === "g") {
       const kids = s.children.map((c, i) => renderShape(c, i));
       const a = s.anim;
+      const clipStyle = (s as any).clip ? { clipPath: `url(#${uid}-clip-${(s as any).clip})` } : undefined;
       if (s.xf && a) {
         // xf 與 anim 都用 CSS transform，會互相蓋掉 → 外層放位移、內層跑動畫
         return (
@@ -412,7 +734,7 @@ export function StudioArtView({
       return (
         <g
           key={key}
-          style={s.xf ? xfStyle(s.xf) : a ? originOf(a) : undefined}
+          style={s.xf ? { ...xfStyle(s.xf), ...clipStyle } : clipStyle ? { ...(a ? originOf(a) : {}), ...clipStyle } : a ? originOf(a) : undefined}
           opacity={s.op}
           data-sid={s.id}
           {...(a ? animAttrs(a) : {})}
@@ -461,7 +783,7 @@ export function StudioArtView({
     <svg
       ref={ref}
       className={className}
-      viewBox="0 0 160 100"
+      viewBox="0 0 320 200"
       role="img"
       aria-label={label || A.title}
       preserveAspectRatio="xMidYMid meet"
@@ -501,6 +823,19 @@ export function StudioArtView({
             </linearGradient>
           )
         ))}
+        {Array.from(shapeById.values()).filter(sh => sh.k === "path" || sh.k === "circle" || sh.k === "ellipse" || sh.k === "rect").map(sh => (
+          <clipPath key={`clip-${sh.id}`} id={`${uid}-clip-${sh.id}`}>
+            {sh.k === "path" ? <path d={sh.d} />
+              : sh.k === "circle" ? <circle cx={sh.cx} cy={sh.cy} r={sh.r} />
+                : sh.k === "ellipse" ? <ellipse cx={sh.cx} cy={sh.cy} rx={sh.rx} ry={sh.ry} />
+                  : sh.k === "rect" ? <rect x={sh.x} y={sh.y} width={sh.w} height={sh.h} rx={sh.rx ?? 0} /> : null}
+          </clipPath>
+        ))}
+        {patterns.map(p => (
+          <pattern key={p.id} id={`${uid}-pat_${p.id}`} width={p.w} height={p.h} patternUnits="userSpaceOnUse">
+            <path d={p.d} fill="none" stroke={p.stroke || "#000"} strokeWidth={p.width ?? 1} opacity={p.op ?? 1} />
+          </pattern>
+        ))}
         <filter id={`${uid}-glow`} x="-60%" y="-60%" width="220%" height="220%">
           <feGaussianBlur stdDeviation="1.8" result="b" />
           <feMerge>
@@ -510,7 +845,9 @@ export function StudioArtView({
           </feMerge>
         </filter>
       </defs>
-      {A.shapes.map((s, i) => renderShape(s, i))}
+      {legacy
+        ? <g transform="scale(2)">{A.shapes.map((s, i) => renderShape(s, i))}</g>
+        : A.shapes.map((s, i) => renderShape(s, i))}
     </svg>
   );
 }

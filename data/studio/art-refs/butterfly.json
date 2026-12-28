@@ -1,0 +1,14 @@
+{
+  "name": "藍紋鳳蝶",
+  "subject": "butterfly",
+  "keywords": ["蝴蝶", "鳳蝶", "蛾", "butterfly", "moth", "翅膀", "翅"],
+  "techniques": [
+    "cubic wing outline：前翅後緣帶波峰、後翅帶尾突，不要用兩個橢圓",
+    "翅脈 pattern：沿翅身放射的細線 pattern（或細 path），限制在翼輪廓內",
+    "body segments：頭、胸、腹三節相疊，觸角兩根由頭部長出",
+    "wing spots：翅緣白色斑點用 circle 排成弧線",
+    "flap around wing root：翅根在胸部，翅尖擺動；左右翅鏡像相位相反"
+  ],
+  "reusable": ["chain", "petals"],
+  "review": "剪影可辨識（左右對稱雙翅、觸角、細長腹）"
+}

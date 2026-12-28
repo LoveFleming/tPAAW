@@ -1,0 +1,14 @@
+{
+  "name": "秋風楓葉",
+  "subject": "maple",
+  "keywords": ["楓葉", "楓", "葉子", "maple", "leaf", "落葉", "飄落"],
+  "techniques": [
+    "掌狀五裂：每一裂是一條貝茲尖瓣，從中心放射",
+    "葉脈：細線由葉柄分叉到各裂尖（可用 pattern 或 path）",
+    "葉柄：短 chain 接在中心下緣",
+    "三色漸層：紅→橘→黃 linear，邊緣深色描邊",
+    "落葉 motion：global path S 形下墜 + breath 微旋轉"
+  ],
+  "reusable": ["chain", "petals"],
+  "review": "剪影可辨識（掌狀裂葉）、不要像星星或水滴"
+}

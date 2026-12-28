@@ -1,0 +1,15 @@
+{
+  "name": "朱砂游金",
+  "subject": "goldfish",
+  "keywords": ["金魚", "錦鯉", "鯉", "魚", "koi", "fish", "金魚鉢", "游"],
+  "techniques": [
+    "cubic body outline：一條完整三次貝茲外輪廓（嘴→背→尾柄→腹→回嘴），不是圓形硬拼",
+    "radial gradient body：身體用兩點 radial 漸層做出腹面受光、背部沉色",
+    "pattern scales clipped to body：魚鱗 pattern（小弧線重複單元）只鋪在身體 path 上、以 clip 限制在輪廓內",
+    "fin lobes share root + interpolated rays：尾鰭雙葉共用尾柄一個 root，兩條貝茲控制點往上下張開，rays 在兩葉間插值、末端內縮",
+    "sine with phase lag on tail：鰭每條鰭條相位錯開 0.2–0.4 週期，根部不動、末端擺幅最大",
+    "outer group translate+rotate for swim：整件作品掛在外層 group，用 path motion 沿 S 曲線游動並微微旋轉"
+  ],
+  "reusable": ["fin", "petals", "chain"],
+  "review": "剪影可辨識（嘴在最前、雙葉尾鰭同根、橫長身體），靜止時看得出是魚"
+}
