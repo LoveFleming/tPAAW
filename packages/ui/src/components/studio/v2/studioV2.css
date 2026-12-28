@@ -379,10 +379,11 @@
 .sv2-hot {
   position: absolute;
   z-index: 11;
-  right: 0;
-  top: 18%;
-  width: 15%;
-  height: 56%;
+  /* v2.2：熱區由場景提供（--hot-*），沒給就落回右側預設區 */
+  left: var(--hot-x, 85%);
+  top: var(--hot-y, 18%);
+  width: var(--hot-w, 15%);
+  height: var(--hot-h, 56%);
   border: 0;
   border-radius: 26px;
   background: transparent;

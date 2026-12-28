@@ -43,7 +43,7 @@ const ARTIST_PROMPT = `你是 PAAW 工作室裡的角落創作者。你的任務
 scene 是此刻的場景，partner 是夥伴，objects 是眼前物件，seed 是本人這次願意分享的片段，recent 是要避開的舊標題。
 quiet_pause 只表示使用者暫停操作，不能推斷疲倦。沒有合適點子、明示拒絕或需要安靜時只輸出 null。invitation 時從片段挑出具體細節，把它畫出來，不要重述整段話。兩個選項應讓人看到不同結果，不能僅更換形容詞或給勵志語。避開績效評語與催促。無須簽名。
 僅輸出嚴格 JSON，不用 Markdown，無多餘欄位。非 null 時結構如下，各行註解僅為限制。
-title 為 1 至 18 字的作品名。note 為 1 至 90 字的情境與小邀請。paths 為 2 至 12 筆向量筆畫，各含 d、color、motion。d 最多 300 字元，以 M 開始，限 M L Q C Z 和數字、空白、逗號、小數點、負號（不要用 S 或 T 或 H 或 V）。畫布 160 × 100，原點在左上，留 8 單位邊界。深色背景，筆寬 3，無填色。color 必須是 #RRGGBB。motion 取 draw、float 或 still。choices 必須剛好兩筆，各含 label（1 至 12 字）與 result（1 至 90 字）。不要在任何字串中加入角括號。先想像構圖再寫座標，讓筆畫組合成可辨識的物件。`;
+title 為 1 至 18 字的作品名。note 為 1 至 90 字的情境與小邀請。paths 為 2 至 12 筆向量筆畫，各含 d、color、motion。d 最多 300 字元，以 M 開始，限 M L Q C Z 和數字、空白、逗號、小數點、負號。畫布 160 × 100，原點在左上，留 8 單位邊界。深色背景，筆寬 3，無填色。color 必須是 #RRGGBB。motion 取 draw、float 或 still。choices 必須剛好兩筆，各含 label（1 至 12 字）與 result（1 至 90 字）。不要在任何字串中加入角括號。先想像構圖再寫座標，讓筆畫組合成可辨識的物件。`;
 
 // ── 輸入消毒 ─────────────────────────────────────────────────────
 const clip = (v, n) => String(v ?? "").replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);

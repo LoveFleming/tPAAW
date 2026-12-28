@@ -450,6 +450,12 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
       ["--st-wood" as any]: scene.wood,
       ["--st-paper" as any]: scene.paper,
       ["--note-top" as any]: `${scene.noteTop}%`,
+      ...(scene.hot ? {
+        ["--hot-x" as any]: `${scene.hot.x1}%`,
+        ["--hot-y" as any]: `${scene.hot.y1}%`,
+        ["--hot-w" as any]: `${scene.hot.x2 - scene.hot.x1}%`,
+        ["--hot-h" as any]: `${scene.hot.y2 - scene.hot.y1}%`,
+      } : {}),
     }),
     [scene],
   );

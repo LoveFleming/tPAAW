@@ -35,14 +35,18 @@ export interface StudioScene {
   crewId: string;
   /** 角落 AI 創作時可用的眼前物件（2026-12-28 v2.1；只送名稱，不送照片或私人內容） */
   objects: string;
+  /** 人物熱區（相對畫面 %，v2.2）：依圖上實際 rendered rect 給，沒給就用右側預設區 */
+  hot?: { x1: number; x2: number; y1: number; y2: number };
 }
 
 export const STUDIO_SCENES: StudioScene[] = [
   {
+    // 2026-12-28 v2.2：換新人物（Rainy）、無火箭的空桌全景；熱區照圖上實際 rect
     id: "forest", name: "日式山林", blurb: "霧面松綠 · 淺木", image: forestImg,
-    accent: "#26563e", wood: "#263e34", paper: "#eef3e8", noteTop: 14,
-    partnerId: "priya", partnerName: "Priya", crewId: "coding.developer",
-    objects: "山霧、火箭、蕨葉",
+    accent: "#26563e", wood: "#263e34", paper: "#eef3e8", noteTop: 49,
+    partnerId: "rainy", partnerName: "Rainy", crewId: "coding.developer",
+    objects: "山霧、蕨葉、木窗、桌燈、山景杯",
+    hot: { x1: 80, x2: 97, y1: 41, y2: 81 },
   },
   {
     id: "tea", name: "茶道", blurb: "暖紙墨綠 · 竹葉", image: teaImg,
