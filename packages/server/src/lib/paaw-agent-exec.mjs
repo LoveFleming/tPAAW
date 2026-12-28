@@ -13,6 +13,7 @@ import { shellExec, IS_WIN, IS_WIN as IS_WIN_SHARED } from "./shell-exec.mjs";
 import { resolve, join, dirname, relative } from "path";
 import { getDependencyContext, getAffectedTests } from "./dependency-context.mjs";
 import { runTaskRetrofit } from "./task-retrofit.mjs";
+import { loadWorkspaceMounts } from "./workspace-mounts.mjs";
 import { fileURLToPath } from "url";
 import { readFileSync as _readSync, existsSync as _exSync } from "fs";
 import { join as _pathJoin, dirname as _pathDirname, basename as _pathBasename, extname as _pathExtname } from "path";
@@ -462,20 +463,10 @@ async function executeTool(call, cwd, rootDir, onEvent, agentId, featureBoundary
   };
 
   // Load workspace directories (read + write allowed)
-  const workspaceDirs = [];
-  try {
-    const wsPath = resolve(rootDir, "data/workspaces.json");
-    if (existsSync(wsPath)) {
-      const ws = JSON.parse(readSync(wsPath, "utf-8"));
-      // ⚠️ 2026-10-13：只採「本機真的存在」的目錄。workspaces.json 曾被版控帶到別台機器
-      // （Mac 絕對路徑 /Users/... 在公司 Linux 不存在）→ 否則 reference_read/path 檢查會鬼打牆。
-      if (Array.isArray(ws.directories)) {
-        workspaceDirs.push(...ws.directories.filter((d) => {
-          try { return typeof d === "string" && existsSync(d); } catch { return false; }
-        }));
-      }
-    }
-  } catch {}
+  // 2026-12-28（Fleming 回報）：本 RU 的 <rootDir>/data/workspaces.json 與 PAAW 全域
+  // data/workspaces.json「合併」讀取 — 側邊欄選單寫的是全域那份，以前這裡只讀本 RU 那份
+  // → 新加的掛載 agent 看不到。只留本機真的存在的目錄（版控帶來的他機絕對路徑要濾掉）。
+  const workspaceDirs = loadWorkspaceMounts(rootDir);
 
   // Security: check path is within allowed dirs
   // Read:  cwd + rootDir + workspaceDirs + knowledge
@@ -588,15 +579,8 @@ async function executeTool(call, cwd, rootDir, onEvent, agentId, featureBoundary
         if (args.source === "knowledge") {
           configuredDirs = [resolve(paawRoot, "data/knowledge")];
         } else {
-          // 2026-10-24（Fleming RU 隔離模型）：workspace 來源 = per-project workspaces.json
-          // （RU 自己宣告的 📁 File Mounts）優先；沒有才 fallback PAAW 全域那份
-          // （rootDir = PAAW root 時兩者同檔，行為不變）
-          try {
-            const projWsPath = resolve(rootDir, "data/workspaces.json");
-            const wsPath = existsSync(projWsPath) ? projWsPath : resolve(paawRoot, "data/workspaces.json");
-            const ws = JSON.parse(readSync(wsPath, "utf-8"));
-            configuredDirs = Array.isArray(ws.directories) ? ws.directories : [];
-          } catch { configuredDirs = []; }
+          // 2026-12-28（Fleming 回報）：本 RU ＋ PAAW 全域掛載合併（以前本 RU 有那份就不看全域）
+          configuredDirs = loadWorkspaceMounts(rootDir);
         }
         // 🔴 2026-11-03 Fleming bug 回報修復：原本 find(...) 只取第一個存在的目錄 → 多掛載時
         // AI 只讀得到第一個 File Mount。改成 refBases 全部載入；path 可帶 <掛載目錄名>/ 前綴指定，

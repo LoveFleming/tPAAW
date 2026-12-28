@@ -20,6 +20,7 @@
 
 import { readFile, writeFile, readdir, stat, mkdir, rm } from "fs/promises";
 import { cleanupProjectTempFiles } from "./temp-janitor.mjs";
+import { loadWorkspaceMounts } from "./workspace-mounts.mjs";
 import { existsSync, readFileSync as readSync, mkdirSync, appendFileSync, writeFileSync as writeSync, readdirSync, statSync } from "fs";
 import { getModuleCrew } from "./module-registry.mjs";
 import { loadFeatureData, matchFeaturesForFiles, buildContextBoundary } from "./feature-boundary.mjs";
@@ -795,11 +796,11 @@ function buildSystemPrompt({ cwd, skillMd, customPrompt, params, paawContext }) 
       refPaths.push(`📖 Knowledge (data/knowledge/) - 使用 reference_read(action="list|read|search", source="knowledge") 存取(唯讀)`);
     }
 
-    // 2. Workspace: external dirs from workspaces.json (just the paths)
+    // 2. Workspace: external dirs from this RU's 📁 File Mounts merged with PAAW global mounts
     try {
-      const ws = JSON.parse(readSync(resolve(PAAW_R, "data/workspaces.json"), "utf-8"));
-      if (ws.directories?.length) {
-        refPaths.push(`📂 Workspace 目錄(使用 reference_read(action="list|read|search", source="workspace", path="...") 存取):\n${ws.directories.map(d => "  - " + d).join("\n")}`);
+      const wsDirs = loadWorkspaceMounts(cwd);
+      if (wsDirs.length) {
+        refPaths.push(`📂 Workspace 目錄(使用 reference_read(action="list|read|search", source="workspace", path="...") 存取):\n${wsDirs.map(d => "  - " + d).join("\n")}`);
       }
     } catch {}
 

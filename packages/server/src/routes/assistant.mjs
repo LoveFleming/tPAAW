@@ -319,7 +319,7 @@ export default async function assistantRoute(req, res) {
       for (const [k, v] of Object.entries(config.providers)) {
         safe.providers[k] = { ...v, apiKey: v.apiKey ? v.apiKey.slice(0, 8) + "..." : "" };
       }
-      res.writeHead(200, { "Content-Type": "application/json" });
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       res.end(JSON.stringify(safe));
     } catch {
       res.writeHead(200, { "Content-Type": "application/json" });

@@ -34,31 +34,50 @@ let providersCache: ProviderInfo[] = [];
 let activeProviderCache = "";
 let defaultModelCache = "";
 let prefLoaded = false;
+let inflightPrefs: Promise<void> | null = null;
 
-async function ensurePrefsLoaded() {
+// 2026-12-28（Fleming 回報：provider 新增 model 後 coding app 的 ModelSelector 選不到）
+// module cache 清掉不夠 — 已 mount 的 selector 各自把 providers 存進 local state（useEffect 只跑一次）
+// → 永遠看不到新 model。加一個訂閱清單，invalidate 時通知所有還活著的 selector 重載。
+const providersListeners = new Set<() => void>();
+function subscribeProviders(fn: () => void): () => void {
+  providersListeners.add(fn);
+  return () => { providersListeners.delete(fn); };
+}
+
+async function ensurePrefsLoaded(force = false) {
+  // force=true：忽略 prefLoaded / in-flight，硬重抓（給「卡在載入中」自我修復用）
+  if (force) { prefLoaded = false; inflightPrefs = null; }
   if (prefLoaded) return;
-  prefLoaded = true;
-  try {
-    const [prefRes, modelsRes] = await Promise.all([
-      fetch(`${API_BASE}/api/user/preferences`).then(r => r.ok ? r.json() : {}),
-      fetch(`${API_BASE}/api/models`).then(r => r.ok ? r.json() : {}),
-    ]);
-    Object.assign(prefCache, prefRes);
-    const data = modelsRes as any;
-    if (data.providers) {
-      // New format: { providers: [...], activeProviderId, defaultModel }
-      providersCache = data.providers;
-      activeProviderCache = data.activeProviderId || "";
-      defaultModelCache = data.defaultModel || "";
-    } else if (data.models) {
-      // Old format: { models: [...], current } — wrap into single provider
-      providersCache = [{ id: activeProviderCache || "active", name: "Default", models: data.models }];
-      defaultModelCache = data.current || "";
-    }
-  } catch {}
-  // ⚠️ 失敗不留髒 cache：沒載到 providers 就允許下次重試
-  //（2026-08-30 bug：頁面載入瞬間 fetch 失敗 → providers 永遠空 → 全部 ModelSelector 消失到重新整理）
-  if (providersCache.length === 0) prefLoaded = false;
+  // 2026-12-28：同時多個 ModelSelector 掛載時，第一個設 prefLoaded=true、fetch 還沒回來，
+  // 第二個就「立即返回但 cache 是空的」→ 顯示「載入中」且不重試。改成共用同一個 in-flight promise。
+  if (inflightPrefs) return inflightPrefs;
+  inflightPrefs = (async () => {
+    prefLoaded = true;
+    try {
+      const [prefRes, modelsRes] = await Promise.all([
+        fetch(`${API_BASE}/api/user/preferences`).then(r => r.ok ? r.json() : {}),
+        fetch(`${API_BASE}/api/models`, { cache: "no-store" }).then(r => r.ok ? r.json() : {}),
+      ]);
+      Object.assign(prefCache, prefRes);
+      const data = modelsRes as any;
+      if (data.providers) {
+        // New format: { providers: [...], activeProviderId, defaultModel }
+        providersCache = data.providers;
+        activeProviderCache = data.activeProviderId || "";
+        defaultModelCache = data.defaultModel || "";
+      } else if (data.models) {
+        // Old format: { models: [...], current } — wrap into single provider
+        providersCache = [{ id: activeProviderCache || "active", name: "Default", models: data.models }];
+        defaultModelCache = data.current || "";
+      }
+    } catch {}
+    // ⚠️ 失敗不留髒 cache：沒載到 providers 就允許下次重試
+    //（2026-08-30 bug：頁面載入瞬間 fetch 失敗 → providers 永遠空 → 全部 ModelSelector 消失到重新整理）
+    if (providersCache.length === 0) prefLoaded = false;
+    inflightPrefs = null;
+  })();
+  return inflightPrefs;
 }
 
 /** 2026-09-12 Fleming：設定頁新增 model 儲存後，既有 ModelSelector 要「選得到」新 model。
@@ -66,9 +85,14 @@ async function ensurePrefsLoaded() {
  *  下一次任何 dropdown 打開就重抓 /api/models（line 232 的 onClick 會 ensurePrefsLoaded）。 */
 export function invalidateModelSelectorCache() {
   prefLoaded = false;
+  inflightPrefs = null;
   providersCache = [];
   activeProviderCache = "";
   defaultModelCache = "";
+  // 通知所有已 mount 的 ModelSelector 立即重抓 /api/models
+  for (const fn of Array.from(providersListeners)) {
+    try { fn(); } catch { /* 個別 selector 失敗不影響其他 */ }
+  }
 }
 
 export async function getModelForFeature(feature: string): Promise<string> {
@@ -173,14 +197,15 @@ export default function ModelSelector({ feature, value, onChange, className, sty
 
   useEffect(() => {
     let cancelled = false;
-    const load = async () => {
-      await ensurePrefsLoaded();
+    const load = async (force = false) => {
+      await ensurePrefsLoaded(force);
       if (cancelled) return;
       const loaded = providersCache.length > 0 ? providersCache : [];
       setProviders(loaded);
       if (loaded.length === 0) {
-        // server 可能正在重啟 — 3 秒後重試（原 bug：失敗一次 selector 就永久消失）
-        setTimeout(load, 3000);
+        // server 可能正在重啟 — 3 秒後重試（原 bug：失敗一次 selector 就永久消失）。
+        // 2026-12-28：force 重抓 — 避免 prefLoaded=true 但 cache 空 → ensurePrefsLoaded 直接返回 → 永久卡「載入中」
+        setTimeout(() => load(true), 3000);
         return;
       }
       // Validate and resolve model using freshly loaded providers
@@ -201,6 +226,20 @@ export default function ModelSelector({ feature, value, onChange, className, sty
     };
     load();
     return () => { cancelled = true; };
+  }, []);
+
+  // 2026-12-28：設定頁新增 model 儲存後（invalidateModelSelectorCache）通知這裡立即重抓 →
+  // 不用重整頁面，coding app 的下拉馬上選得到新 model
+  useEffect(() => {
+    let cancelled = false;
+    const reload = async () => {
+      await ensurePrefsLoaded(true);
+      if (cancelled) return;
+      setProviders(providersCache.length > 0 ? providersCache : []);
+      if (providersCache.length === 0) setTimeout(reload, 3000); // 還空 → 3 秒後再試
+    };
+    const unsub = subscribeProviders(reload);
+    return () => { cancelled = true; unsub(); };
   }, []);
 
   // Close on outside click + auto-detect dropdown direction
@@ -254,7 +293,16 @@ export default function ModelSelector({ feature, value, onChange, className, sty
     <div ref={ref} className="relative" style={style}>
       <button
         type="button"
-        onClick={() => setOpen(!open)}
+        onClick={async () => {
+          // 2026-12-28（Fleming 回報：provider 設定新增 model 後，coding app 的 model selector 選不到）：
+          // 每次「打開下拉」都向 /api/models 重抓一次（no-store）→ 剛新增的 model 一定在清單裡。
+          const next = !open;
+          setOpen(next);
+          if (next) {
+            await ensurePrefsLoaded(true);
+            if (providersCache.length > 0) setProviders(providersCache);
+          }
+        }}
         className={className ? `${className} flex items-center justify-between gap-1` : "text-[11px] px-2 py-1 rounded-lg border transition-colors hover:bg-stone-50 flex items-center justify-between gap-1"}
         style={!className ? { borderColor: themeInfo.accentBorder || "#d6d3d1", color: "#78716c" } : undefined}
       >

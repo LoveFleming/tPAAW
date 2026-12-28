@@ -239,7 +239,9 @@ export default async function crewRoute(req, res) {
           vision: typeof m === "object" ? m.vision === true : false, // 👁 vision-capable（2026-08-30）
         })),
       }));
-      res.writeHead(200, { "Content-Type": "application/json" });
+      // 2026-12-28（Fleming 回報：設定新增 model 後 coding app 選不到）：model 清單必須永遠是新鮮的 —
+      // 沒給 cache 標頭時瀏覽器可能用記憶體快取回舊清單 → 硬加 no-store。
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       res.end(JSON.stringify({ providers, activeProviderId, current: providerConfig.defaultModel, defaultModel: providerConfig.defaultModel, visionModel: providerConfig.visionModel || null, paawRoot: PAAW_ROOT }));
     } catch (err) {
       res.writeHead(200, { "Content-Type": "application/json" });

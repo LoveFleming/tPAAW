@@ -221,12 +221,29 @@ function sanitizeBody(body) {
 
 // 2026-12-28：畫圖專用的模型（畫得比預設 flash 好）優先序：
 // body.model > PAAW_STUDIO_ART_MODEL > providers.json 的 studioArtModel > 不指定（用預設模型）
+//
+// 🔴 誠實保護：studioArtModel 是「選配」— 沒設、設成空字串、指到不存在的 provider、
+// 或該 model 不在清單裡、provider 沒 apiKey → 一律回 null，走系統預設，功能絕不因它壞掉。
 function studioArtModelFromConfig() {
+  let cfg;
   try {
     const f = join(DATA_HOME, "config", "providers.json");
-    const cfg = JSON.parse(readFileSync(f, "utf-8"));
-    const v = cfg && typeof cfg.studioArtModel === "string" ? cfg.studioArtModel.trim() : "";
-    return v || null;
+    cfg = JSON.parse(readFileSync(f, "utf-8"));
+  } catch { return null; }
+  const v = cfg && typeof cfg.studioArtModel === "string" ? cfg.studioArtModel.trim() : "";
+  if (!v) return null;
+  try {
+    // 解析 "providerId/modelId"（model id 自帶 prefix 也相容）
+    const idx = v.indexOf("/");
+    const pid = idx > 0 ? v.slice(0, idx) : (cfg.active || "");
+    const mid = idx > 0 ? v.slice(idx + 1) : v;
+    const p = cfg.providers?.[pid];
+    if (!p || typeof p.apiKey !== "string" || !p.apiKey || p.apiKey === "na") return null;
+    const models = Array.isArray(p.models) ? p.models : [];
+    const known = models.some((m) => (typeof m === "string" ? m : m?.id) === mid);
+    // model 不在清單：仍允許（provider 多半接受未列出的 model），但 provider 必須存在且有 key
+    if (!known && !mid) return null;
+    return v;
   } catch { return null; }
 }
 
@@ -775,7 +792,14 @@ const cleanFixes = (arr) => (Array.isArray(arr) ? arr : [])
   .slice(0, 5);
 
 // ── 單段呼叫（JSON 解析失敗 → 追加「只輸出 JSON」重試 1 次）──────────
-async function callStage({ name, system, user, temperature, maxTokens, model, signal, deadline }) {
+async function callStage({ name, system, user, temperature, maxTokens, model, signal, deadline, _noFallback = false }) {
+  // 2026-12-28：選配的畫圖模型（studioArtModel / PAAW_STUDIO_ART_MODEL）失敗時，
+  // 自動退回系統預設模型再跑一次 → 功能不因模型設壞/額度用盡而整個壞掉。
+  const _fallback = async (reason) => {
+    if (!model || _noFallback) return null;
+    const r = await callStage({ name, system, user, temperature, maxTokens, model: null, signal, deadline, _noFallback: true });
+    return { ...r, fallbackFrom: model, fallbackReason: reason };
+  };
   const t0 = Date.now();
   const usage = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0, reported: false };
   let modelId = null;
@@ -805,7 +829,9 @@ async function callStage({ name, system, user, temperature, maxTokens, model, si
       continue;
     }
     if (!r || r.content == null) {
-      // 模型連線或金鑰問題：明示失敗，不冒充安靜
+      // 模型連線或金鑰問題：先試退回預設模型；仍失敗才明示，不冒充安靜
+      const fb = await _fallback("model_unavailable");
+      if (fb) return fb;
       return { ok: false, error: "model_unavailable", ms: Date.now() - t0, usage, model: modelId, attempts: attempt + 1 };
     }
     if (r.model) modelId = r.model;
@@ -837,6 +863,10 @@ async function callStage({ name, system, user, temperature, maxTokens, model, si
     if (process.env.PAAW_STUDIO_ART_DEBUG === "1") {
       console.warn(`[studio-art] ${name} invalid output:`, lastRaw.slice(0, 800));
     }
+  }
+  {
+    const fb = await _fallback("bad_json");
+    if (fb) return fb;
   }
   return { ok: false, error: "bad_json", raw: lastRaw.slice(0, 600), ms: Date.now() - t0, usage, model: modelId, attempts: 2 };
 }

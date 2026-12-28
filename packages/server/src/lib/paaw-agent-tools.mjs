@@ -908,7 +908,7 @@ const PAAW_TOOLS = [
     type: "function",
     function: {
       name: "reference_read",
-      description: "Browse and read reference files from knowledge/ and project workspace directories (read-only). Use this to find existing code examples, architecture docs, templates, and reference materials. knowledge = data/knowledge/ (shared docs), workspace = directories declared in this project's 📁 File Mounts (data/workspaces.json; falls back to PAAW global mounts). Multi-mount supported: workspace list shows all mounts by directory name; read/list/search with '<mount-name>/' prefix targets a specific mount; without prefix, each mount is tried in order. Cross-RU reference = declare it in File Mounts first.",
+      description: "Browse and read reference files from knowledge/ and project workspace directories (read-only). Use this to find existing code examples, architecture docs, templates, and reference materials. knowledge = data/knowledge/ (shared docs), workspace = directories declared in this RU's 📁 File Mounts (this RU's data/workspaces.json merged with PAAW global data/workspaces.json, existing dirs only). Multi-mount supported: workspace list shows all mounts by directory name; read/list/search with '<mount-name>/' prefix targets a specific mount; without prefix, each mount is tried in order. Cross-RU reference = declare it in File Mounts first.",
       parameters: {
         type: "object",
         properties: {

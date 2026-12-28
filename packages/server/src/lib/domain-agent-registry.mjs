@@ -19,6 +19,7 @@ import { dirname } from "path";
 import { SECURITY_RULES } from "./security-rules.mjs";
 import { A2A_PROTOCOL_VERSION } from "./a2a-constants.mjs";
 import { DATA_HOME } from "../data-home.mjs";
+import { loadWorkspaceMounts } from "./workspace-mounts.mjs";
 import { getModuleCrew } from "./module-registry.mjs"; // 2026-10-13：動態 module agent 判定（見 getAgent）
 
 const __filename = fileURLToPath(import.meta.url);
@@ -530,11 +531,10 @@ export async function buildSystemPrompt(agentId, opts = {}) {
       refPaths.push(`📖 Knowledge (data/knowledge/) — 使用 reference_read(action="list|read|search", source="knowledge") 存取（唯讀）`);
     }
 
-    // Workspace: external dirs from workspaces.json (just the paths, don't expand contents)
+    // Workspace: external dirs from this RU's 📁 File Mounts merged with PAAW global mounts
     try {
-      const ws = JSON.parse(readSync(resolve(DATA_HOME, "workspaces.json"), "utf-8"));
-      // 2026-10-13：只列本機存在的目錄（防版控帶來的他機絕對路徑）
-      const wsDirs = (ws.directories || []).filter((d) => { try { return d && existsSync(d); } catch { return false; } });
+      // 2026-12-28（Fleming）：本 RU ＋ PAAW 全域合併（以前只看全域 → 側邊欄加的目錄 RU agent 看不到）
+      const wsDirs = loadWorkspaceMounts(projDir);
       if (wsDirs.length) {
         refPaths.push(`📂 Workspace 目錄（使用 reference_read(action="list|read|search", source="workspace", path="...") 存取）：\n${wsDirs.map(d => "  - " + d).join("\n")}`);
       }
