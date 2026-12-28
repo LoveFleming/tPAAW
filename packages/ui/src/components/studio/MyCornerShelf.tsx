@@ -111,6 +111,11 @@ export default function MyCornerShelf({ accent = "#385844" }: Props) {
     const spot = findFreeSpot(items, defaultW, shelfLayerCount(items));
     saveItem({ kind: "decor", decorId, x: spot.x, w: spot.w, layer: spot.layer });
     setPickerOpen(false);
+    // 2026-12-28：架上層數變多時新擺飾會落到畫面外 → 自動捲到那一層
+    requestAnimationFrame(() => {
+      const row = rackRef.current?.querySelectorAll(".studio-row")[spot.layer];
+      row?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
   }, [items, saveItem]);
 
   // ── 拖曳（pointer events：滑鼠／觸控／手寫筆共用）──

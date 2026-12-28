@@ -18,6 +18,8 @@ import mugImg from "../../assets/studio/mug.webp";
 import pothosImg from "../../assets/studio/pothos.webp";
 import teaImg from "../../assets/studio/tea.webp";
 import rocketImg from "../../assets/studio/rocket.svg";
+import changImg from "../../assets/studio/chang_autobiography.webp";
+import lobsterImg from "../../assets/studio/openclaw_lobster.webp";
 
 export interface PartnerDef {
   /** agents.json 的示範鍵（非分頁順序） */
@@ -83,11 +85,13 @@ export interface DecorDef {
   defaultW: number;
 }
 
-/** 九件可選擺飾（火箭需禮物取得，不在三欄選單內） */
+/** 可選擺飾（火箭需禮物取得，不在三欄選單內） */
 export const DECOR_CATALOG: DecorDef[] = [
   { id: "crown", nameKey: "studio.decor.crown", src: crownImg, defaultW: 27 },
   { id: "bonsai", nameKey: "studio.decor.bonsai", src: bonsaiImg, defaultW: 39 },
   { id: "books", nameKey: "studio.decor.books", src: booksImg, defaultW: 30 },
+  { id: "chang", nameKey: "studio.decor.chang", src: changImg, defaultW: 30 },
+  { id: "lobster", nameKey: "studio.decor.lobster", src: lobsterImg, defaultW: 27 },
   { id: "tea", nameKey: "studio.decor.tea", src: teaImg, defaultW: 48 },
   { id: "cat", nameKey: "studio.decor.cat", src: catImg, defaultW: 30 },
   { id: "frame", nameKey: "studio.decor.frame", src: mountainImg, defaultW: 49 },
