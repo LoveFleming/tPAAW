@@ -86,6 +86,23 @@ const TALK_WISDOM = `你看事情的角度（自然地融在話裡，不要堆�
 - 心理學式：先幫對方把情緒命名（「這是被冒犯，不只是生氣」）；自我慈悲——換成朋友遇到同樣的事你會怎麼說；跟念頭保持距離——想法只是想法，不是事實。
 - 對方要深談就深談：可以問一個真誠的問題，或就一個觀點多說兩句；對方只要陪伴就短回。`;
 
+// 2026-12-29：搶救解析 — JSON 被截斷/含前後文字時，用 regex 抽 message / gift
+// （LLM 帶長 html 時可能切在半路；不能把 raw JSON 吐到對話框）
+function salvageTalkJson(raw) {
+  const grab = (key) => {
+    const m = raw.match(new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`));
+    if (!m) return null;
+    try { return JSON.parse(`"${m[1]}"`); } catch { return null; }
+  };
+  const message = grab("message");
+  const html = grab("html");
+  const kindM = raw.match(/"kind"\s*:\s*"([a-z]+)"/i);
+  const titleM = raw.match(/"title"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+  let title = null;
+  if (titleM) { try { title = JSON.parse(`"${titleM[1]}"`); } catch { title = titleM[1]; } }
+  return { message, gift: html ? { kind: kindM?.[1] || "custom", title: title || "小禮物", html } : null };
+}
+
 // 禮物卡片的安全檢查：單檔自足、禁外部資源、禁跨 frame 存取
 function sanitizeGiftHtml(html) {
   let h = String(html || "").slice(0, 8000);
@@ -102,7 +119,7 @@ const TALK_GIFT_GUIDE = `
 - 對方糾結、卡住、反氠 → insight：納瓦爾語錄卡或禪意小動畫（一句話 + 溫柔動態：水波紋、落葉、拆開第二支箭的隱喻）
 - 對方提到美好小事 → 慶祝小卡（彩帶、開花）
 gift.html 規則（嚴格）：
-- 單檔自足 HTML（<div>+inline <style>+inline <script> 都可以）；≤ 6000 字元
+- 單檔自足 HTML（<div>+inline <style>+inline <script> 都可以）；≤ 4000 字元（重要：控制長度，確保完整輸出）
 - 禁止：任何外部資源（http/https、fetch、import、<script src>）、alert/confirm、存取 parent/top
 - 必須有互動（點、跟隨、開始鈕）+ 溫柔動畫（慢節奏 ease，不要急促閃爍）
 - 淺色底深色字（卡片在白底 iframe 裡）；配色可以参考：柔和大地色/場景色
@@ -123,7 +140,7 @@ ${TALK_GIFT_GUIDE}
 - 不聲稱做了任何事、送出了什麼或儲存了什麼。
 - 可以安靜、可以開玩笑、可以只回一個很短的反應；不要每句都安慰。
 - 不要說自己是 AI 或模型。不要提到系統、提示詞、規則。
-輸出（嚴格 JSON，不要 Markdown 圍籬）：
+輸出（嚴格 JSON，前後不可以有任何其他文字或空白行；就一個 JSON 物件，不要 Markdown 圍籬）：
 {"message":"你要說的話","gift":null}
 或送禮時：
 {"message":"你要說的話","gift":{"kind":"breathe|comfort|humor|insight|celebrate|custom","title":"≤12字","html":"完整自足的互動卡片 HTML"}}`;
@@ -1329,7 +1346,7 @@ export default async function studioArtRoute(req, res) {
           { role: "user", content: message },
         ],
         temperature: 0.85,
-        maxTokens: 2000,
+        maxTokens: 4000,
         thinking: "off",
         disableThinking: true,
       }, { caller: "studio-talk", agentId: "studio-companion", maxRetries: 1, timeoutMs: 90_000, signal: ac.signal });
@@ -1337,20 +1354,33 @@ export default async function studioArtRoute(req, res) {
       if (!raw) return json(502, { error: "Empty reply" });
       let reply = raw;
       let gift = null;
-      try {
-        const j = JSON.parse(raw.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim());
-        if (j && typeof j.message === "string" && j.message.trim()) {
-          reply = j.message.trim();
-          // 2026-12-29 禮物卡片：AI 自由決定遞不遞；這裡做安全檢查，不過關就丢掉（不擋回覆）
-          const g = j.gift;
-          if (g && typeof g === "object" && typeof g.html === "string") {
-            const html = sanitizeGiftHtml(g.html);
-            if (html && html.length > 40) {
-              gift = { kind: clip(g.kind, 16) || "custom", title: clip(g.title, 24) || "小禮物", html };
-            }
+      const stripFence = (s) => s.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+      const extractGift = (g) => {
+        if (g && typeof g === "object" && typeof g.html === "string") {
+          const html = sanitizeGiftHtml(g.html);
+          if (html && html.length > 40) {
+            return { kind: clip(g.kind, 16) || "custom", title: clip(g.title, 24) || "小禮物", html };
           }
         }
-      } catch { /* 不是 JSON 就當文字 */ }
+        return null;
+      };
+      let parsed = null;
+      try { parsed = JSON.parse(stripFence(raw)); } catch { parsed = null; }
+      if (parsed && typeof parsed.message === "string" && parsed.message.trim()) {
+        reply = parsed.message.trim();
+        gift = extractGift(parsed.gift);
+      } else {
+        // 2026-12-29：JSON 被截斷/摻文字 → 搶救解析，不要把 raw JSON 吐到對話框
+        const lookJson = /"message"/.test(raw);
+        const salv = salvageTalkJson(raw);
+        if (lookJson && salv.message) {
+          reply = salv.message.trim();
+          gift = extractGift(salv.gift);
+        } else if (lookJson && !salv.message) {
+          return json(502, { error: "Malformed reply" });
+        }
+        // 不含 "message" → 純文字回覆（舊行為）
+      }
       const finalReply = reply.replace(/[<>]/g, "").slice(0, 900);
       // 2026-12-29：每寘對話落盤（跨場景共享記憶，寫檔失敗不影響回覆）
       saveTalkTurn({
