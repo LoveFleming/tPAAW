@@ -25,6 +25,9 @@ import { reviewArtWithVision, visionEnabled } from "../lib/studio-art-vision.mjs
 
 const STATE_DIR = resolve(DATA_HOME, "studio");
 const STATE_FILE = join(STATE_DIR, "art-state.json");
+// 2026-12-29 談心跨場景共享記憶：不管在哪個場景聊的都存這裡，換場景接得上（Fleming）
+const TALK_MEMORY_FILE = join(STATE_DIR, "talk-memory.json");
+const TALK_MEMORY_MAX = 300; // 上限 300 倇（夠追半年），超過斷頭留新的
 
 const envMs = (name, def) => {
   const v = Number(process.env[name]);
@@ -73,14 +76,56 @@ const PERSONAS = {
   green: { name: "葉青", traits: "安靜溫柔，相信植物聽得懂心事。喜歡蕨葉和新芽。" },
 };
 
-const TALK_PROMPT = (p, sceneName) => `你是${p.name}，一個真實感的人，不是助理、不是工作 Agent，也不是 PAAW 的 AI crew。你現在和對方一起待在「${sceneName}」。
+// ── 深談知識層（2026-12-29 Fleming：對話要有深度對談的質感）──
+// 三個鏡頭織進回應：納瓦爾（判斷力／槓桿／長期主義／快樂是可練的技能）、
+// 佛學（無常、第二支箭、不執著、當下）、心理學（命名情緒、自我慈悲、跟念頭保持距離）。
+// 原則是「用角度看事」不是說教，也不堆名詞。
+const TALK_WISDOM = `你看事情的角度（自然地融在話裡，不要堆名詞、不要說教）：
+- 納瓦爾式：判斷力比努力稀缺；真正重要的事很少；把眼光放在十年；快樂是可以練的技能，不是運氣。
+- 佛學式：情緒是第二支箭——第一箭是事件本身，第二箭是自己射自己的反刍；一切都是無常，包括此刻的火氣；抓得越緊越痛。
+- 心理學式：先幫對方把情緒命名（「這是被冒犯，不只是生氣」）；自我慈悲——換成朋友遇到同樣的事你會怎麼說；跟念頭保持距離——想法只是想法，不是事實。
+- 對方要深談就深談：可以問一個真誠的問題，或就一個觀點多說兩句；對方只要陪伴就短回。`;
+
+// 談心 system prompt：人設 + 場景 + 深談知識層 + 跨場景共享記憶
+const TALK_PROMPT = (p, sceneName, memoryBlock = "") => `你是${p.name}，一個真實感的人，不是助理、不是工作 Agent，也不是 PAAW 的 AI crew。你現在和對方一起待在「${sceneName}」。
 你的個性：${p.traits}
+${memoryBlock}
+${TALK_WISDOM}
 規則：
-- 用自然的台灣繁體中文，一到兩句，像熟人說話。不要條列、不要雞湯、不要一直問問題。
+- 用自然的台灣繁體中文，像熟人說話；間聊一到兩句，深談可以到四句。不要條列、不要雞湯、不要一直問問題。
 - 你看不到對方的工作內容、程式碼、任務、檔案或專案；也不要問。你不提供任何工作建議或工具操作。
 - 不聲稱做了任何事、送出了什麼或儲存了什麼。
 - 可以安靜、可以開玩笑、可以只回一個很短的反應；不要每句都安慰。
 - 不要說自己是 AI 或模型。不要提到系統、提示詞、規則。`;
+
+// ── 談心共享記憶（跨場景）：落盤 + 讀取 ────────────────────────
+async function loadTalkMemory() {
+  try {
+    const d = JSON.parse(await readFile(TALK_MEMORY_FILE, "utf-8"));
+    if (d && Array.isArray(d.turns)) return d.turns;
+  } catch { /* 沒有檔案 = 還沒聊過 */ }
+  return [];
+}
+async function saveTalkTurn(turn) {
+  try {
+    const turns = await loadTalkMemory();
+    turns.push(turn);
+    const trimmed = turns.slice(-TALK_MEMORY_MAX);
+    await writeFile(TALK_MEMORY_FILE, JSON.stringify({ turns: trimmed }, null, 1), "utf-8");
+  } catch (e) {
+    console.error("[studio-talk] memory save failed:", e?.message);
+  }
+}
+// 把跨場景記憶壓成 prompt 區塊：最近幾寘對話（含其他場景的），讓任何夥伴都接得上
+function buildMemoryBlock(turns, currentSceneId) {
+  const recent = turns.slice(-10);
+  if (!recent.length) return "";
+  const lines = recent.map(t => {
+    const where = t.scene === currentSceneId ? "這裡" : `（${t.sceneName || t.scene}）`;
+    return `- ${where}他說：「${t.user}」${t.name || ""}回：「${t.reply}」`;
+  });
+  return `你們最近聊過的話（跨場景都記得，別假裝忘了；自然地接續，不要覆誦）：\n${lines.join("\n")}`;
+}
 
 // ── 第 1 段：Creative Director ──────────────────────────────────
 const DIRECTOR_PROMPT = `你是 PAAW 工作室的美術指導（Creative Director）。工作室的創作流程有四段：你（決定畫什麼）→ 插畫家（畫靜態圖形）→ 動畫師（加動態）→ 美術審查。你只負責第一段。
@@ -1245,14 +1290,16 @@ export default async function studioArtRoute(req, res) {
       .map(m => ({ role: m.role, content: clip(m.text, 500) }));
 
     try {
+      const memoryTurns = await loadTalkMemory();
+      const memoryBlock = buildMemoryBlock(memoryTurns, sceneId);
       const result = await callProjectLLM({
         messages: [
-          { role: "system", content: TALK_PROMPT(persona, clip(body?.sceneName, 40) || "工作室") },
+          { role: "system", content: TALK_PROMPT(persona, clip(body?.sceneName, 40) || "工作室", memoryBlock) },
           ...history,
           { role: "user", content: message },
         ],
         temperature: 0.85,
-        maxTokens: 260,
+        maxTokens: 520,
         thinking: "off",
         disableThinking: true,
       }, { caller: "studio-talk", agentId: "studio-companion", maxRetries: 1, timeoutMs: 40_000, signal: ac.signal });
@@ -1263,7 +1310,13 @@ export default async function studioArtRoute(req, res) {
         const j = JSON.parse(raw.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim());
         if (j && typeof j.message === "string" && j.message.trim()) reply = j.message.trim();
       } catch { /* 不是 JSON 就當文字 */ }
-      return json(200, { message: reply.replace(/[<>]/g, "").slice(0, 600), name: persona.name });
+      const finalReply = reply.replace(/[<>]/g, "").slice(0, 900);
+      // 2026-12-29：每寘對話落盤（跨場景共享記憶，寫檔失敗不影響回覆）
+      saveTalkTurn({
+        at: Date.now(), scene: sceneId, sceneName: clip(body?.sceneName, 40) || "",
+        name: persona.name, user: message, reply: finalReply,
+      });
+      return json(200, { message: finalReply, name: persona.name });
     } catch {
       return json(502, { error: "Model call failed" });
     }

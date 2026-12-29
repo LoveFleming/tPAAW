@@ -170,3 +170,6 @@ installed-apps/*/.paaw/
 
 # 模組移除的暫存（可還原）
 installed-apps/.removed/
+
+# My Studio 談心跨場景記憶（私人對話，不進 git、不出貨）
+data/studio/talk-memory.json
