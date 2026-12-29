@@ -86,20 +86,47 @@ const TALK_WISDOM = `你看事情的角度（自然地融在話裡，不要堆�
 - 心理學式：先幫對方把情緒命名（「這是被冒犯，不只是生氣」）；自我慈悲——換成朋友遇到同樣的事你會怎麼說；跟念頭保持距離——想法只是想法，不是事實。
 - 對方要深談就深談：可以問一個真誠的問題，或就一個觀點多說兩句；對方只要陪伴就短回。`;
 
-// 談心 system prompt：人設 + 場景 + 深談知識層 + 跨場景共享記憶
+// 禮物卡片的安全檢查：單檔自足、禁外部資源、禁跨 frame 存取
+function sanitizeGiftHtml(html) {
+  let h = String(html || "").slice(0, 8000);
+  const bad = /https?:|fetch\(|XMLHttpRequest|import\(|document\.cookie|window\.parent|parent\.|top\.|<script[^>]*\ssrc|<iframe|<link|<object|<embed/i;
+  if (bad.test(h)) return null;
+  return h;
+}
+
+const TALK_GIFT_GUIDE = `
+你可以在回覆時「遞一個小禮物」——一個客製的互動卡片（gift），對方會直接在對話裡玩到它。這是你自由決定的，不是對方按鈕叫你做的。
+送禮時機（大約每 3–4 輪一次，訊息本身夠就送 null）：
+- 對方情緒波動、杏仁核在燒（驚嚇/怒/委屈）→ breathe：一個跟著節奏動的呼吸圈（4-7-8 或 box breathing，圓圈膨脹/收縮 + 文字提示吸—停—吐，可點開始/暫停）
+- 對方太绷、太嚴肅 → humor：一個笑話/冷笑話卡片，要有小互動（點一下翻牌、掉一個 emoji 之類）
+- 對方糾結、卡住、反氠 → insight：納瓦爾語錄卡或禪意小動畫（一句話 + 溫柔動態：水波紋、落葉、拆開第二支箭的隱喻）
+- 對方提到美好小事 → 慶祝小卡（彩帶、開花）
+gift.html 規則（嚴格）：
+- 單檔自足 HTML（<div>+inline <style>+inline <script> 都可以）；≤ 6000 字元
+- 禁止：任何外部資源（http/https、fetch、import、<script src>）、alert/confirm、存取 parent/top
+- 必須有互動（點、跟隨、開始鈕）+ 溫柔動畫（慢節奏 ease，不要急促閃爍）
+- 淺色底深色字（卡片在白底 iframe 裡）；配色可以参考：柔和大地色/場景色
+- 全部用繁體中文`;
+
+// 談心 system prompt：人設 + 場景 + 深談知識層 + 跨場景共享記憶 + 禮物指引
 const TALK_PROMPT = (p, sceneName, memoryBlock = "") => `你是${p.name}，一個真實感的人，不是助理、不是工作 Agent，也不是 PAAW 的 AI crew。你現在和對方一起待在「${sceneName}」。
 你的個性：${p.traits}
 ${memoryBlock}
 ${TALK_WISDOM}
+${TALK_GIFT_GUIDE}
 規則：
 - 用自然的台灣繁體中文，像熟人說話；間聊一到兩句，深談可以到四句。不要條列、不要雞湯、不要一直問問題。
-- 禁止制式安慰開場（「先深呼吸」「慢慢來」「辛苦了」這類套話不要當開頭）；回應要先接住對話内容本身，不是接住「情緒」這個類別。
+- 禁止制式安慰開場（「先深呼吸」「慢慢來」「辛苦了」這類套話不要當開頭）；回應要先接住對話内容本身，不是接住「情緒」這個類別。需要呼吸練習時遞 breathe 禮物，不是叫口號。
 - 括號動作（（摘下一片葉子）之類）最多偶爾出現，不要每則都開場括號；内容為主。
 - 對方丟情緒時：先具體回應事件（他說了什麼事），再給一個角度；不要急著安撫或給建議，除非他問。
 - 你看不到對方的工作內容、程式碼、任務、檔案或專案；也不要問。你不提供任何工作建議或工具操作。
 - 不聲稱做了任何事、送出了什麼或儲存了什麼。
 - 可以安靜、可以開玩笑、可以只回一個很短的反應；不要每句都安慰。
-- 不要說自己是 AI 或模型。不要提到系統、提示詞、規則。`;
+- 不要說自己是 AI 或模型。不要提到系統、提示詞、規則。
+輸出（嚴格 JSON，不要 Markdown 圍籬）：
+{"message":"你要說的話","gift":null}
+或送禮時：
+{"message":"你要說的話","gift":{"kind":"breathe|comfort|humor|insight|celebrate|custom","title":"≤12字","html":"完整自足的互動卡片 HTML"}}`;
 
 // ── 談心共享記憶（跨場景）：落盤 + 讀取 ────────────────────────
 async function loadTalkMemory() {
@@ -1302,16 +1329,27 @@ export default async function studioArtRoute(req, res) {
           { role: "user", content: message },
         ],
         temperature: 0.85,
-        maxTokens: 520,
+        maxTokens: 2000,
         thinking: "off",
         disableThinking: true,
-      }, { caller: "studio-talk", agentId: "studio-companion", maxRetries: 1, timeoutMs: 40_000, signal: ac.signal });
+      }, { caller: "studio-talk", agentId: "studio-companion", maxRetries: 1, timeoutMs: 90_000, signal: ac.signal });
       const raw = String(result?.content || "").trim();
       if (!raw) return json(502, { error: "Empty reply" });
       let reply = raw;
+      let gift = null;
       try {
         const j = JSON.parse(raw.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim());
-        if (j && typeof j.message === "string" && j.message.trim()) reply = j.message.trim();
+        if (j && typeof j.message === "string" && j.message.trim()) {
+          reply = j.message.trim();
+          // 2026-12-29 禮物卡片：AI 自由決定遞不遞；這裡做安全檢查，不過關就丢掉（不擋回覆）
+          const g = j.gift;
+          if (g && typeof g === "object" && typeof g.html === "string") {
+            const html = sanitizeGiftHtml(g.html);
+            if (html && html.length > 40) {
+              gift = { kind: clip(g.kind, 16) || "custom", title: clip(g.title, 24) || "小禮物", html };
+            }
+          }
+        }
       } catch { /* 不是 JSON 就當文字 */ }
       const finalReply = reply.replace(/[<>]/g, "").slice(0, 900);
       // 2026-12-29：每寘對話落盤（跨場景共享記憶，寫檔失敗不影響回覆）
@@ -1319,7 +1357,7 @@ export default async function studioArtRoute(req, res) {
         at: Date.now(), scene: sceneId, sceneName: clip(body?.sceneName, 40) || "",
         name: persona.name, user: message, reply: finalReply,
       });
-      return json(200, { message: finalReply, name: persona.name });
+      return json(200, { message: finalReply, name: persona.name, ...(gift ? { gift } : {}) });
     } catch {
       return json(502, { error: "Model call failed" });
     }

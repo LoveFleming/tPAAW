@@ -45,7 +45,8 @@ export interface StudioMemory {
   artV?: number;
 }
 export type TalkRole = "user" | "assistant" | "sys";
-export interface TalkMsg { role: TalkRole; text: string; at: number }
+export interface TalkGift { kind: string; title: string; html: string }
+export interface TalkMsg { role: TalkRole; text: string; at: number; gift?: TalkGift }
 export interface TalkThread { messages: TalkMsg[]; draft: string }
 
 interface StudioStore {
@@ -145,7 +146,16 @@ function sanitizeStore(raw: any): StudioStore {
         messages: asArray<any>(v.messages)
           .filter(m => m && typeof m.text === "string" && ["user", "assistant", "sys"].includes(m.role))
           .slice(-200)
-          .map(m => ({ role: m.role, text: String(m.text).slice(0, 4000), at: Number(m.at) || Date.now() })),
+          .map(m => {
+            const msg: TalkMsg = { role: m.role, text: String(m.text).slice(0, 4000), at: Number(m.at) || Date.now() };
+            // 2026-12-29：保留禮物卡片（AI 遞的互動小卡片，sanitize 同 server 規則）
+            const g = m.gift;
+            if (m.role === "assistant" && g && typeof g === "object" && typeof g.html === "string"
+              && g.html.length <= 8000 && !/https?:|fetch\(|XMLHttpRequest|import\(|document\.cookie|window\.parent|parent\.|top\.|<script[^>]*\ssrc|<iframe|<link|<object|<embed/i.test(g.html)) {
+              msg.gift = { kind: String(g.kind || "custom").slice(0, 16), title: String(g.title || "小禮物").slice(0, 24), html: g.html };
+            }
+            return msg;
+          }),
       };
     }
   }
@@ -318,6 +328,31 @@ interface CornerArt {
   source: string;
 }
 /** 去掉模型自己加的「Priya 說：」前綴（名稱已顯示在泡泡上） */
+// 2026-12-29 禮物卡片：AI 自由決定遞的互動小卡片，沙箱 iframe 渲染（allow-scripts、無同源權限）
+const GIFT_EMOJI: Record<string, string> = {
+  breathe: "🌬️", comfort: "🤍", humor: "😄", insight: "💡", celebrate: "🎉", grounding: "🌿", custom: "✨",
+};
+function TalkGiftCard({ gift }: { gift: TalkGift }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="sv2-gift">
+      <button type="button" className="sv2-gift-head" onClick={() => setOpen(o => !o)}>
+        <span className="sv2-gift-emoji" aria-hidden="true">{GIFT_EMOJI[gift.kind] || "✨"}</span>
+        <span className="sv2-gift-title">{gift.title}</span>
+        <span className="sv2-gift-hint">{open ? "收起 ▴" : "打開 ▸"}</span>
+      </button>
+      {open && (
+        <iframe
+          className="sv2-gift-frame"
+          sandbox="allow-scripts"
+          srcDoc={`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0">${gift.html}</body></html>`}
+          title={gift.title}
+        />
+      )}
+    </div>
+  );
+}
+
 // 2026-12-29 談心訊息時間戳：今天只顯時分，別的天加日期
 function fmtTalkTime(at?: number) {
   if (!at) return "";
@@ -663,8 +698,12 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
       const data = await res.json();
       const reply = String(data?.message || "").trim();
       if (!reply) throw new Error("empty reply");
-      // 延遲回應只寫回原 thread（使用者可能已切景）
-      setTalk(p, t => ({ ...t, messages: [...t.messages, { role: "assistant", text: reply, at: Date.now() }] }));
+      // 延遲回應只寫回原 thread（使用者可能已切景）；有禮物就一起存（2026-12-29）
+      const gift = data?.gift;
+      setTalk(p, t => ({ ...t, messages: [...t.messages, {
+        role: "assistant", text: reply, at: Date.now(),
+        ...(gift && typeof gift.html === "string" ? { gift } : {}),
+      }] }));
     } catch (e: any) {
       setTalk(p, t => ({
         ...t,
@@ -899,6 +938,7 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
                 {m.role === "assistant" && <span className="sv2-talk-mini" aria-hidden="true">{scene.partnerName.slice(0, 1)}</span>}
                 <div className="sv2-talk-bubble">
                   <span className="sv2-talk-text">{m.text}</span>
+                  {m.role === "assistant" && m.gift && <TalkGiftCard gift={m.gift} />}
                   <time className="sv2-talk-time">{fmtTalkTime(m.at)}</time>
                 </div>
               </div>
