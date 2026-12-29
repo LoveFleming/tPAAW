@@ -80,6 +80,7 @@
   --sg-ink: #172b30;
   --sg-accent: #125d56;
   --sg-tint: 14 39 42;
+  --sg-chat-rgb: 250 247 239; /* 2026-12-29 v2.2：對話/內容面改淺色玻璃（配深字），濃度由 sceneGlass 依場景自動算 */
   --sg-chat: .03;
   --sg-pane: .72;
   --sg-bubble: .86;
@@ -87,10 +88,11 @@
 }
 [data-paaw-studio="on"][data-focus="on"] { --sg-chat: .68; --sg-pane: .91; --sg-bubble: .97; }
 
-/* tab sheet：不再鋪紙 → 直接見景（奶油黃的來源） */
+/* tab sheet：不再鋪紙 → 直接見景（奶油黃的來源）；2026-12-29 v2.2 補一層淡紙霧（濃度 = 對話面的一半），
+   讓 tab 內容的深色文字在深色場景上也讀得清楚，還是保持透 */
 .studio-v2 .studio-v2-tabsheet {
   border-radius: 14px;
-  background: transparent !important;
+  background: rgb(var(--sg-chat-rgb, 250 247 239) / calc(var(--sg-chat, .28) * 0.5)) !important;
   backdrop-filter: none !important;
   box-shadow: none !important;
 }
@@ -106,9 +108,9 @@
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
-/* 對話空白底：只這一處上色（覆蓋率很低，湖面細節仍可見） */
+/* 對話/內容底：淺色玻璃，濃度 = max(使用者設定, 可讀下限)，由 CodingIDE 依場景背景亮度行內注入（2026-12-29 v2.2） */
 [data-paaw-studio="on"] [data-glass="chat"] {
-  background-color: rgb(var(--sg-tint) / var(--sg-chat)) !important;
+  background-color: rgb(var(--sg-chat-rgb) / var(--sg-chat)) !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }

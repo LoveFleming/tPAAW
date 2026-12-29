@@ -69,6 +69,7 @@ import MyCornerShelf from "../components/studio/MyCornerShelf";
 import SurpriseOverlay from "../components/studio/surprise/SurpriseOverlay";
 import { StudioNarrowControls, StudioNarrowDrawer, type StudioDrawerSide } from "../components/studio/StudioNarrow";
 import StudioV2Layer, { useStudioV2 } from "../components/studio/v2/StudioV2";
+import { computeSceneGlass, GLASS_TINTS } from "../components/studio/v2/sceneGlass";
 import { useColResize, ColResizer } from "../components/ColResizer"; // 2026-10-09：side chat 左右 splitter
 import CrewManager from "../components/CrewManager";
 import { useAutoGrowTextarea } from "../components/ui/shared"; // 2026-12-02：輸入框隨内容長高
@@ -2321,9 +2322,21 @@ const sendChat = useCallback(async () => {
         ["--st-paper"]: studioV2.scene.paper,
         ["--st-density"]: `${studioV2.store.density}%`,
         ["--note-top"]: `${studioV2.scene.noteTop}%`,
-        // 對話空白底的深青濃度（spec：預設 0.03，專注 0.68）；設定滑桿 8–80 → 0.08–0.80
-        ["--sg-chat"]: studioV2.store.focus ? 0.68 : Math.min(0.8, Math.max(0.03, studioV2.store.density / 100)),
-        ["--sg-user-density"]: studioV2.store.focus ? 0.68 : Math.min(0.8, Math.max(0.03, studioV2.store.density / 100)),
+        // 2026-12-29 壓景自適應玻璃：依場景 wood 亮度算出「文字對比 ≥ 4.5:1」的濃度下限，
+        // 換任何場景都不用改碼（計算在 sceneGlass.ts，規則見 studioV2.css v2.2）。
+        ...(() => {
+          const g = computeSceneGlass(studioV2.scene.wood);
+          const userChat = studioV2.store.focus ? 0.68 : Math.min(0.8, Math.max(0.03, studioV2.store.density / 100));
+          return {
+            ["--sg-chat-rgb"]: GLASS_TINTS.paper,
+            ["--sg-tint"]: GLASS_TINTS.dark,
+            // 對話/內容面：可讀下限 vs 使用者想要的濃度，取較濃那個（上限 .93 保持一點透）
+            ["--sg-chat"]: Math.min(0.93, Math.max(userChat, g.chatAlpha)),
+            ["--sg-user-density"]: userChat,
+            ["--sg-pane"]: g.paneAlpha,
+            ["--sg-bubble"]: g.bubbleAlpha,
+          } as Record<string, string | number>;
+        })(),
       } as React.CSSProperties) : undefined}
     >
     {/* 🌅 My Studio v2：場景底圖 / 上排 / 右下五入口 / 私人區對話框（frame 的兄弟，不擋工作區） */}
