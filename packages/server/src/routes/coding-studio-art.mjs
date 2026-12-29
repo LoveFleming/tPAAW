@@ -1346,7 +1346,7 @@ export default async function studioArtRoute(req, res) {
           { role: "user", content: message },
         ],
         temperature: 0.85,
-        maxTokens: 4000,
+        // 2026-12-29 Fleming：maxTokens 吃 default model 設定，不特別限縮
         thinking: "off",
         disableThinking: true,
       }, { caller: "studio-talk", agentId: "studio-companion", maxRetries: 1, timeoutMs: 90_000, signal: ac.signal });
