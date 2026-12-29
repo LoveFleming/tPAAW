@@ -318,6 +318,16 @@ interface CornerArt {
   source: string;
 }
 /** 去掉模型自己加的「Priya 說：」前綴（名稱已顯示在泡泡上） */
+// 2026-12-29 談心訊息時間戳：今天只顯時分，別的天加日期
+function fmtTalkTime(at?: number) {
+  if (!at) return "";
+  const d = new Date(at);
+  const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const now = new Date();
+  const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  return sameDay ? hm : `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
+}
+
 function stripSpeaker(text: string, name: string) {
   const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return text.replace(new RegExp(`^\\s*${esc}\\s*(說|：|:)?\\s*`), "").trim() || text;
@@ -454,6 +464,12 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
 
   const partnerId = scene.partnerId;
   const thread = talkOf(partnerId);
+  // 2026-12-29：訊息自動滾底（新訊息/回應中）
+  const talkListRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = talkListRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [thread.messages.length, sending[partnerId], partnerId]);
 
   // 場景相關的 theme tokens（root 也要用，因此在 CodingIDE 端另設；這裡只給對話框）
   const vars = useMemo(
@@ -659,12 +675,7 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
     }
   }, [partnerId, scene.id, scene.name, setTalk, talkOf]);
 
-  const clearTalk = useCallback(() => {
-    if (!thread.messages.length) return;
-    if (!window.confirm("清空這段私人對話？（不影響工作對話）")) return;
-    setTalk(partnerId, t => ({ ...t, messages: [] }));
-  }, [partnerId, setTalk, thread.messages.length]);
-
+  // 2026-12-29：談心時間戳（同日只顯示時分）
   const talkDraftIme = useImeSubmit(() => {
     if (!thread.draft.trim()) return;
     sendTalk(thread.draft);
@@ -862,78 +873,62 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
       )}
 
       {/* ── 談心 ── */}
+      {/* 2026-12-29 Fleming：談心 UX 重做 — 拿掉三顆按鈕（收進回憶/現場做一件/清空），
+          改成訊息 App 質感：頭像+在場狀態、時間戳、打字中動畫、自動滾底、圓角輸入列 */}
       <StudioDialog open={panel === 0} onClose={closePanel} title={`與 ${scene.partnerName} 談心`} icon={<Ic i={0} />}>
-        <small>
-          私人對話 · 與工作分開 · 工作 Agent 讀不到這裡
-          {sending[partnerId] ? " · 夥伴正在回…" : ""}
-        </small>
-        <div className="sv2-talk-list" aria-live="polite">
-          {thread.messages.length === 0 && (
-            <div className="sv2-empty">
-              還沒有對話。想聊什麼都可以；只想安靜坐著也算。
-              <div className="sv2-quick">
-                <button type="button" className="sv2-outline" onClick={() => sendTalk("今天有點累")} disabled={!!sending[partnerId]}>今天有點累</button>
-                <button type="button" className="sv2-outline" onClick={() => sendTalk("想跟妳分享一件事")} disabled={!!sending[partnerId]}>想跟妳分享一件事</button>
+        <div className="sv2-talk">
+          <div className="sv2-talk-head">
+            <span className="sv2-talk-avatar" aria-hidden="true">{scene.partnerName.slice(0, 1)}</span>
+            <div className="sv2-talk-meta">
+              <b>{scene.partnerName}</b>
+              <small>{sending[partnerId] ? "正在回…" : `在 ${scene.name} · 陪著你`}</small>
+            </div>
+          </div>
+          <div className="sv2-talk-list" ref={talkListRef} aria-live="polite">
+            {thread.messages.length === 0 && (
+              <div className="sv2-empty">
+                還沒有對話。想聊什麼都可以；只想安靜坐著也算。
+                <div className="sv2-quick">
+                  <button type="button" className="sv2-outline" onClick={() => sendTalk("今天有點累")} disabled={!!sending[partnerId]}>今天有點累</button>
+                  <button type="button" className="sv2-outline" onClick={() => sendTalk("想跟妳分享一件事")} disabled={!!sending[partnerId]}>想跟妳分享一件事</button>
+                </div>
               </div>
-            </div>
-          )}
-          {thread.messages.map((m, i) => (
-            <div key={i} className={`sv2-msg ${m.role === "user" ? "mine" : m.role === "sys" ? "sys" : ""}`}>
-              {m.text}
-            </div>
-          ))}
-          {sending[partnerId] && <div className="sv2-msg">…</div>}
-        </div>
-        <div className="sv2-row" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button
-            type="button"
-            className="sv2-outline"
-            disabled={!thread.messages.some(m => m.role === "assistant")}
-            onClick={() => {
-              const last = [...thread.messages].reverse().find(m => m.role === "assistant");
-              if (!last) return;
-              setPanel(null);
-              setComposer({ sceneId: scene.id, text: last.text, mode: "memory", partnerName: scene.partnerName });
-            }}
+            )}
+            {thread.messages.map((m, i) => (
+              <div key={i} className={`sv2-talk-row ${m.role === "user" ? "mine" : m.role === "sys" ? "sys" : "them"}`}>
+                {m.role === "assistant" && <span className="sv2-talk-mini" aria-hidden="true">{scene.partnerName.slice(0, 1)}</span>}
+                <div className="sv2-talk-bubble">
+                  <span className="sv2-talk-text">{m.text}</span>
+                  <time className="sv2-talk-time">{fmtTalkTime(m.at)}</time>
+                </div>
+              </div>
+            ))}
+            {sending[partnerId] && (
+              <div className="sv2-talk-row them">
+                <span className="sv2-talk-mini" aria-hidden="true">{scene.partnerName.slice(0, 1)}</span>
+                <div className="sv2-talk-bubble sv2-talk-typing" aria-label={`${scene.partnerName} 正在輸入`}>
+                  <i /><i /><i />
+                </div>
+              </div>
+            )}
+          </div>
+          <form
+            className="sv2-talk-composer"
+            onSubmit={e => { e.preventDefault(); if (thread.draft.trim()) sendTalk(thread.draft); }}
           >
-            把最後一輪收進回憶
-          </button>
-          <button
-            type="button"
-            className="sv2-outline"
-            title="直接用你們剛聊的那句話發想一件會動的小東西（不另開視窗、不跳頁）"
-            disabled={!!sending[partnerId]}
-            onClick={() => {
-              // 2026-12-28 Fleming：不要再多一層「確認送出」視窗；
-              // 點下去就讓她在場景裡現場做一件會動的東西。
-              const msgs = thread.messages.filter(m => m.role === "user" || m.role === "assistant");
-              const lastUser = [...msgs].reverse().find(m => m.role === "user");
-              const lastAny = [...msgs].reverse()[0];
-              setPanel(null);
-              setArtPick(undefined);
-              requestArt(false, (lastUser || lastAny)?.text || "");
-            }}
-          >
-            請她現場做一件
-          </button>
-          <button type="button" className="sv2-outline" onClick={clearTalk} disabled={!thread.messages.length}>清空</button>
+            <input
+              aria-label="談心訊息"
+              placeholder="慢慢說，我在聽…"
+              maxLength={500}
+              value={thread.draft}
+              onChange={e => setTalk(partnerId, t => ({ ...t, draft: e.target.value }))}
+              onCompositionStart={talkDraftIme.onCompositionStart}
+              onCompositionEnd={talkDraftIme.onCompositionEnd}
+              onKeyDown={talkDraftIme.onKeyDown}
+            />
+            <button className="sv2-talk-send" type="submit" disabled={!!sending[partnerId] || !thread.draft.trim()} aria-label="送出">➤</button>
+          </form>
         </div>
-        <form
-          className="sv2-field"
-          onSubmit={e => { e.preventDefault(); if (thread.draft.trim()) sendTalk(thread.draft); }}
-        >
-          <input
-            aria-label="談心訊息"
-            placeholder="慢慢說，我在聽…"
-            maxLength={500}
-            value={thread.draft}
-            onChange={e => setTalk(partnerId, t => ({ ...t, draft: e.target.value }))}
-            onCompositionStart={talkDraftIme.onCompositionStart}
-            onCompositionEnd={talkDraftIme.onCompositionEnd}
-            onKeyDown={talkDraftIme.onKeyDown}
-          />
-          <button className="sv2-primary" type="submit" disabled={!!sending[partnerId] || !thread.draft.trim()}>送出</button>
-        </form>
       </StudioDialog>
 
       {/* ── 便條 ── */}

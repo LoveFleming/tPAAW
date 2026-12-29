@@ -542,6 +542,102 @@
 
 /* 談心 */
 .sv2-talk-list { max-height: 40vh; overflow: auto; padding-right: 4px; display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+
+/* ── 2026-12-29 談心 UX 重做：訊息 App 質感 ─────────────────── */
+.sv2-talk { display: flex; flex-direction: column; }
+.sv2-talk-head {
+  display: flex; align-items: center; gap: 11px;
+  padding: 4px 2px 12px;
+  border-bottom: 1px solid rgb(255 255 255 / .28);
+  margin-bottom: 4px;
+}
+.sv2-talk-avatar {
+  width: 40px; height: 40px; border-radius: 50%; flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  font: 600 17px/1 "Noto Serif CJK TC", Georgia, serif;
+  color: #fff;
+  background: linear-gradient(135deg, var(--st-accent), color-mix(in srgb, var(--st-accent) 65%, #222));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 3px 10px rgb(20 10 0 / .18);
+}
+.sv2-talk-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.sv2-talk-meta b { font-size: 15px; }
+.sv2-talk-meta small { color: #8a7a62; font-size: 12px; }
+
+.sv2-talk-list { max-height: 44vh; padding: 10px 2px 4px; gap: 10px; scroll-behavior: smooth; }
+.sv2-talk-row { display: flex; align-items: flex-end; gap: 8px; }
+.sv2-talk-row.mine { justify-content: flex-end; }
+.sv2-talk-row.sys { justify-content: center; }
+.sv2-talk-mini {
+  width: 26px; height: 26px; border-radius: 50%; flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  font: 600 12px/1 "Noto Serif CJK TC", Georgia, serif; color: #fff;
+  background: var(--st-accent);
+  box-shadow: 0 2px 6px rgb(20 10 0 / .16);
+}
+.sv2-talk-bubble {
+  max-width: min(78%, 460px);
+  padding: 10px 14px 7px;
+  border-radius: 16px 16px 16px 5px;
+  background: rgba(255, 255, 255, .92);
+  box-shadow: 0 2px 10px rgba(33, 17, 0, .08);
+}
+.sv2-talk-row.mine .sv2-talk-bubble {
+  border-radius: 16px 16px 5px 16px;
+  background: var(--st-accent);
+}
+.sv2-talk-text {
+  display: block; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: 15.5px/1.75 "Noto Serif CJK TC", Georgia, serif;
+}
+.sv2-talk-row.mine .sv2-talk-text { color: #fff; }
+.sv2-talk-time {
+  display: block; margin-top: 3px;
+  font: 10.5px/1 ui-sans-serif, system-ui, sans-serif;
+  color: rgb(0 0 0 / .35); text-align: right;
+}
+.sv2-talk-row.mine .sv2-talk-time { color: rgb(255 255 255 / .6); }
+.sv2-talk-row.sys .sv2-talk-bubble {
+  background: transparent; box-shadow: none; padding: 2px 0 2px;
+  color: #8a6d4b; font-size: 12px; text-align: center;
+}
+
+/* 打字中：三顆跳動的點 */
+.sv2-talk-typing { display: inline-flex; gap: 5px; align-items: center; padding: 13px 15px; }
+.sv2-talk-typing i {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #9a8a72;
+  animation: sv2-typing 1.2s ease-in-out infinite;
+}
+.sv2-talk-typing i:nth-child(2) { animation-delay: .18s; }
+.sv2-talk-typing i:nth-child(3) { animation-delay: .36s; }
+@keyframes sv2-typing {
+  0%, 60%, 100% { transform: translateY(0); opacity: .45; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+
+/* 輸入列：圓角一體成形 */
+.sv2-talk-composer {
+  display: flex; gap: 8px; align-items: center;
+  margin-top: 10px; padding: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .9);
+  box-shadow: 0 2px 12px rgba(33, 17, 0, .1), inset 0 1px 0 rgba(255, 255, 255, .6);
+}
+.sv2-talk-composer input {
+  flex: 1; min-width: 0; border: none; background: transparent;
+  padding: 7px 8px; font-size: 15px; line-height: 1.6; outline: none;
+}
+.sv2-talk-send {
+  width: 38px; height: 38px; border-radius: 50%; border: none; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 15px; line-height: 1;
+  background: var(--st-accent);
+  box-shadow: 0 3px 8px rgb(20 10 0 / .2);
+  transition: transform .12s ease, opacity .12s ease;
+}
+.sv2-talk-send:enabled:hover { transform: scale(1.06); }
+.sv2-talk-send:disabled { opacity: .4; cursor: default; box-shadow: none; }
+
 .sv2-msg {
   max-width: 88%; padding: 9px 13px; border-radius: 14px;
   background: rgba(255, 255, 255, .85); box-shadow: 0 2px 10px rgba(33, 17, 0, .08);
