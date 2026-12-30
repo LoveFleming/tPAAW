@@ -714,10 +714,16 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
     }
   }, [partnerId, scene.id, scene.name, setTalk, talkOf]);
 
+  // 2026-12-30 Fleming：打字卡頓修正 — 草稿改 local state，打字不再逐鍵寫進
+  // studio store（每鍵 JSON.stringify 整包 store + localStorage = 卡頓根因）
+  const [talkDraft, setTalkDraft] = useState("");
+  useEffect(() => { setTalkDraft(""); }, [partnerId]);
+
   // 2026-12-29：談心時間戳（同日只顯示時分）
   const talkDraftIme = useImeSubmit(() => {
-    if (!thread.draft.trim()) return;
-    sendTalk(thread.draft);
+    if (!talkDraft.trim()) return;
+    setTalkDraft("");
+    sendTalk(talkDraft);
   });
 
   // 回憶重播
@@ -954,19 +960,27 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
           </div>
           <form
             className="sv2-talk-composer"
-            onSubmit={e => { e.preventDefault(); if (thread.draft.trim()) sendTalk(thread.draft); }}
+            onSubmit={e => { e.preventDefault(); if (talkDraft.trim()) { const t = talkDraft; setTalkDraft(""); sendTalk(t); } }}
           >
-            <input
+            {/* 2026-12-30：input → textarea，Shift+Enter 可換行（Enter 送出、IME 組字保護照舊） */}
+            <textarea
               aria-label="談心訊息"
               placeholder="慢慢說，我在聽…"
               maxLength={500}
-              value={thread.draft}
-              onChange={e => setTalk(partnerId, t => ({ ...t, draft: e.target.value }))}
+              rows={1}
+              value={talkDraft}
+              onChange={e => {
+                setTalkDraft(e.target.value);
+                // 自動長高（最多 5 行）
+                const el = e.target as HTMLTextAreaElement;
+                el.style.height = "auto";
+                el.style.height = `${Math.min(el.scrollHeight, 5 * 24)}px`;
+              }}
               onCompositionStart={talkDraftIme.onCompositionStart}
               onCompositionEnd={talkDraftIme.onCompositionEnd}
               onKeyDown={talkDraftIme.onKeyDown}
             />
-            <button className="sv2-talk-send" type="submit" disabled={!!sending[partnerId] || !thread.draft.trim()} aria-label="送出">➤</button>
+            <button className="sv2-talk-send" type="submit" disabled={!!sending[partnerId] || !talkDraft.trim()} aria-label="送出">➤</button>
           </form>
         </div>
       </StudioDialog>
