@@ -107,7 +107,8 @@ export default async function dfoRoutes(req, res) {
       if (!genRoot) return json(res, 400, { error: "缺少 path（query）或 cwd（body）" });
       const modelOverride = body.model || null;
       // 凍結檢查：現行版屬於已關閉的 RR → 不可改（2026-11-21 Fleming）
-      const frozen = await dfoFrozenReason(genRoot);
+      // 2026-12-30：帶了不同的新 RR 代號 → 是幫新 RR 生成，放行（否則第二版 release 永遠被第一版凍結擋死）
+      const frozen = await dfoFrozenReason(genRoot, body.rr);
       if (frozen) return json(res, 403, { error: frozen });
       if (body.sync) {
         // 相容舊呼叫端：分段跑完才回（內部同一套 job，不會再一次巨型 LLM）
@@ -133,9 +134,10 @@ export default async function dfoRoutes(req, res) {
       const id = body.id, markdown = String(body.markdown || "").trim();
       if (!DFO_SECTIONS.some(s => s.id === id)) return json(res, 400, { error: `不合法 section id：${id}（合法：${DFO_SECTIONS.map(s => s.id).join(", ")}）` });
       if (!markdown) return json(res, 400, { error: "markdown 不可為空" });
-      const frozenSec = await dfoFrozenReason(secRoot);
+      // 2026-12-30：同 generate — 帶新 RR 代號寫新版不擋；寫入也帶 rr（新代號開新快照，不是覆寫舊版）
+      const frozenSec = await dfoFrozenReason(secRoot, body.rr);
       if (frozenSec) return json(res, 403, { error: frozenSec });
-      const dfo = writeDfo(secRoot, [{ id, markdown }], body.updatedBy || `user:${"manual"}`);
+      const dfo = writeDfo(secRoot, [{ id, markdown }], body.updatedBy || `user:${"manual"}`, body.rr || null);
       return json(res, 200, { ok: true, version: dfo.version, updatedAt: dfo.updatedAt });
     }
 

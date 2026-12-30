@@ -633,6 +633,7 @@ const PAAW_TOOLS = [
         properties: {
           section: { type: "string", enum: ["overview", "operations", "troubleshooting", "handover", "rollback"], description: "要寫的節 id" },
           markdown: { type: "string", description: "該節完整 markdown（整節覆寫；架構/排查流程附 mermaid 圈籬）" },
+          rr: { type: "string", description: "（可選）版本代號 = Release Request id。現行 DFO 已凍結（屬於已 released 的 RR）時必帶新 RR id，才寫得追去；否則會被凍結擋下" },
         },
         required: ["section", "markdown"],
       },

@@ -2694,9 +2694,9 @@ baseline ${rr.baseline?.short}(${rr.baseline?.source})→ target ${rr.target?.sh
         if (!VALID.includes(id)) return `Error: section 必須是 ${VALID.join("/")}。`;
         if (!md) return "Error: markdown 不可為空（整節覆寫）。";
         try {
-          const frozenMsg = await dfoFrozenReason(cwd);
+          const frozenMsg = await dfoFrozenReason(cwd, args.rr);
           if (frozenMsg) return `Error: ${frozenMsg}`;
-          const d = writeDfo(cwd, [{ id, markdown: md }], "greta:dfo_write");
+          const d = writeDfo(cwd, [{ id, markdown: md }], "greta:dfo_write", args.rr || null);
           if (onEvent) onEvent({ type: "tool_end", name: "dfo_write", result: `${d.version} ${id}` });
           return `✅ DFO ${id} 已寫入（${d.version}，自動進版 + 快照）。UI 按 🔄 看最新。`;
         } catch (e) { return `Error: DFO 寫入被擋（${e.message}）— 修正後重試。`; }

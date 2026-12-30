@@ -156,11 +156,15 @@ export function writeDfo(root, partialSections, updatedBy, label) {
  * 凍結檢查（2026-11-21 Fleming：rr 單關了就不能改）
  * 現行版代號是 RR id 且該 RR 已 released → 凍結，回原因字串；可改 → null
  * 2026-11-24 Fleming：「沒有 cancelled 這回事」— cancelled 非終態不凍結（隨時重做）
+ * 2026-12-30 fix：帶了「不同的新代號」（新 RR）→ 是在幫新 RR 生成新快照，不算動舊版。
+ * 之前一律擋 → 第一版 release 完後做第二版，DFO 生成直接 403「已凍結」（Fleming 回報）。
  */
-export async function dfoFrozenReason(root) {
+export async function dfoFrozenReason(root, incomingLabel) {
   let prev; try { prev = readDfo(root); } catch { return null; }
   const label = String(prev?.version || "").replace(/~\d+$/, "");
   if (!/^RR-/.test(label)) return null;
+  const incoming = incomingLabel ? String(incomingLabel).replace(/~\d+$/, "").trim() : null;
+  if (incoming && incoming !== label) return null;
   try {
     const { getReleaseRequest } = await import("./release-requests.mjs");
     const rr = await getReleaseRequest(root, label);
