@@ -38,11 +38,9 @@ interface StagedChangeSummary {
   agent?: string;
   codename?: string;
   task?: string;
-  codeFiles?: { path: string; reason: string }[];
-  paawFiles?: { path: string; reason: string }[];
-  files?: { path: string; reason: string }[];
+  taskId?: string;
+  summary?: string;
   howToTest?: string;
-  risk?: string;
   createdAt?: string;
 }
 

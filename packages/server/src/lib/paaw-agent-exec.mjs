@@ -1678,20 +1678,19 @@ async function executeTool(call, cwd, rootDir, onEvent, agentId, featureBoundary
       case "staged_summary": {
         try {
           const summaryPath = join(cwd, ".paaw", "staged-changes.json");
+          // 2026-12-31 Fleming：簡化 — 只留 task / summary / howToTest，不再存 files / risk
           const summaryData = {
             createdAt: new Date().toISOString(),
             agent: agentId || "unknown",
             task: args.task || "",
             taskId: args.taskId || "",
             summary: args.summary || "",
-            files: args.files || [],
             howToTest: args.howToTest || "",
-            risk: args.risk || "無",
           };
           await mkdir(dirname(summaryPath), { recursive: true });
           await writeFile(summaryPath, JSON.stringify(summaryData, null, 2) + "\n", "utf-8");
-          if (onEvent) onEvent({ type: "tool_end", name, result: `Staged summary saved to .paaw/staged-changes.json (${summaryData.files.length} files)` });
-          return `✅ Staged summary saved. ${summaryData.files.length} files recorded.\nHuman will see this in Git tab.`;
+          if (onEvent) onEvent({ type: "tool_end", name, result: `Staged summary saved to .paaw/staged-changes.json` });
+          return `✅ Staged summary saved.\nHuman will see this in Git tab.`;
         } catch (err) {
           return `Error saving staged summary: ${err.message}`;
         }

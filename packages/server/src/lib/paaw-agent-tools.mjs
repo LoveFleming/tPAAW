@@ -547,28 +547,15 @@ const PAAW_TOOLS = [
       type: "function",
       function: {
         name: "staged_summary",
-        description: "記錄你這輪做了什麼、為什麼、怎麼測試。每次 git add / commit 前必須呼叫此工具(人類和 QA Agent 在 Git tab 看這份摘要決定可不可以 push)。",
+        description: "記錄你這輪做了什麼。每次 git add / commit 前呼叫一次(人類在 Git tab 看這份摘要)。保持簡短:summary 3-5 句話講結果,不要貼檔案清單、不要寫風險分析。",
         parameters: {
           type: "object",
           properties: {
-            task: { type: "string", description: "原始任務描述(人類叫你做什麼)" },
-            summary: { type: "string", description: "Work Summary 完整內容" },
-            files: {
-              type: "array",
-              items: {
-                type: "object",
-                properties: {
-                  path: { type: "string", description: "檔案路徑" },
-                  reason: { type: "string", description: "這個檔案為什麼改,一句話" },
-                },
-                required: ["path", "reason"],
-              },
-              description: "你改了哪些檔案 + 每個檔案為什麼改",
-            },
-            howToTest: { type: "string", description: "具體測試步驟,讓非寫碼的人也能照著做" },
-            risk: { type: "string", description: "風險注意,沒有寫「無」" },
+            task: { type: "string", description: "原始任務一句話" },
+            summary: { type: "string", description: "做了什麼、結果如何。3-5 句話,給人看的,簡短。" },
+            howToTest: { type: "string", description: "(選填)怎麼驗證,一兩行" },
           },
-          required: ["task", "summary", "files", "howToTest"],
+          required: ["task", "summary"],
         },
       },
     },

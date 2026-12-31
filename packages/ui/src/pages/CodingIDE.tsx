@@ -859,9 +859,7 @@ const STUDIO_PARTNER_TABS = ["coding.architect", "coding.developer", "coding.tes
     task?: string;
     taskId?: string;
     summary?: string;
-    files?: { path: string; reason: string }[];
     howToTest?: string;
-    risk?: string;
     createdAt?: string;
   }
   const [stagedSummary, setStagedSummary] = useState<StagedChangeSummary | null>(null);

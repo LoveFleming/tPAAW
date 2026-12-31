@@ -272,9 +272,9 @@ if (url === "/api/coding-crew/chat" && method === "POST") {
     let chatFeatureBoundary = null;
     try {
       const { buildContextBoundary } = await import("../lib/feature-boundary.mjs");
-      const stagedResp = await fetch(`http://localhost:${PORT}/api/staged-changes?path=${encodeURIComponent(projRoot)}`).catch(() => null);
-      const stagedData = stagedResp?.ok ? await stagedResp.json() : null;
-      const stagedPaths = stagedData?.files?.map(f => f.path) || [];
+      // 2026-12-31：staged_summary 已簡化（不再存 files 清單）→ Change Boundary 改讀真實 git staged 檔案
+      const { stdout: stagedOut } = await shellExec(`git diff --cached --name-only`, { cwd: projRoot, timeout: 5000 }).catch(() => ({ stdout: "" }));
+      const stagedPaths = (stagedOut || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       if (stagedPaths.length > 0) {
         const boundary = buildContextBoundary(projRoot, stagedPaths);
         if (boundary.featureIds.length > 0) {
@@ -454,9 +454,9 @@ if (url === "/api/coding-crew/dispatch" && method === "POST") {
     let dispatchFeatureBoundary = null;
     try {
       const { buildContextBoundary } = await import("../lib/feature-boundary.mjs");
-      const stagedResp2 = await fetch(`http://localhost:${PORT}/api/staged-changes?path=${encodeURIComponent(projRoot)}`).catch(() => null);
-      const stagedData2 = stagedResp2?.ok ? await stagedResp2.json() : null;
-      const stagedPaths2 = stagedData2?.files?.map(f => f.path) || [];
+      // 2026-12-31：同上 — staged_summary 簡化，改讀真實 git staged 檔案
+      const { stdout: stagedOut2 } = await shellExec(`git diff --cached --name-only`, { cwd: projRoot, timeout: 5000 }).catch(() => ({ stdout: "" }));
+      const stagedPaths2 = (stagedOut2 || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       if (stagedPaths2.length > 0) {
         const boundary2 = buildContextBoundary(projRoot, stagedPaths2);
         if (boundary2.featureIds.length > 0) {
