@@ -176,9 +176,74 @@ export const MermaidBlock = memo(function MermaidBlock({ code }: { code: string 
  * - 預覽/原始碼切換； iframe 依內容自動長高（postMessage 回報 scrollHeight）
  * 用途：coding agent 規劃階段直接貼 html mockup → Fleming 在 chat UI 當場看到畫面
  */
+// ── HTML 偵測/清理（2027-01-01）──
+// 根因：agent 把工具呼叫外洩成「```html + <arg_key>…</arg_key>」（不是 HTML），
+// 舊版只看圍欄標籤就當 HTML → 預覽框全空白/一堆 XML 文字。
+// 改成：① 先驗內容真的是 HTML 才預覽 ② 圍欄語言 tag 寬容（```html/```htm/```HTML/大小寫）
+// ③ 圍欄裡前面有說明文字 → 從 <!doctype 或 <html 開始切 ④ 全文純文字裡的完整 HTML doc → 自動補圍欄。
+const TOOL_CALL_LEAK_RE = /<\/?(?:tool_call|arg_key|arg_value|function_calls|invoke)\b/i;
+const HTML_DOC_RE = /<!doctype\s+html|<html[\s>]/i;
+// 真的是 HTML 片段會從這些標籤開始（排除 <arg_key> 這類外洩 XML）
+const HTML_TAG_START_RE = /^<(?:!--|!doctype|div|section|main|header|footer|nav|article|aside|table|thead|tbody|tfoot|tr|td|th|ul|ol|li|dl|dt|dd|p|h[1-6]|form|fieldset|legend|button|input|select|option|textarea|label|style|script|svg|canvas|a|img|span|strong|em|b|i|br|hr|link|meta|iframe|pre|code|template|dialog|details|summary|figure|figcaption|video|audio|picture|source|blockquote|body|head|title)\b/i;
+
+/** 從圍欄內容中取出真正的 HTML：開頭是說明文字時，從 <!doctype / <html 切起（2027-01-01） */
+export function extractHtml(code: string): string {
+  const m = HTML_DOC_RE.exec(code);
+  if (m) return code.slice(m.index).trim();
+  return code.trim();
+}
+
+/** 內容是不是真的 HTML（給預覽防呆用） */
+export function looksLikeHtml(code: string): boolean {
+  const t = (code || "").trim();
+  if (!t) return false;
+  if (TOOL_CALL_LEAK_RE.test(t)) return false; // agent 工具呼叫外洩（<arg_key>…）→ 不當 HTML
+  if (HTML_DOC_RE.test(t)) return true;
+  return HTML_TAG_START_RE.test(t);
+}
+
+/**
+ * 把訊息裡「沒有圍欄」的完整 HTML 文件包成 ```html 圍欄（2027-01-01）
+ * 舊版只有 ```html 圍欄才會被 HtmlPreviewBlock 攔到；agent 直接吐 <!doctype html> 時
+ * react-markdown 會把 raw HTML 整段丟掉 → 什麼都看不到。
+ * 只在圍欄外偵測完整文件（<!doctype html> 或 <html> 開頭，到 </html> 為止），不碰一般 HTML 片段。
+ */
+export function fenceBareHtml(md: string): string {
+  if (!md || !HTML_DOC_RE.test(md)) return md;
+  const lines = md.split("\n");
+  const out: string[] = [];
+  let fenceChar = "";
+  let fenceLen = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const f = /^\s*(`{3,}|~{3,})/.exec(line);
+    if (f) {
+      const marker = f[1];
+      if (!fenceChar) { fenceChar = marker[0]; fenceLen = marker.length; }
+      else if (marker[0] === fenceChar && marker.length >= fenceLen && /^\s*(`{3,}|~{3,})\s*$/.test(line)) { fenceChar = ""; fenceLen = 0; }
+      out.push(line);
+      continue;
+    }
+    if (!fenceChar && /^\s*(?:<!doctype\s+html|<html[\s>])/i.test(line)) {
+      let end = -1;
+      for (let j = i; j < lines.length; j++) {
+        if (/<\/html\s*>/i.test(lines[j])) { end = j; break; }
+      }
+      if (end === -1) end = lines.length - 1; // 沒收尾也包到最後（完整文件被截斷）
+      out.push("```html");
+      out.push(...lines.slice(i, end + 1));
+      out.push("```");
+      i = end;
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
 export const HtmlPreviewBlock = memo(function HtmlPreviewBlock({ code }: { code: string }) {
-  // 2026-12-02 Fleming 定調：直接顯示畫面（跟 mermaid 圖一樣）— bug 靠程式防：
-  // ① 非 HTML 内容（agent 包錯）→ 退回 code block，零預覽 UI ② 空内容 → code block
+  // 2027-01-01：進來的是 ```html 圍欄內容 — 先切掉開頭的說明文字、驗是不是真的 HTML
+  // ① 非 HTML（agent 包錯/工具呼叫外洩）→ 退回 code block，零預覽 UI ② 空內容 → code block
   // ③ 預覽/原始碼切換跟 MermaidBlock 同款（右上有按鈕，平常不干擾）
   const [showRaw, setShowRaw] = useState(false);
   const [height, setHeight] = useState(360);
@@ -187,20 +252,20 @@ export const HtmlPreviewBlock = memo(function HtmlPreviewBlock({ code }: { code:
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       if (e.data?.type === "htmlpv-height" && e.data?.id === idRef.current && typeof e.data?.h === "number") {
-        setHeight(Math.min(Math.max(e.data.h, 120), 2000)); // 失4~2000px 夾住，防惡意灌爆
+        setHeight(Math.min(Math.max(e.data.h, 240), 2000)); // 240~2000px 夾住，防惡意灌爆；min 240 保證畫面不會扁掉
       }
     };
     window.addEventListener("message", onMsg);
     return () => window.removeEventListener("message", onMsg);
   }, []);
 
-  const srcDoc = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:8px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;}</style></head><body>${code}<script>(function(){function r(){parent.postMessage({type:'htmlpv-height',id:'${idRef.current}',h:document.documentElement.scrollHeight},'*');}r();setTimeout(r,400);window.addEventListener('load',r);})();</script></body></html>`;
-
-  const trimmed = code.trim();
-  const isHtml = !!trimmed && /<[a-zA-Z!\/]/.test(trimmed); // 不是 HTML（agent 拿圍欄包 tool 結果/JSON）→ 純 code block，零預覽 UI
+  const html = extractHtml(code || "");
+  const isHtml = looksLikeHtml(html);
   if (!isHtml) {
     return <pre className="my-1 text-[11px] font-mono whitespace-pre-wrap text-stone-500">{code}</pre>;
   }
+
+  const srcDoc = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:8px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;}</style></head><body>${html}<script>(function(){function r(){parent.postMessage({type:'htmlpv-height',id:'${idRef.current}',h:document.documentElement.scrollHeight},'*');}r();setTimeout(r,400);window.addEventListener('load',r);})();</script></body></html>`;
 
   return (
     <div className="my-2 rounded-lg border border-stone-200 bg-white overflow-hidden relative group">
@@ -213,7 +278,7 @@ export const HtmlPreviewBlock = memo(function HtmlPreviewBlock({ code }: { code:
         >{showRaw ? "🖥️ 圖" : "📄 碼"}</button>
       </div>
       {showRaw ? (
-        <pre className="text-[11px] font-mono whitespace-pre-wrap text-stone-500 p-2">{code}</pre>
+        <pre className="text-[11px] font-mono whitespace-pre-wrap text-stone-500 p-2">{html}</pre>
       ) : (
         <iframe
           srcDoc={srcDoc}
@@ -239,7 +304,8 @@ export function mdPreWithMermaid({ children, ...props }: any) {
     return <MermaidBlock code={code} />;
   }
   // 2026-12-02 Fleming：```html 圍欄 → 活 UI 預覽（agent 規劃階段貼 mockup → chat 當場看畫面）
-  if (/language-html/.test(cls)) {
+  // 2027-01-01 寬容匹配：```html / ```htm / ```HTML / 語言 tag 前後空白（remark 已 trim，但 class 可能多個）
+  if (/language-(?:html?|xhtml)\b/i.test(cls)) {
     const code = String(child?.props?.children ?? "").replace(/\n$/, "");
     return <HtmlPreviewBlock code={code} />;
   }

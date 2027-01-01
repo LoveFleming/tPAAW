@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import ReactMarkdown from "react-markdown";
-import { mdPreWithMermaid } from "../components/MermaidBlock"; // 2026-10-23：```mermaid → 圖
+import { mdPreWithMermaid, fenceBareHtml } from "../components/MermaidBlock"; // 2026-10-23：```mermaid → 圖；2027-01-01：無圍欄 HTML 自動補圍欄
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
 import { useTheme } from "../theme";
@@ -126,7 +126,7 @@ const MessageRow = React.memo(function MessageRow({
           <div className={`px-4 py-3 text-sm leading-relaxed rounded-2xl ${msg.role === "assistant" ? "bg-white shadow-sm border border-stone-100 text-stone-700" : "bg-stone-50 text-stone-700"}`}>
             {msg.role === "assistant" ? (
               <div className="prose prose-stone prose-sm max-w-none prose-p:my-1 prose-headings:my-2 prose-ul:my-1 prose-ol:my-1 prose-li:my-0.5">
-                {msg.content ? <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={mdComponents}>{msg.content}</ReactMarkdown> : (
+                {msg.content ? <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={mdComponents}>{fenceBareHtml(msg.content)}</ReactMarkdown> : (
                   <div className="flex flex-col gap-3 py-2">
                     <div className="flex items-center gap-2" style={{ color: accent }}>
                       {chatAction.includes("思考") ? (

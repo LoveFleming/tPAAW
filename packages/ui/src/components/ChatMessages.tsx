@@ -15,7 +15,7 @@
 
 import React from "react";
 import ReactMarkdown from "react-markdown";
-import { mdPreWithMermaid } from "./MermaidBlock"; // 2026-10-23 Fleming：```mermaid 圍欄 → 圖形
+import { mdPreWithMermaid, fenceBareHtml } from "./MermaidBlock"; // 2026-10-23 Fleming：```mermaid 圍欄 → 圖形；2027-01-01：無圍欄 HTML 自動補圍欄
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
 import { fmtChatTime } from "../utils";
@@ -357,7 +357,7 @@ const MessageRow = React.memo(function MessageRow({
                     </div>
                   ) : (
                     <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]} components={mdComponents}>
-                      {msg.content}
+                      {fenceBareHtml(msg.content)}
                     </ReactMarkdown>
                   )
                 ) : (msg._security || msg._approval) ? null : (
