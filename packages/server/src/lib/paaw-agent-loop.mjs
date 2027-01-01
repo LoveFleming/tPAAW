@@ -54,6 +54,7 @@ import {
   recordBrowserAction, takeActionShot, browserShotDir, getVisualMode, visualClick,
 } from "./browser-session.mjs";
 import { readDoc as readDocDb } from "./coding-db/docs.repo.mjs"; // feature docs（2026-11-01 coding.db）
+import { extractContentToolCalls, scrubToolCallFragments } from "./content-tool-call.mjs"; // 2027-01-01 根因修：content 內嵌工具呼叫解析
 
 // ── Types ──
 
@@ -1200,7 +1201,28 @@ export async function runAgentLoop(config) {
     }
     // sanitize content(清隱藏字元)
     let content = sanitizeContent(assistantMsg.content || "");
-    const toolCalls = assistantMsg.tool_calls;
+    let toolCalls = assistantMsg.tool_calls;
+    let parsedContentCalls = false;
+
+    // ── 2027-01-01 根因修：content 內嵌工具呼叫（zai GLM 曾把 qa_record_save 的
+    // <arg_key>/<arg_value> XML 直接寫在 content，前端變假 HTML 亂碼）。
+    // 原生 tool_calls 空時嘗試解析 content；有得解析 → 轉成真 tool call 執行；
+    // 解析不了 → scrub 殘片，絕不讓 <arg_key> 之類片段外洩。──
+    if (!toolCalls || toolCalls.length === 0) {
+      const _knownTools = getToolsForAgent(agentId, [], cwd).map(t => t?.function?.name).filter(Boolean);
+      const _parsed = extractContentToolCalls(content, _knownTools);
+      if (_parsed.leaked) {
+        console.warn(`[Agent Loop] 🛡 content-embedded tool call detected (${_parsed.calls.length} parsed, ${_parsed.calls.length ? "executing" : "scrubbed"})`);
+      }
+      if (_parsed.calls.length > 0) {
+        toolCalls = _parsed.calls;
+        parsedContentCalls = true;
+        assistantMsg.tool_calls = toolCalls; // 後續邏輯（history/執行）當原生 tool_calls 用
+        assistantMsg.content = _parsed.content;
+      }
+      // 不管有沒有解析成功，content 都換成淨化版（殘片不外洩）
+      content = _parsed.leaked ? scrubToolCallFragments(_parsed.content) : content;
+    }
 
     // Add assistant message to history
     const historyMsg = { role: "assistant", content };
@@ -1211,8 +1233,7 @@ export async function runAgentLoop(config) {
     delete historyMsg.reasoning_content;
     messages.push(historyMsg);
 
-    // If LLM just responded with text (no tool calls), we're done
-    if (!toolCalls || toolCalls.length === 0 || choice.finish_reason === "stop") {
+    if (!toolCalls || toolCalls.length === 0 || (choice.finish_reason === "stop" && !parsedContentCalls)) {
       // 防禦:如果 content 是空的或只有隱藏字元,重試一次
       if (!isMeaningfulContent(content)) {
         if (emptyRetryCount < 1) {
@@ -1726,8 +1747,25 @@ export async function runAgentLoopStream(config, res) {
     });
 
     const assistantMsg = choice.message;
-    const content = sanitizeContent(assistantMsg.content || "");
-    const toolCalls = assistantMsg.tool_calls;
+    let content = sanitizeContent(assistantMsg.content || "");
+    let toolCalls = assistantMsg.tool_calls;
+
+    // ── 2027-01-01 根因修（同 runAgentLoop）：content 內嵌工具呼叫解析 ──
+    let parsedContentCalls = false;
+    if (!toolCalls || toolCalls.length === 0) {
+      const _knownTools = getToolsForAgent(agentId, [], cwd).map(t => t?.function?.name).filter(Boolean);
+      const _parsed = extractContentToolCalls(content, _knownTools);
+      if (_parsed.leaked) {
+        console.warn(`[Agent Loop Streaming] 🛡 content-embedded tool call detected (${_parsed.calls.length} parsed, ${_parsed.calls.length ? "executing" : "scrubbed"})`);
+      }
+      if (_parsed.calls.length > 0) {
+        toolCalls = _parsed.calls;
+        parsedContentCalls = true;
+        assistantMsg.tool_calls = toolCalls;
+        assistantMsg.content = _parsed.content;
+      }
+      content = _parsed.leaked ? scrubToolCallFragments(_parsed.content) : content;
+    }
 
     const historyMsg = { role: "assistant", content };
     if (toolCalls) historyMsg.tool_calls = toolCalls;
@@ -1736,7 +1774,7 @@ export async function runAgentLoopStream(config, res) {
     messages.push(historyMsg);
 
     // Final text response - check for empty/whitespace, retry once
-    if (!toolCalls || toolCalls.length === 0 || choice.finish_reason === "stop") {
+    if (!toolCalls || toolCalls.length === 0 || (choice.finish_reason === "stop" && !parsedContentCalls)) {
       if (!isMeaningfulContent(content)) {
         if (streamEmptyRetryCount < 1) {
           streamEmptyRetryCount++;
