@@ -356,10 +356,7 @@ if (url === "/api/coding-crew/dispatch" && method === "POST") {
   try {
     const crewDef = JSON.parse(readSync(crewFile, "utf-8"));
     // 2026-09-12 Fleming：crew agent 也要知道時間/時區（rolePrompt 是靜態 json，不會有時間）
-    // 2027-01-02 Fleming：work summary 通用格式 — 所有 coding.* crew 共用版型（chat 走 buildSystemPrompt 已注入）
-    const { WORK_SUMMARY_FORMAT_BLOCK } = await import("../lib/domain-agent-registry.mjs");
-    const wsBlock = crewId.startsWith("coding.") ? WORK_SUMMARY_FORMAT_BLOCK : "";
-    const systemPrompt = dateTimeContextBlock() + "\n" + (crewDef.rolePrompt || "") + wsBlock;
+    const systemPrompt = dateTimeContextBlock() + "\n" + (crewDef.rolePrompt || "");
 
     // Build context same as chat endpoint (feature map, code intel, action log, agent memory)
     const extraContext = [];
