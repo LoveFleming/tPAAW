@@ -20,7 +20,7 @@ import { randomUUID } from "crypto";
 
 // Request body caps (DoS guard — 單一請求不可耗盡記憶體)
 const MAX_UPLOAD_BODY_BYTES = 12 * 1024 * 1024; // 12MB — base64 圖膨脹 4/3，對應 5MB 原始 + 餘裕
-const MAX_TEXT_BODY_BYTES = 4 * 1024 * 1024;    // 4MB — 文字附件（上限 2MB 內容 + JSON 外殼）
+const MAX_TEXT_BODY_BYTES = 60 * 1024 * 1024;   // 60MB — 文字附件（上限 50MB 內容 + JSON 外殼）
 
 /** 註冊過的 RU root 清單（防路徑穿越：只允許寫進已註冊 RU 的 .paaw/uploads/） */
 async function _listRuRoots() {
@@ -42,7 +42,7 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5MB 上限（client 已壓縮，超�
 const ALLOWED_EXT = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif"]);
 
 // ── 文字檔上傳（2026-09-14 agent chat 檔案附件）──
-const MAX_TEXT_BYTES = 2 * 1024 * 1024; // 2MB 上限
+const MAX_TEXT_BYTES = 50 * 1024 * 1024; // 50MB 上限（2027-01-02 Fleming：2MB → 50MB）
 
 /** 檔名消毒：去路徑、去控制碼、擋 ..、長度上限（保留中英文與常見符號） */
 function _safeTextName(name) {

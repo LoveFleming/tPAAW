@@ -432,7 +432,7 @@ const setChatMessages = useCallback((fn: (prev: ChatMessage[]) => ChatMessage[])
     if (room <= 0) { uiAlert(tt("chat.fileLimit")); return; }
     const results: { id: string; name: string; size: number; text: string }[] = [];
     for (const f of texts.slice(0, room)) {
-      if (f.size > 2 * 1024 * 1024) { uiAlertError(`${f.name}: ${tt("chat.fileTooLarge")}`); continue; }
+      if (f.size > 50 * 1024 * 1024) { uiAlertError(`${f.name}: ${tt("chat.fileTooLarge")}`); continue; }
       try {
         const text = await readChatFileAsText(f);
         if (text.includes("\u0000")) { uiAlertError(`${f.name}: ${tt("chat.fileBinary")}`); continue; }

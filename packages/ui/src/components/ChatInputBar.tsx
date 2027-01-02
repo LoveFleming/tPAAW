@@ -29,7 +29,7 @@ interface Props {
   onStop?: () => void;
 }
 
-const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_FILE_BYTES = 50 * 1024 * 1024; // 50MB（2027-01-02 Fleming）
 const MAX_ITEMS = 4;
 
 const ChatInputBar = forwardRef<ChatInputBarHandle, Props>(function ChatInputBar(
