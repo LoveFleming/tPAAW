@@ -1938,7 +1938,7 @@ export async function runAgentLoopStream(config, res) {
     try {
       messages.push({
         role: "user",
-        content: "你已經收集了足夠的資訊。現在請根據你看到的內容,直接給出完整的回答。不要使用任何工具。",
+        content: "你已經收集了足夠的資訊。現在收尾：直接給出工作回報。不要使用任何工具、不要呼叫任何工具。回報一律遵守工作回報格式鐵律：絕對不要貼程式碼或檔案內容，只報告已寫入的檔案路徑、commit 狀態、驗證結果與尚未完成的事項；如果工作還沒做完，明說卡在哪、還缺什麼。",
       });
       // Vision 路由同主 loop:尾輪含圖 → 換 vision model
       const _finalLlm = resolveVisionLlmConfig(llm, hasImages(messages)) || llm;
