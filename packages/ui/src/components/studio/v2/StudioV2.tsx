@@ -919,7 +919,7 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
       {!resting && artBusy && <div className="sv2-live-busy" aria-live="polite">{scene.partnerName} 正在弄一個小東西…</div>}
 
       {/* 🖼 小元寶國王的自畫像（2027-01-02 國王親繪）— 角落飾品：木架上擺畫，點一下迸金光請安 */}
-      {!resting && !store.reduced && <KingPortrait />}
+      {!resting && <KingPortrait />}
 
       {/* 夥伴熱區（人物在照片裡，不疊圖） */}
       {!resting && (
