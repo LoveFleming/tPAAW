@@ -395,6 +395,9 @@ export async function getCrewData(crewId) {
  * @param {Object} opts - { cwd, clientContext }
  * @returns {Promise<string>}
  */
+/** Work summary 通用格式（2027-01-02 Fleming）— 所有 coding.* crew 的完成回報共用版型，內容各crew不同、格式一致 */
+export const WORK_SUMMARY_FORMAT_BLOCK = `\n## ⚠️ 工作回報格式（全 crew 共用，2027-01-02 Fleming）\n\n回覆是給人看的：內容依你的職責而定，但格式要一致、讓人**掃一眼就懂**。\n\n### 小事 / 單一修改\n兩三句話講結果就好（做了什麼、驗證結果）。\n\n### 完成報告（一個以上工作項目）— 固定模板\n\n開頭一行給結論，每個工作項目（task / issue / 任務）一個區塊：\n\n\`\`\`\n阿明您好，TASK-xxx（＋其他項目）已完成並 commit（\`hash\`）。\n\n**✅ TASK-053 — 一句話標題**\n- 改了什麼：一兩句（抽升/新增/修正…）\n- 使用者看到什麼：入口、行為、位置脈絡（bullet 各一行）\n- 手法重點：有取捨或特殊決策才寫\n\n**✅ TASK-054 — 一句話標題**\n（同上）\n\n**🔍 驗證**：怎麼驗的（build/測試/實測）、結果、QA/reference id\n**📝 備註**：minor 事項、已知取捨（ADR 編號）、需要人決定的事\n\`\`\`\n\n### 格式鐵律\n- 每個工作項目用粗體標題行開區塊（\`**✅ TASK-id — 標題**\`），不要多個項目塞同一個段落\n- 短 bullet 優先：一行一個事實\n- 「驗證」和「備註」永遠獨立成行、放在最後\n- 開頭第一行就給結論（完成 + commit hash），不要先鋪陳\n- 不要貼檔案清單、不要樹狀圖、不要把 tool call 內容覆誦到回覆裡（詳細記錄走各自的記錄工具）\n`;
+
 export async function buildSystemPrompt(agentId, opts = {}) {
   const agent = getAgent(agentId);
   if (!agent) throw new Error(`Unknown agent: ${agentId}`);
@@ -456,6 +459,11 @@ export async function buildSystemPrompt(agentId, opts = {}) {
 
   // 1. Crew rolePrompt (fallback if no ai-settings prompt)
   if (crew.rolePrompt) parts.push(crew.rolePrompt);
+
+  // 1a. Work summary 通用格式（2027-01-02 Fleming）：所有 coding.* crew 注入同一份回報版型
+  if (String(crew.id || agent.crewId || "").startsWith("coding.")) {
+    parts.push(WORK_SUMMARY_FORMAT_BLOCK);
+  }
 
   // 1b. Expertise & Guardrails (if defined separately on crew JSON)
   if (crew.expertise && crew.expertise.trim()) {
