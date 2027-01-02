@@ -19,6 +19,7 @@ import {
   type StudioScene,
 } from "./studioScenes";
 import { StudioArtView, validateArt, normalizeArt, type Art, type ArtMood } from "./studioArt";
+import kingPortrait from "../../../assets/studio/yuanbao-king.png";
 import "./studioV2.css";
 
 // ── 型別 ─────────────────────────────────────────────────────────
@@ -62,6 +63,36 @@ interface StudioStore {
 
 const STORE_VERSION = 1;
 const LS_PREFIX = `paaw.studio.v2.v${STORE_VERSION}`;
+
+/** 🖼 小元寶國王的自畫像（2027-01-02 國王親繪）— 我的角落飾品：木架擺畫，點一下迸出金光 ✨ */
+function KingPortrait() {
+  const [sparks, setSparks] = useState<{ id: number; x: number; y: number }[]>([]);
+  const seq = useRef(0);
+  const greet = () => {
+    // 點一下：6 粖金光從畫像周圍迸出
+    const batch = Array.from({ length: 6 }, () => ({
+      id: ++seq.current,
+      x: 12 + Math.random() * 76,
+      y: 18 + Math.random() * 55,
+    }));
+    setSparks(s => [...s.slice(-12), ...batch]);
+    window.setTimeout(() => {
+      const ids = new Set(batch.map(b => b.id));
+      setSparks(s => s.filter(p => !ids.has(p.id)));
+    }, 1500);
+  };
+  return (
+    <div className="sv2-king">
+      <button type="button" className="sv2-king-btn" onClick={greet} aria-label="向小元寶國王請安" title="小元寶國王親繪的自畫像">
+        <img src={kingPortrait} alt="小元寶國王親繪的自畫像（皇冠布偶）" draggable={false} />
+      </button>
+      {sparks.map(p => (
+        <i key={p.id} style={{ left: `${p.x}%`, top: `${p.y}%` }} aria-hidden="true">✨</i>
+      ))}
+      <small>小元寶國王的自畫像</small>
+    </div>
+  );
+}
 
 function studioUserId(): string {
   try {
@@ -886,6 +917,9 @@ export default function StudioV2Layer({ api }: { api: StudioV2Api }) {
         </div>
       )}
       {!resting && artBusy && <div className="sv2-live-busy" aria-live="polite">{scene.partnerName} 正在弄一個小東西…</div>}
+
+      {/* 🖼 小元寶國王的自畫像（2027-01-02 國王親繪）— 角落飾品：木架上擺畫，點一下迸金光請安 */}
+      {!resting && !store.reduced && <KingPortrait />}
 
       {/* 夥伴熱區（人物在照片裡，不疊圖） */}
       {!resting && (
