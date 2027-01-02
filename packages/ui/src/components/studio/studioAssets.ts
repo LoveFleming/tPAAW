@@ -20,6 +20,7 @@ import teaImg from "../../assets/studio/tea.webp";
 import rocketImg from "../../assets/studio/rocket.svg";
 import changImg from "../../assets/studio/chang_autobiography.webp";
 import lobsterImg from "../../assets/studio/openclaw_lobster.webp";
+import kingImg from "../../assets/studio/yuanbao-king.png";
 
 export interface PartnerDef {
   /** agents.json 的示範鍵（非分頁順序） */
@@ -87,6 +88,7 @@ export interface DecorDef {
 
 /** 可選擺飾（火箭需禮物取得，不在三欄選單內） */
 export const DECOR_CATALOG: DecorDef[] = [
+  { id: "yuanbaoKing", nameKey: "studio.decor.yuanbaoKing", src: kingImg, defaultW: 30 },
   { id: "crown", nameKey: "studio.decor.crown", src: crownImg, defaultW: 27 },
   { id: "bonsai", nameKey: "studio.decor.bonsai", src: bonsaiImg, defaultW: 39 },
   { id: "books", nameKey: "studio.decor.books", src: booksImg, defaultW: 30 },
